@@ -1,12 +1,12 @@
 import "./env";
-import { drizzle } from "drizzle-orm/postgres-js";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
-import postgres from "postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Pool } from "pg";
 
 // Umumiy ulanish porti band bo'lsa (saytga odam ko'p kirgan payt), bo'shashini kutamiz
 const BUSY = "EMAXCONN";
 for (let attempt = 1; ; attempt++) {
-  const client = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false, onnotice: () => {} });
+  const client = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   try {
     await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
     break;
@@ -16,7 +16,7 @@ for (let attempt = 1; ; attempt++) {
     console.log("Baza band, 15 soniyadan keyin qayta urinamiz");
     await new Promise((done) => setTimeout(done, 15_000));
   } finally {
-    await client.end({ timeout: 1 });
+    await client.end();
   }
 }
 console.log("Baza tayyor");

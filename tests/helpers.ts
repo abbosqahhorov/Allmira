@@ -63,7 +63,7 @@ export async function expectStockConsistent() {
       (select coalesce(sum(qty_left), 0) from stock_batches b where b.store_id = s.store_id and b.variant_id = s.variant_id) as batches,
       (select coalesce(sum(delta), 0) from stock_movements m where m.store_id = s.store_id and m.variant_id = s.variant_id) as moves
     from stock s`);
-  for (const row of broken) {
+  for (const row of broken.rows) {
     expect(Number(row.batches), "partiyalar").toBe(row.on_hand);
     expect(Number(row.moves), "harakatlar").toBe(row.on_hand);
   }

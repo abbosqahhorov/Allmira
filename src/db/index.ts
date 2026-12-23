@@ -1,24 +1,27 @@
 import { attachDatabasePool } from "@vercel/functions";
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import * as schema from "./schema";
 
 /**
- * Supabase'ning umumiy ulanish porti (6543), Vercel uchun.
- * - Tayyorlangan so'rovlarni saqlamaydi: prepare o'chiq.
- * - Bitta ulanishga javobni kutmay yuborilgan so'rovlar osilib qoladi: max_pipeline 1.
- * - Bepul tarifda jami 200 ta ulanish bor. Vercel javobdan keyin nusxani muzlatib qo'yadi va uning
- *   ulanishlari yopilmay qoladi. attachDatabasePool nusxani ular yopilguncha uyg'oq tutadi.
+ * Vercel ko'p nusxa ochadi va javobdan keyin ularni muzlatib qo'yadi, shuning uchun u yerda har
+ * nusxaga kam ulanish beriladi va attachDatabasePool ular yopilguncha nusxani uyg'oq tutadi.
+ * Aks holda Supabase bepul tarifidagi 200 ta ulanish tugab qoladi.
  */
-const pooled = { max: 2, idle_timeout: 5, connect_timeout: 10, prepare: false, max_pipeline: 1 };
-
 function connect() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL yozilmagan (.env.example'ga qarang)");
-  if (!/:6543\//.test(url)) return drizzle(postgres(url, { max: 10 }), { schema });
-  const client = postgres(url, pooled);
-  if (process.env.VERCEL) attachDatabasePool(client);
-  return drizzle(client, { schema });
+  const vercel = Boolean(process.env.VERCEL);
+  const pool = new Pool({
+    connectionString: url,
+    max: vercel ? 2 : 10,
+    idleTimeoutMillis: 5_000,
+    connectionTimeoutMillis: 10_000,
+  });
+  // Bo'sh turgan ulanish uzilsa, server to'xtab qolmasin: hovuz yangisini ochadi
+  pool.on("error", (error) => console.error("Baza ulanishi uzildi", error.message));
+  if (vercel) attachDatabasePool(pool);
+  return drizzle(pool, { schema });
 }
 
 // Ishlab chiqishda fayl o'zgarganda yangi ulanishlar ko'payib ketmasligi uchun
