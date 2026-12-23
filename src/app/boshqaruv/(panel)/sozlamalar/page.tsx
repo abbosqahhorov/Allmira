@@ -1,16 +1,18 @@
 import { ActionForm } from "@/components/admin/form";
 import { formatPhone } from "@/lib/format";
 import { getContacts } from "@/server/contacts";
+import { getLateMinutes } from "@/server/lateness";
 import { requireStaff } from "@/server/session";
 import { telegramStatus } from "@/server/telegram";
 import { updateContacts } from "../../inquiry-actions";
+import { changeLateMinutes } from "../../setup-actions";
 import { updateTelegram } from "../../stock-actions";
 
 export const metadata = { title: "Sozlamalar" };
 
 export default async function SettingsPage() {
   await requireStaff("owner");
-  const [telegram, contacts] = await Promise.all([telegramStatus(), getContacts()]);
+  const [telegram, contacts, late] = await Promise.all([telegramStatus(), getContacts(), getLateMinutes()]);
   return (
     <>
       <h1>Sozlamalar</h1>
@@ -56,6 +58,13 @@ export default async function SettingsPage() {
           <label className="field"><span>Instagram</span><input name="instagram" defaultValue={contacts.instagram} placeholder="instagram.com/sahifa_nomi" /></label>
           <label className="field"><span>Telefon</span><input name="phone" type="tel" defaultValue={contacts.phone && formatPhone(contacts.phone)} placeholder="+998 90 123 45 67" /></label>
           <button className="button">Saqlash</button>
+        </ActionForm>
+      </section>
+      <section className="panel stack">
+        <h2>Kechikkan buyurtma</h2>
+        <p>Yangi buyurtma shuncha vaqt tasdiqlanmasa, qizil bilan ajraladi va bildirishnomalarda chiqadi.</p>
+        <ActionForm action={changeLateMinutes}>
+          <div className="inline"><label className="field"><span>Necha daqiqadan keyin</span><input name="minutes" inputMode="numeric" required defaultValue={late} /></label><button className="button">Saqlash</button></div>
         </ActionForm>
       </section>
       </div>

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { productMedia, staff, suppliers } from "@/db/schema";
@@ -10,6 +11,7 @@ import { UserError } from "@/lib/errors";
 import { orderStatus } from "@/db/schema";
 import type { OrderStatus } from "@/lib/format";
 import { acceptReturn, assignCourier, changeStatus, moveToStore } from "@/server/orders";
+import { indexPhotos } from "@/server/photo-search";
 import { createProduct, getProductForAdmin, requireOwner, setProductStatus, updateProduct } from "@/server/products";
 import { clientIp } from "@/server/request";
 import { dropSessionCookie, openSession, requireStaff, sessionToken } from "@/server/session";
@@ -150,6 +152,7 @@ export async function uploadPhotos(productId: number, _: FormResult, form: FormD
       await db.insert(productMedia).values({ productId, valueId: colorId, path, sort: sort++ });
     }
     await audit(db, actor.id, "photos_added", "product", productId, { count: files.length });
+    after(() => indexPhotos());
     return `${files.length} ta surat yuklandi`;
   });
   revalidatePath("/boshqaruv/tovarlar", "layout");

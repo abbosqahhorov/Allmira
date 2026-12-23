@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { Stars } from "@/components/shop/stars";
@@ -67,14 +68,30 @@ async function Messages() {
   ));
 }
 
-async function Restock() {
+async function Restock({ owner }: { owner: boolean }) {
   const rows = await listRestock();
   if (!rows.length) return <None>Kelishini kutayotgan xaridor yo'q.</None>;
-  return rows.map(({ inquiry: i, product, slug, label, free }) => (
-    <section key={i.id} className="panel stack">
-      <div className="page-head"><b>{product}, {label}</b><span className={`status ${free > 0 ? "active" : ""}`}>{free > 0 ? `${free} ta bor` : "Hali yo'q"}</span></div>
-      <p className="muted"><Link className="link" href={`/tovar/${slug}`}>Tovarni ochish</Link>, {formatDateTime(i.createdAt)}, <Phone value={i.phone} /></p>
-      <ActionForm action={closeInquiry.bind(null, i.id)}><button className={`button ${free > 0 ? "" : "soft"}`}>Xabar berildi</button></ActionForm>
+  return rows.map((r) => (
+    <section key={r.variantId} className="panel stack">
+      <div className="stock-head">
+        {r.image ? <Image className="thumb" src={r.image} alt="" width={88} height={108} /> : <span className="thumb" />}
+        <div><h2>{r.product}</h2><span className="muted">{r.label ?? "Bitta variant"}</span></div>
+        <span className={`status ${r.free > 0 ? "active" : ""}`}>{r.free > 0 ? `${r.free} ta bor` : "Hali yo'q"}</span>
+      </div>
+      <p><b>{r.people.length} kishi kutmoqda.</b> Oxirgi so'rov: {formatDateTime(new Date(r.people[0]!.at))}</p>
+      <div className="buttons">
+        {owner && r.free <= 0 && <Link className="button" href={`/boshqaruv/kirim/yangi?variant=${r.variantId}`}>Kirim qilish</Link>}
+        <Link className="button soft" href={`/tovar/${r.slug}`}>Tovarni ochish</Link>
+      </div>
+      <details open={r.free > 0}>
+        <summary className="link">Kutayotganlar raqami</summary>
+        {r.people.map((p) => (
+          <div key={p.id} className="sort-line">
+            <span><Phone value={p.phone} /> <span className="muted">{formatDateTime(new Date(p.at))}</span></span>
+            <ActionForm action={closeInquiry.bind(null, p.id)}><button className="button soft">Xabar berildi</button></ActionForm>
+          </div>
+        ))}
+      </details>
     </section>
   ));
 }
@@ -87,7 +104,7 @@ const TABS = [
 ] as const;
 
 export default async function InquiriesPage({ searchParams }: { searchParams: Promise<{ tur?: string }> }) {
-  await requireStaff("owner", "operator");
+  const actor = await requireStaff("owner", "operator");
   const { tur } = await searchParams;
   const counts = await countInquiries();
   const [id, , , List] = TABS.find((t) => t[0] === tur) ?? TABS[0];
@@ -97,7 +114,7 @@ export default async function InquiriesPage({ searchParams }: { searchParams: Pr
       <div className="subcategories">
         {TABS.map(([tab, name, key]) => <Link key={tab} href={`?tur=${tab}`} aria-current={tab === id ? "page" : undefined}>{name}{counts[key] > 0 && ` (${counts[key]})`}</Link>)}
       </div>
-      <div className="stack narrow"><List /></div>
+      <div className="stack narrow"><List owner={actor.role === "owner"} /></div>
     </>
   );
 }

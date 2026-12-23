@@ -6,7 +6,7 @@ import { UserError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
 import { isManager, type Actor } from "./actor";
 import { audit } from "./staff-auth";
-import { variantLabel } from "./variants";
+import { variantImage, variantLabel } from "./variants";
 
 const phone = z.string().transform((value, ctx) => {
   const result = normalizePhone(value);
@@ -99,20 +99,24 @@ export const listMessages = () =>
     .orderBy(sql`${inquiries.handledAt} is not null`, desc(inquiries.id))
     .limit(LIST);
 
+/** Kelishini kutayotganlar, variant bo'yicha: ko'p so'ralgani oldinda */
 export const listRestock = () =>
   db
     .select({
-      inquiry: inquiries,
+      variantId: productVariants.id,
       product: products.name,
       slug: products.slug,
       label: variantLabel,
-      free: sql<number>`coalesce((select sum(s.on_hand - s.reserved)::int from ${stock} s where s.variant_id = ${inquiries.variantId}), 0)`,
+      image: variantImage,
+      free: sql<number>`coalesce((select sum(s.on_hand - s.reserved)::int from ${stock} s where s.variant_id = product_variants.id), 0)`,
+      people: sql<{ id: number; phone: string; at: string }[]>`json_agg(json_build_object('id', ${inquiries.id}, 'phone', ${inquiries.phone}, 'at', ${inquiries.createdAt}) order by ${inquiries.id} desc)`,
     })
     .from(inquiries)
     .innerJoin(productVariants, eq(productVariants.id, inquiries.variantId))
     .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(isNull(inquiries.handledAt))
-    .orderBy(desc(inquiries.id))
+    .where(and(eq(inquiries.kind, "restock"), isNull(inquiries.handledAt)))
+    .groupBy(productVariants.id, products.id)
+    .orderBy(desc(count()), desc(sql`max(${inquiries.id})`))
     .limit(LIST);
 
 export const totalInquiries = (c: InquiryCounts) => c.questions + c.reviews + c.messages + c.restock;

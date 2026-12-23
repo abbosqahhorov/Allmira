@@ -467,3 +467,30 @@ dialog.catalog-menu { margin: 110px auto auto; width: min(1160px, calc(100% - 40
 .preview-bar button { min-height: 44px; font-weight: 600; text-decoration: underline; }
 .preview-bar ~ .header { top: 60px; }
 @media (max-width: 820px) { .logo-image { height: 34px; max-width: 130px; } .preview-bar { position: static; } .preview-bar ~ .header { top: 0; } }
+
+/* Surat bo'yicha qidiruv */
+.search .photo-link { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
+.search .photo-link:hover .icon { color: var(--accent); }
+.photo-start { display: grid; gap: 14px; max-width: 640px; }
+.photo-drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 280px; padding: 20px; text-align: center; border: 2px dashed var(--tint-strong); border-radius: var(--radius); background: #fff; cursor: pointer; }
+.photo-drop:hover, .photo-drop:focus-within { background: var(--tint); }
+.photo-drop b { font-size: 19px; }
+.photo-drop span { color: var(--muted); }
+.photo-drop .icon { width: 40px; height: 40px; color: var(--accent); }
+.photo-drop input, .photo-again input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.photo-drop:focus-within, .photo-again:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.photo-found { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 26px; align-items: start; }
+.photo-own { display: grid; gap: 14px; }
+.photo-own img { width: 100%; max-height: 380px; object-fit: cover; border-radius: var(--radius); }
+.photo-own > div { display: grid; gap: 12px; }
+.photo-again { position: relative; cursor: pointer; }
+.photo-found h2 + p { padding: 4px 0 16px; }
+.photo-found .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.photo-found .waiting .grid { opacity: 0.5; }
+@media (max-width: 1200px) { .photo-found .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 820px) { .photo-found { grid-template-columns: 180px minmax(0, 1fr); } .photo-found .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) {
+  .photo-found { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .photo-own { grid-template-columns: 110px minmax(0, 1fr); align-items: center; }
+  .photo-own:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
+}

@@ -18,6 +18,7 @@ import { cancelOwnExchange, requestExchange } from "@/server/exchanges";
 import { applyForJob, askQuestion, askRestock, sendContact } from "@/server/inquiries";
 import { recordEvent, withinLimit } from "@/server/limits";
 import { checkoutSchema, placeOrder, quoteCart, type CartLine } from "@/server/orders";
+import { findByPhoto, indexPhotos } from "@/server/photo-search";
 import { clientIp } from "@/server/request";
 import { writeReview } from "@/server/reviews";
 import { notifyStaff } from "@/server/telegram";
@@ -53,6 +54,24 @@ export async function suggest(query: string) {
     total: found.length,
     categories: categories.filter((c) => normalizeSearch(c.name).includes(normalizeSearch(words))).slice(0, 4).map(({ slug, name }) => ({ slug, name })),
   };
+}
+
+/** Surat bo'yicha qidiruv: o'xshash kartochkalar kaliti. Suratning o'zi hech qayerda saqlanmaydi */
+export async function searchByPhoto(form: FormData): Promise<{ keys?: string[]; error?: string }> {
+  const file = form.get("photo");
+  if (!(file instanceof File) || !file.size) return { error: "Surat tanlang" };
+  if (file.size > 4 * 1024 * 1024) return { error: "Surat juda katta. Boshqasini tanlang" };
+  const key = `photo-search:${await clientIp()}`;
+  if (!(await withinLimit({ key, max: 60, minutes: 60 }))) return { error: "Juda ko'p qidirdingiz. Birozdan keyin urining" };
+  await recordEvent(key);
+  after(() => indexPhotos());
+  try {
+    return { keys: await findByPhoto(new Uint8Array(await file.arrayBuffer()), Number(form.get("categoryId")) || null) };
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    console.error("Surat bo'yicha qidiruv", error);
+    return { error: "Qidirib bo'lmadi. Qayta urining" };
+  }
 }
 
 /** Savatga tushgan tovar va unga mos tovarlar */

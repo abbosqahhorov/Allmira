@@ -485,3 +485,24 @@ details[open] > summary { margin-bottom: 12px; }
 .look-line button { height: 44px; display: grid; place-items: center; color: var(--muted); }
 .segments.wrap-row { flex-wrap: wrap; }
 @media (max-width: 900px) { .look-editor { grid-template-columns: minmax(0, 1fr); } }
+
+/* Kategoriya, xususiyat va tovar tuzilishi */
+.dot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 1px rgb(29 24 48 / 0.18); }
+.inline > .color-field { flex: 0 0 72px; }
+.color-field input { padding: 6px; height: 52px; }
+.zone-line .icon { width: 18px; color: var(--muted); }
+.sort-line > span { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 16px; color: inherit; }
+.setup select { min-height: 44px; max-width: 240px; }
+.stock-head > .status { margin-left: auto; }
+.login .muted { font-size: 15px; }
+.product-cell > span > .muted { display: block; }
+.zone-line .dot + b { margin-right: auto; }
+.table.compact input { min-width: 112px; }
+.panel.flush .setup :is(th, td):first-child { padding-left: 22px; }
+@media (min-width: 701px) { .zone-line .dot + b { margin-right: 0; } }
+@media (max-width: 700px) {
+  .cards tr td.product-cell:first-child { justify-content: flex-start; text-align: left; }
+  .panel.flush .setup :is(th, td):first-child { padding-left: 0; }
+  .panel.flush .setup { gap: 0; }
+  .panel.flush .setup tr { border-radius: 0; border-top: 1px solid var(--line); }
+}

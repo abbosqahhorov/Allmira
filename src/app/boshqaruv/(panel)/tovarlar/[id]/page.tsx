@@ -4,13 +4,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/form";
 import { PhotoForm } from "@/components/admin/photo-form";
+import { swatchStyle } from "@/components/shop/card";
 import { db } from "@/db";
 import { priceHistory, productVariants, staff } from "@/db/schema";
 import { formatDateTime, formatNumber, formatSom } from "@/lib/format";
 import { getStores } from "@/server/catalog";
-import { getProductForAdmin } from "@/server/products";
+import { getProductForAdmin, listProductsForAdmin } from "@/server/products";
+import { getProductSetup } from "@/server/product-setup";
 import { requireStaff } from "@/server/session";
 import { correctStock, publishProduct, removePhoto, saveProduct, uploadPhotos } from "../../../actions";
+import { addProductVariants, editCompanion, editDetails, showVariant } from "../../../setup-actions";
 
 export const metadata = { title: "Tovar" };
 
@@ -19,8 +22,10 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
   const id = Number((await params).id);
   const product = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getProductForAdmin(id) : null;
   if (!product) notFound();
-  const [stores, history] = await Promise.all([
+  const [stores, setup, all, history] = await Promise.all([
     getStores(),
+    getProductSetup(id, product.categoryId),
+    listProductsForAdmin(),
     db
       .select({ h: priceHistory, staff: staff.fullName })
       .from(priceHistory)
@@ -91,8 +96,76 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
         </ActionForm>
       </section>
 
+      <section className="panel stack">
+        <h2>Rang va razmerlar</h2>
+        <ul className="history">
+          {product.variants.map((v) => (
+            <li key={v.id} className="sort-line">
+              <span><b>{v.label}</b>{!v.isActive && <span className="status hidden">Yashirin</span>}</span>
+              {(product.variants.length > 1 || !v.isActive) && <ActionForm action={showVariant.bind(null, id, v.id, !v.isActive)}><button className="link" aria-label={`${v.label}: ${v.isActive ? "yashirish" : "saytga qaytarish"}`}>{v.isActive ? "Yashirish" : "Saytga qaytarish"}</button></ActionForm>}
+            </li>
+          ))}
+        </ul>
+        {setup.axes.length > 0 && (
+          <details>
+            <summary className="link">Yangi rang yoki razmer qo'shish</summary>
+            <ActionForm action={addProductVariants.bind(null, id)} resetOnOk>
+              {setup.axes.map((axis) => (
+                <div key={axis.attributeId} role="group" aria-label={axis.name}>
+                  <p className="options-title">{axis.name}</p>
+                  <div className="options">{axis.values.map((v) => <label key={v.id}><input type="checkbox" name="valueId" value={v.id} />{axis.isVisual && <i style={swatchStyle(v.swatch)} />}{v.value}</label>)}</div>
+                </div>
+              ))}
+              <div className="inline"><label className="field"><span>Sotuv narxi, so'm</span><input name="price" inputMode="numeric" required defaultValue={formatNumber(product.variants[0]?.price ?? 0)} /></label><button className="button">Qo'shish</button></div>
+              <p className="muted">Belgilangan har rang va razmer juftligi ochiladi. Bor juftliklar takrorlanmaydi. <Link className="link" href="/boshqaruv/kategoriyalar/xususiyatlar">Ro'yxatda yo'q rangni qo'shish</Link></p>
+            </ActionForm>
+          </details>
+        )}
+        <p className="muted">Yashirilgan variant saytda chiqmaydi, eski buyurtmalarda qoladi.</p>
+      </section>
+
       <section className="panel">
-        <div className="page-head"><h2>Qoldiq</h2><Link className="link" href="/boshqaruv/kirim">Kirim qilish</Link></div>
+        <h2>Turi va xususiyatlari</h2>
+        <ActionForm action={editDetails.bind(null, id)}>
+          <div className="two">
+            <label className="field"><span>Turi</span><select name="categoryId" defaultValue={product.categoryId}>{setup.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <label className="field"><span>Brendi</span><select name="brandId" defaultValue={product.brandId ?? ""}><option value="">Brendsiz</option>{setup.brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+          </div>
+          {setup.facts.map((f) => (
+            <div key={f.id} role="group" aria-label={f.name}>
+              <input type="hidden" name="factId" value={f.id} />
+              {f.isChoice ? (
+                <>
+                  <p className="options-title">{f.name}{f.isRequired && <span className="muted">, majburiy</span>}</p>
+                  <div className="options">{f.values.map((v) => <label key={v.id}><input type="checkbox" name={`fact-${f.id}`} value={v.id} defaultChecked={f.picked.includes(v.id)} />{v.value}</label>)}</div>
+                </>
+              ) : <label className="field"><span>{f.name}{f.unit && `, ${f.unit}`}{f.isRequired && ", majburiy"}</span><input name={`text-${f.id}`} maxLength={200} defaultValue={f.text} /></label>}
+            </div>
+          ))}
+          <button className="button">Saqlash</button>
+          <p className="muted">Qaysi xususiyat so'ralishini <Link className="link" href={`/boshqaruv/kategoriyalar/${product.categoryId}`}>tur sozlamasida</Link> belgilaysiz.</p>
+        </ActionForm>
+      </section>
+
+      <section className="panel stack">
+        <h2>Birga olsangiz</h2>
+        <p>Tovar sahifasida va savatda shu tovarlar taklif qilinadi.</p>
+        {setup.companions.map((c) => (
+          <div key={c.id} className="sort-line">
+            <span><Link href={`/boshqaruv/tovarlar/${c.id}`}><b>{c.name}</b></Link>{c.status !== "active" && <span className="status hidden">Saytda yo'q</span>}</span>
+            <ActionForm action={editCompanion.bind(null, id)}><input type="hidden" name="companionId" value={c.id} /><button className="link" name="action" value="remove" aria-label={`${c.name}: olib tashlash`}>Olib tashlash</button></ActionForm>
+          </div>
+        ))}
+        <ActionForm action={editCompanion.bind(null, id)} resetOnOk>
+          <div className="inline">
+            <label className="field"><span>Tovar qo'shish</span><select name="companionId" required defaultValue=""><option value="" disabled>Tanlang</option>{all.filter((p) => p.id !== id && !setup.companions.some((c) => c.id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <button className="button soft" name="action" value="add">Qo'shish</button>
+          </div>
+        </ActionForm>
+      </section>
+
+      <section className="panel">
+        <div className="page-head"><h2>Qoldiq</h2><Link className="link" href="/boshqaruv/kirim/yangi">Kirim qilish</Link></div>
         <div className="scroll-x">
           <table className="table">
             <thead><tr><th>Variant</th>{stores.map((s) => <th key={s.id} className="number">{s.name}</th>)}</tr></thead>

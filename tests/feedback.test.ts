@@ -65,8 +65,8 @@ describe("murojaatlar", () => {
     await receive(f.storeA, f.v1, 4, 80_000);
     const [row] = await listRestock();
     expect(row!.free).toBe(4);
-    await markHandled(f.owner, row!.inquiry.id);
-    await expect(markHandled(f.owner, row!.inquiry.id)).rejects.toThrow("yopilgan");
+    await markHandled(f.owner, row!.people[0]!.id);
+    await expect(markHandled(f.owner, row!.people[0]!.id)).rejects.toThrow("yopilgan");
     await ask();
     expect(await countInquiries()).toMatchObject({ restock: 1 });
   });

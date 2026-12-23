@@ -28,6 +28,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import type { PhotoFeatures } from "../lib/photo-features";
 
 const id = () => integer("id").primaryKey().generatedAlwaysAsIdentity();
 const som = (name: string) => bigint(name, { mode: "number" });
@@ -221,6 +222,8 @@ export const productMedia = pgTable("product_media", {
   valueId: integer("value_id").references(() => attributeValues.id),
   kind: mediaKind("kind").notNull().default("photo"),
   path: text("path").notNull(),
+  /** Surat bo'yicha qidiruv uchun rangi va shakli (src/lib/photo-features.ts). Bo'sh bo'lsa, keyin hisoblanadi */
+  features: jsonb("features").$type<PhotoFeatures>(),
   sort: integer("sort").notNull().default(0),
 }, (t) => [index("product_media_product_idx").on(t.productId)]);
 

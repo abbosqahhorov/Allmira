@@ -107,7 +107,7 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
       .where(active)
       .orderBy(asc(attributes.id)),
     db
-      .select({ m: productMedia })
+      .select({ m: { id: productMedia.id, productId: productMedia.productId, valueId: productMedia.valueId, kind: productMedia.kind, path: productMedia.path, sort: productMedia.sort } })
       .from(productMedia)
       .innerJoin(products, eq(products.id, productMedia.productId))
       .where(active),

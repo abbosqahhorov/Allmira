@@ -16,6 +16,7 @@ export default async function LoginPage() {
           <label className="field"><span>Parol</span><input name="password" type="password" autoComplete="current-password" required /></label>
           <button className="button wide">Kirish</button>
         </ActionForm>
+        <p className="muted">Parolni unutdingizmi? Do'kon egasi Xodimlar bo'limida yangisini beradi.</p>
       </div>
     </main>
   );

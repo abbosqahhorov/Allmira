@@ -1,0 +1,103 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { UserError } from "@/lib/errors";
+import type { Actor } from "@/server/actor";
+import { createAttribute, deleteBrand, deleteValue, moveValue, saveBrand, saveValue, setCategoryAttributes, type AttributeRole } from "@/server/attributes";
+import { saveLateMinutes } from "@/server/lateness";
+import { addVariants, changeCompanion, saveDetails, setVariantActive } from "@/server/product-setup";
+import { requireStaff } from "@/server/session";
+import { saveSupplier } from "@/server/suppliers";
+import { amount, attempt, text, type FormResult } from "./form-tools";
+
+async function run(work: (actor: Actor) => Promise<string>): Promise<FormResult> {
+  const actor = await requireStaff("owner");
+  const result = await attempt(() => work(actor));
+  revalidatePath("/", "layout");
+  return result;
+}
+
+// ---------------------------------------------------------------- Xususiyatlar va brendlar
+
+export async function addAttribute(_: FormResult, form: FormData) {
+  return run(async (actor) => {
+    await createAttribute(actor, { name: text(form, "name"), type: text(form, "type") as "choice", unit: text(form, "unit") });
+    return "Qo'shildi. Endi uni kategoriya sozlamasida yoqing";
+  });
+}
+
+export async function editValue(attributeId: number, id: number | null, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    const action = text(form, "action");
+    if (id && action === "delete") { await deleteValue(actor, id); return "O'chirildi"; }
+    if (id && (action === "up" || action === "down")) { await moveValue(actor, id, action === "up" ? -1 : 1); return "Tartibi o'zgardi"; }
+    await saveValue(actor, attributeId, id, { value: text(form, "value"), swatch: text(form, "swatch") || null });
+    return id ? "Saqlandi" : "Qo'shildi";
+  });
+}
+
+export async function editCategoryAttributes(categoryId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    await setCategoryAttributes(actor, categoryId, form.getAll("attributeId").map((id) => ({
+      attributeId: Number(id), role: text(form, `role-${id}`) as AttributeRole,
+      isFilter: form.get(`filter-${id}`) === "on", isRequired: form.get(`required-${id}`) === "on",
+    })));
+    return "Saqlandi";
+  });
+}
+
+export async function editBrand(id: number | null, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    if (id && text(form, "action") === "delete") { await deleteBrand(actor, id); return "O'chirildi"; }
+    await saveBrand(actor, id, text(form, "name"));
+    return id ? "Saqlandi" : "Qo'shildi";
+  });
+}
+
+// ---------------------------------------------------------------- Tovar tuzilishi
+
+export async function addProductVariants(productId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    const n = await addVariants(actor, productId, { valueIds: form.getAll("valueId").map(Number), price: amount(form, "price") });
+    return `${n} ta variant qo'shildi. Sotuvga chiqishi uchun kirim qiling`;
+  });
+}
+
+export async function showVariant(productId: number, variantId: number, show: boolean, _: FormResult) {
+  return run(async (actor) => {
+    await setVariantActive(actor, productId, variantId, show);
+    return show ? "Saytda ko'rinadi" : "Yashirildi";
+  });
+}
+
+export async function editDetails(productId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    await saveDetails(actor, productId, {
+      categoryId: Number(form.get("categoryId")), brandId: Number(form.get("brandId")) || null,
+      facts: form.getAll("factId").map((id) => ({ attributeId: Number(id), valueIds: form.getAll(`fact-${id}`).map(Number).filter(Boolean), text: text(form, `text-${id}`) })),
+    });
+    return "Saqlandi";
+  });
+}
+
+export async function editCompanion(productId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    const add = text(form, "action") === "add", id = Number(form.get("companionId"));
+    if (!id) throw new UserError("Tovarni tanlang");
+    await changeCompanion(actor, productId, id, add);
+    return add ? "Qo'shildi" : "Olib tashlandi";
+  });
+}
+
+// ---------------------------------------------------------------- Yetkazib beruvchi va sozlama
+
+export async function editSupplier(id: number | null, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    await saveSupplier(actor, id, { name: text(form, "name"), phone: text(form, "phone"), note: text(form, "note") });
+    return id ? "Saqlandi" : "Qo'shildi";
+  });
+}
+
+export async function changeLateMinutes(_: FormResult, form: FormData) {
+  return run(async (actor) => { await saveLateMinutes(actor, amount(form, "minutes")); return "Saqlandi"; });
+}

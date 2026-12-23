@@ -27,6 +27,6 @@ export const currentStaff = cache(async () => {
 export async function requireStaff(...roles: StaffRole[]) {
   const actor = await currentStaff();
   if (!actor) redirect("/boshqaruv/kirish");
-  if (roles.length && !roles.includes(actor.role)) redirect("/boshqaruv");
+  if (roles.length && !roles.includes(actor.role)) redirect("/boshqaruv/ruxsat");
   return actor;
 }

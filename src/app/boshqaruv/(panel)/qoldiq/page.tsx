@@ -27,7 +27,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <>
       <div className="page-head">
         <h1>Qoldiq</h1>
-        <div className="buttons"><Link className="button soft" href="/boshqaruv/kochirish">Ko'chirish</Link><Link className="button soft" href="/boshqaruv/sanoq">Sanash</Link>{owner && <Link className="button" href="/boshqaruv/kirim">Kirim qilish</Link>}</div>
+        <div className="buttons"><Link className="button soft" href="/boshqaruv/kochirish">Ko'chirish</Link><Link className="button soft" href="/boshqaruv/sanoq">Sanash</Link>{owner && <Link className="button" href="/boshqaruv/kirim/yangi">Kirim qilish</Link>}</div>
       </div>
       <nav className="tabs" aria-label="Qoldiq turi">
         {[["", "Hammasi", all.length], ["kam", "Tugayapti", low.length], ["yoq", "Tugagan", out.length]].map(([id, name, n]) => (

@@ -6,6 +6,7 @@ import {
 import { normalizePhone, type OrderStatus } from "@/lib/format";
 import type { Actor } from "./actor";
 import { ownItems } from "./exchanges";
+import { lateMinutesSql } from "./lateness";
 import { variantLabel, variantName } from "./variants";
 
 /** Xodim ko'ra oladigan buyurtmalar: canSeeOrder bilan bir xil qoida, so'rov ko'rinishida */
@@ -16,9 +17,7 @@ export function visibleTo(actor: Actor): SQL | undefined {
 }
 
 export const OPEN_STATUSES: OrderStatus[] = ["new", "confirmed", "picked", "in_transit", "ready", "failed"];
-/** Yangi buyurtma shu vaqtdan ortiq kutsa, kechikkan hisoblanadi */
-const LATE_MINUTES = 60;
-export const isLate = and(eq(orders.status, "new"), lt(orders.statusAt, sql`now() - make_interval(mins => ${LATE_MINUTES})`))!;
+export const isLate = and(eq(orders.status, "new"), lt(orders.statusAt, sql`now() - make_interval(mins => ${lateMinutesSql})`))!;
 
 /** "Ko'ylak (Qizil, M) × 2, Shim (L)". So'rovda orders jadvali qatnashishi kerak */
 export const listItems = sql<string>`(select string_agg(i.product_name || case when i.variant_label <> '' then ' (' || i.variant_label || ')' else '' end || case when i.qty > 1 then ' × ' || i.qty else '' end, ', ' order by i.id) from order_items i where i.order_id = ${orders.id} and i.exchange_id is null)`;

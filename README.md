@@ -61,8 +61,12 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Narx va jami har doim serverda bazadan hisoblanadi.
 - Har boshqaruv sahifasi va amali `requireStaff` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
 
+## Surat bo'yicha qidiruv
+
+Tashqi xizmatsiz ishlaydi: suratdagi kiyimning rangi va umumiy shakli solishtiriladi (`src/lib/photo-features.ts`). Kiyim turini tanimaydi, shuning uchun xaridor bo'limni o'zi tanlay oladi. Yangi suratlar yuklanganda hisoblanadi, eskilari uchun `npm run photos:index`. Xaridor surati saqlanmaydi.
+
 ## Hali yo'q
 
-Ikkinchi tasdiq kodi, xaridorning kod bilan kirishi, bonus va promo-kod, surat bo'yicha qidiruv, sayt matnlarini boshqaruvdan tahrirlash, Click/Payme, EasyPOS, ilovalar.
+Ikkinchi tasdiq kodi, xaridorning kod bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalar.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.

@@ -54,6 +54,7 @@ export function Search() {
         name="q" type="search" value={query} maxLength={80} autoComplete="off" placeholder="Palto, qizil ko'ylak, kurtka" aria-label="Tovar qidirish"
         onChange={(e) => { setQuery(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
       />
+      <Link className="photo-link" href="/surat" onClick={close} aria-label="Surat bo'yicha qidirish" title="Surat bo'yicha qidirish"><Icon name="image" /></Link>
       <button>Topish</button>
       {open && found && (
         <div className="suggestions">
