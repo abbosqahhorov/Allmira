@@ -1,0 +1,134 @@
+import { eq, inArray } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { cache } from "react";
+import { z } from "zod";
+import { db } from "@/db";
+import { categories, settings } from "@/db/schema";
+import { UserError } from "@/lib/errors";
+import { formatDays, formatSom } from "@/lib/format";
+import { cleanSections, HOME_SECTIONS, isPageText, pageDefinition, type HomeSectionId, type PageText, type PageTextId, type TextPart } from "@/lib/page-texts";
+import { cleanTheme, CORNERS, DEFAULT_THEME, FONT_IDS, HEX, PREVIEW_COOKIE, readPreview, type Corners, type Theme } from "@/lib/theme";
+import type { Actor } from "./actor";
+import { getReturnDays, getZones } from "./content";
+import { requireOwner } from "./products";
+import { audit } from "./staff-auth";
+
+/** Egasi boshqaruvdan o'zgartiradigan ko'rinish, rasm va matnlar. Hammasi settings jadvalida */
+const LOOK = "site-look", HOME = "site-home", pageKey = (id: PageTextId) => `page:${id}`;
+
+const save = (key: string, value: unknown) =>
+  db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
+
+const load = cache(async () => {
+  const rows = await db.select().from(settings).where(inArray(settings.key, [LOOK, HOME, pageKey("umumiy"), pageKey("afzallik")]));
+  return new Map(rows.map((r) => [r.key, r.value]));
+});
+
+// ---------------------------------------------------------------- Ko'rinish
+
+export type SiteLook = Theme & { logoText: string; logoImage: string | null; aboutImage: string | null };
+export const DEFAULT_ABOUT_IMAGE = "/namuna/katta1.webp";
+
+export async function getSiteLook(): Promise<SiteLook> {
+  const raw = (await load()).get(LOOK) as Partial<SiteLook> | undefined;
+  return { ...cleanTheme(raw), logoText: raw?.logoText || "Allmira", logoImage: raw?.logoImage ?? null, aboutImage: raw?.aboutImage ?? null };
+}
+
+/** Egasi saqlashdan oldin sinab ko'rayotgan bo'lsa, shu brauzerda sinov ranglari chiqadi */
+export const getShownLook = cache(async () => {
+  const look = await getSiteLook();
+  const preview = readPreview((await cookies()).get(PREVIEW_COOKIE)?.value);
+  return { ...look, ...preview, isPreview: preview !== null };
+});
+
+const color = z.string().toLowerCase().regex(HEX, "Rangni tanlang");
+const themeSchema = z.object({
+  accent: color, background: color, sale: color, bodyFont: z.enum(FONT_IDS), headingFont: z.enum(FONT_IDS),
+  corners: z.enum(Object.keys(CORNERS) as [Corners, ...Corners[]]),
+});
+
+const patchLook = async (actor: Actor, patch: Partial<SiteLook>, name: string) => {
+  await save(LOOK, { ...(await getSiteLook()), ...patch });
+  await audit(db, actor.id, "look_changed", "settings", LOOK, { name });
+};
+
+export async function saveTheme(actor: Actor, raw: z.input<typeof themeSchema> | null) {
+  requireOwner(actor);
+  await patchLook(actor, raw ? themeSchema.parse(raw) : DEFAULT_THEME, raw ? "Rang va shrift" : "Asl ko'rinish");
+}
+
+export async function saveLogo(actor: Actor, logoText: string, image: string | null | undefined) {
+  requireOwner(actor);
+  const text = z.string().trim().min(1, "Do'kon nomini yozing").max(24, "Nom 24 belgidan oshmasin").parse(logoText);
+  await patchLook(actor, { logoText: text, ...(image !== undefined && { logoImage: image }) }, "Logotip");
+}
+
+export async function savePicture(actor: Actor, slot: string, id: number, image: string) {
+  requireOwner(actor);
+  if (slot === "haqimizda") return patchLook(actor, { aboutImage: image }, "Biz haqimizda surati");
+  if (slot !== "kategoriya") throw new UserError("Rasm joyi topilmadi");
+  const [row] = await db.update(categories).set({ image }).where(eq(categories.id, id)).returning({ name: categories.name });
+  if (!row) throw new UserError("Bo'lim topilmadi");
+  await audit(db, actor.id, "look_changed", "settings", LOOK, { name: `${row.name} surati` });
+}
+
+// ---------------------------------------------------------------- Bosh sahifa
+
+export const getHomeSections = async () => cleanSections((await load()).get(HOME));
+
+const sectionsSchema = z.array(z.object({
+  id: z.enum(Object.keys(HOME_SECTIONS) as [HomeSectionId, ...HomeSectionId[]]), show: z.boolean(),
+  title: z.string().trim().max(80, "Sarlavha 80 belgidan oshmasin"), subtitle: z.string().trim().max(160, "Izoh 160 belgidan oshmasin"),
+})).max(50);
+
+export async function saveHomeSections(actor: Actor, raw: z.input<typeof sectionsSchema>) {
+  requireOwner(actor);
+  const value = cleanSections(sectionsSchema.parse(raw));
+  if (!value.some((s) => s.show)) throw new UserError("Bosh sahifada kamida bitta qism ko'rinsin");
+  await save(HOME, value);
+  await audit(db, actor.id, "look_changed", "settings", HOME, { name: "Bosh sahifa tartibi" });
+}
+
+// ---------------------------------------------------------------- Matnlar
+
+export async function getPageText(id: PageTextId): Promise<PageText & { edited: boolean }> {
+  const key = pageKey(id), common = id === "umumiy" || id === "afzallik";
+  const saved = common ? (await load()).get(key) : (await db.select().from(settings).where(eq(settings.key, key)))[0]?.value;
+  const value = saved as Partial<PageText> | undefined;
+  return { parts: value?.parts ?? pageDefinition(id).parts, approved: value?.approved ?? false, edited: value !== undefined };
+}
+
+/** Matn ichidagi {kun}, {narx} va {yetkazish} o'rniga bazadagi hozirgi qiymat qo'yiladi */
+export const getShownText = cache(async (id: PageTextId, zone?: { daysMin: number; daysMax: number; price: number } | null) => {
+  const [{ parts, approved }, zones, days] = await Promise.all([getPageText(id), getZones(), getReturnDays()]);
+  const values: Record<string, string> = {
+    kun: String(days),
+    narx: zones.length ? formatSom(Math.min(...zones.map((z) => z.price))) : "kelishilgan narx",
+    yetkazish: zone ? `${formatDays(zone)}da, ${formatSom(zone.price)}` : "Operator bilan kelishiladi",
+  };
+  const fill = (text: string) => text.replace(/\{(kun|narx|yetkazish)\}/g, (_, k: string) => values[k]!);
+  return { approved, parts: parts.map((p): TextPart => ({ ...p, title: fill(p.title), text: fill(p.text) })) };
+});
+
+const partsSchema = z.array(z.object({
+  group: z.string().trim().max(80).optional(), title: z.string().trim().min(1, "Hamma sarlavhani yozing").max(200, "Sarlavha 200 belgidan oshmasin"),
+  text: z.string().trim().max(6000, "Bitta qism 6000 belgidan oshmasin"),
+})).min(1, "Kamida bitta qism qolsin").max(80, "80 tadan ko'p qism bo'lmaydi");
+
+export async function savePageText(actor: Actor, id: string, raw: { parts: z.input<typeof partsSchema>; approved: boolean }) {
+  requireOwner(actor);
+  if (!isPageText(id)) throw new UserError("Sahifa topilmadi");
+  const page = pageDefinition(id);
+  const parts = partsSchema.parse(raw.parts).map(({ group, ...p }) => (page.kind === "faq" ? { group: group || "Boshqa", ...p } : p));
+  if (page.kind === "fixed" && parts.length !== page.parts.length) throw new UserError("Sahifani yangilab, qayta urining");
+  if (page.kind === "faq" && parts.some((p) => !p.text)) throw new UserError("Har savolga javob yozing");
+  await save(pageKey(id), { parts, approved: Boolean(page.legal && raw.approved) });
+  await audit(db, actor.id, "page_saved", "settings", id, { name: page.name });
+}
+
+export async function resetPageText(actor: Actor, id: string) {
+  requireOwner(actor);
+  if (!isPageText(id)) throw new UserError("Sahifa topilmadi");
+  await db.delete(settings).where(eq(settings.key, pageKey(id)));
+  await audit(db, actor.id, "page_reset", "settings", id, { name: pageDefinition(id).name });
+}

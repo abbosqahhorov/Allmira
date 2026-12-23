@@ -5,7 +5,8 @@ import {
   adLinks, adVisits, attributes, banners, categories, categoryAttributes, collectionProducts, collections, deliveryZones, orders, products, productVariants,
 } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { addDays, slugify, tashkentDay } from "@/lib/format";
+import { addDays, formatSom, slugify, tashkentDay } from "@/lib/format";
+import { repriced } from "@/lib/repricing";
 import type { Actor } from "./actor";
 import { isUniqueViolation, requireOwner, setActor } from "./products";
 import { audit } from "./staff-auth";
@@ -20,32 +21,46 @@ const sitePath = z.string().trim().max(200).regex(/^\/(?!\/)[^\s\\]*$/, "Sahifan
 
 // ---------------------------------------------------------------- Chegirma
 
-const discountSchema = z.object({
+const repriceSchema = z.object({
   productIds: z.array(z.number().int()).min(1, "Kamida bitta tovarni belgilang").max(500),
-  percent: z.number({ error: "Foizni yozing" }).int().min(1, "Foiz 1 dan 90 gacha bo'lsin").max(90, "Foiz 1 dan 90 gacha bo'lsin"),
+  kind: z.enum(["sale", "down", "up"]),
+  unit: z.enum(["percent", "sum"]),
+  value: z.number({ error: "Qanchaga o'zgarishini yozing" }).int().positive("Qanchaga o'zgarishini yozing"),
   from: day,
   until: day,
 }).refine((v) => !v.until || v.until >= (v.from || tashkentDay()), "Tugash kuni boshlanishidan oldin bo'lmasin");
 
-/** Yangi narx mingga yaxlitlanadi. Muddat tugagach, asosiy narx o'zi qaytadi */
-export async function applyDiscount(actor: Actor, raw: z.input<typeof discountSchema>) {
+/**
+ * Belgilangan tovarlar narxini birdan o'zgartiradi. Chegirmada muddat tugagach, asosiy narx o'zi qaytadi.
+ * Asosiy narx o'zgarganda chegirma qoladi, faqat yangi narxdan past bo'lmay qolgani olib tashlanadi.
+ */
+export async function reprice(actor: Actor, raw: z.input<typeof repriceSchema>) {
   requireOwner(actor);
-  const input = discountSchema.parse(raw);
-  const cut = sql`${productVariants.price} * ${100 - input.percent} / 100`;
+  const input = repriceSchema.parse(raw);
   return db.transaction(async (tx) => {
     await setActor(tx, actor);
-    const changed = await tx
-      .update(productVariants)
-      .set({
-        salePrice: sql`case when ${productVariants.price} >= 10000 then (${cut}) / 1000 * 1000 else ${cut} end`,
-        saleFrom: startOf(input.from),
-        saleUntil: endOf(input.until),
-      })
-      .where(and(inArray(productVariants.productId, input.productIds), gt(productVariants.price, 100)))
-      .returning({ productId: productVariants.productId });
-    const n = new Set(changed.map((c) => c.productId)).size;
-    if (!n) throw new UserError("Tovar topilmadi");
-    await audit(tx, actor.id, "discount_set", "discount", input.percent, { products: n, percent: input.percent, until: input.until });
+    const rows = await tx
+      .select({ id: productVariants.id, productId: productVariants.productId, price: productVariants.price, name: products.name })
+      .from(productVariants).innerJoin(products, eq(products.id, productVariants.productId))
+      .where(inArray(productVariants.productId, input.productIds)).orderBy(asc(productVariants.id)).for("update", { of: productVariants });
+    if (!rows.length) throw new UserError("Tovar topilmadi");
+    const next = rows.map((r) => {
+      const price = repriced(r.price, input);
+      if (price === null) throw new UserError(`${r.name}: ${formatSom(r.price)}ni bunchaga o'zgartirib bo'lmaydi`);
+      return price;
+    });
+    const list = sql`unnest(${sql.param(rows.map((r) => r.id))}::int[], ${sql.param(next)}::bigint[]) as n(id, price)`;
+    if (input.kind === "sale") {
+      await tx.execute(sql`update product_variants v set sale_price = n.price, sale_from = ${startOf(input.from)?.toISOString() ?? null}::timestamptz,
+        sale_until = ${endOf(input.until)?.toISOString() ?? null}::timestamptz from ${list} where v.id = n.id`);
+    } else {
+      const keep = sql`v.sale_price < n.price`;
+      await tx.execute(sql`update product_variants v set price = n.price, sale_price = case when ${keep} then v.sale_price end,
+        sale_from = case when ${keep} then v.sale_from end, sale_until = case when ${keep} then v.sale_until end from ${list} where v.id = n.id`);
+    }
+    const n = new Set(rows.map((r) => r.productId)).size;
+    if (input.kind === "sale") await audit(tx, actor.id, "discount_set", "discount", input.value, { products: n, [input.unit]: input.value, until: input.until });
+    else await audit(tx, actor.id, "prices_changed", "discount", input.value, { products: n, [input.unit]: input.value, up: input.kind === "up" });
     return n;
   });
 }
@@ -245,23 +260,24 @@ export async function saveCategory(actor: Actor, id: number, raw: z.input<typeof
 }
 
 /** Yangi tur. Razmer, rang va filtrlari namuna qilib olingan turdan ko'chiriladi */
-export async function createCategory(actor: Actor, raw: { name: string; parentId: number; likeId: number }) {
+/** parentId bo'lmasa yangi bo'lim ochiladi, likeId bo'lmasa turning xususiyatlari keyin tanlanadi */
+export async function createCategory(actor: Actor, raw: { name: string; parentId: number | null; likeId: number | null }) {
   requireOwner(actor);
   const title = name.parse(raw.name);
   await db.transaction(async (tx) => {
-    const [parent] = await tx.select().from(categories).where(and(eq(categories.id, raw.parentId), isNull(categories.parentId)));
-    const [like] = await tx.select().from(categories).where(eq(categories.id, raw.likeId));
-    if (!parent) throw new UserError("Bo'limni tanlang");
-    if (!like) throw new UserError("Qaysi turga o'xshashini tanlang");
-    const [last] = await tx.select({ sort: max(categories.sort) }).from(categories).where(eq(categories.parentId, parent.id));
+    const [parent] = await tx.select().from(categories).where(and(eq(categories.id, raw.parentId ?? 0), isNull(categories.parentId)));
+    const [like] = await tx.select().from(categories).where(eq(categories.id, raw.likeId ?? 0));
+    if (raw.parentId && !parent) throw new UserError("Bo'limni tanlang");
+    if (raw.likeId && !like) throw new UserError("Qaysi turga o'xshashini tanlang");
+    const [last] = await tx.select({ sort: max(categories.sort) }).from(categories).where(parent ? eq(categories.parentId, parent.id) : isNull(categories.parentId));
     const [row] = await tx
       .insert(categories)
       .values({
-        name: title, parentId: parent.id, slug: `${parent.slug}-${slugify(title) || "tur"}-${Date.now().toString(36)}`, sort: (last?.sort ?? 0) + 1,
-        returnPolicy: like.returnPolicy, returnDays: like.returnDays, tracksExpiry: like.tracksExpiry,
+        name: title, parentId: parent?.id ?? null, slug: `${parent ? `${parent.slug}-` : ""}${slugify(title) || "tur"}-${Date.now().toString(36)}`, sort: (last?.sort ?? 0) + 1,
+        ...(like && { returnPolicy: like.returnPolicy, returnDays: like.returnDays, tracksExpiry: like.tracksExpiry }),
       })
       .returning({ id: categories.id });
-    const own = await tx.select().from(categoryAttributes).where(eq(categoryAttributes.categoryId, like.id));
+    const own = like ? await tx.select().from(categoryAttributes).where(eq(categoryAttributes.categoryId, like.id)) : [];
     if (own.length) await tx.insert(categoryAttributes).values(own.map((a) => ({ ...a, categoryId: row!.id })));
     await audit(tx, actor.id, "category_created", "category", row!.id, { name: title });
   });

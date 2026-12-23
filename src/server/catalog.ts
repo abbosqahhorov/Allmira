@@ -2,7 +2,7 @@ import { and, asc, avg, count, countDistinct, desc, eq, inArray, sql } from "dri
 import { cache } from "react";
 import { db } from "@/db";
 import {
-  attributes, attributeValues, categories, categoryAttributes, collectionProducts, collections, looks, orderItems, orders,
+  attributes, attributeValues, brands, categories, categoryAttributes, collectionProducts, collections, looks, orderItems, orders,
   priceHistory, productAttributes, productCompanions, productMedia, products, productVariants, reviews, stock, stores, variantValues,
 } from "@/db/schema";
 import { normalizeSearch, productCode } from "@/lib/format";
@@ -31,7 +31,7 @@ export type CardVariant = {
   available: number;
   /** Qoldiq do'konlar bo'yicha */
   stores: Record<number, number>;
-  values: { attributeId: number; valueId: number; value: string }[];
+  values: { attributeId: number; valueId: number; value: string; sort: number }[];
 };
 
 /** Saytdagi bitta kartochka: tovarning bitta rangi. Rangi yo'q tovarda bitta kartochka */
@@ -44,6 +44,8 @@ export type Card = {
   collections: { id: number; name: string }[];
   href: string;
   color: { id: number; name: string; swatch: string | null } | null;
+  /** Filtrda chiqadigan xususiyatlar: razmer ham, mato kabi ma'lumot ham. Kategoriya sozlamasida belgilanadi */
+  filters: { attributeId: number; name: string; valueId: number; value: string; sort: number; kind: "color" | "variant" | "fact" }[];
   price: number;
   regularPrice: number;
   onSale: boolean;
@@ -74,7 +76,7 @@ const byOrder = <T extends { sort: number; id: number }>(a: T, b: T) => a.sort -
 /** Sotuvdagi tovarlar kartochkalari. Bitta so'rov davomida bir marta yig'iladi */
 export const getAllCards = cache(async (): Promise<Card[]> => {
   const active = eq(products.status, "active");
-  const [productRows, variantRows, valueRows, mediaRows, stockRows, reviewRows, soldRows, lowRows, collectionRows] = await Promise.all([
+  const [productRows, variantRows, valueRows, mediaRows, stockRows, reviewRows, soldRows, lowRows, collectionRows, factRows, filterRows] = await Promise.all([
     db
       .select({ product: products, category: categories.name })
       .from(products)
@@ -94,6 +96,8 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
         valueId: attributeValues.id,
         value: attributeValues.value,
         swatch: attributeValues.swatch,
+        name: attributes.name,
+        sort: attributeValues.sort,
       })
       .from(variantValues)
       .innerJoin(attributeValues, eq(attributeValues.id, variantValues.valueId))
@@ -139,6 +143,17 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
       .innerJoin(collections, eq(collections.id, collectionProducts.collectionId))
       .where(eq(collections.isActive, true))
       .orderBy(asc(collections.sort)),
+    db
+      .select({
+        productId: productAttributes.productId, attributeId: attributes.id, name: attributes.name,
+        valueId: attributeValues.id, value: attributeValues.value, sort: attributeValues.sort,
+      })
+      .from(productAttributes)
+      .innerJoin(attributeValues, eq(attributeValues.id, productAttributes.valueId))
+      .innerJoin(attributes, eq(attributes.id, productAttributes.attributeId))
+      .innerJoin(products, eq(products.id, productAttributes.productId))
+      .where(active),
+    db.select({ categoryId: categoryAttributes.categoryId, attributeId: categoryAttributes.attributeId }).from(categoryAttributes).where(eq(categoryAttributes.isFilter, true)),
   ]);
 
   const valuesOf = Map.groupBy(valueRows, (r) => r.variantId);
@@ -148,6 +163,8 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
   const reviewsOf = new Map(reviewRows.map((r) => [r.productId, r]));
   const soldOf = new Map(soldRows.map((r) => [r.productId, r.n]));
   const lowOf = new Map(lowRows.map((r) => [r.variantId, r.low]));
+  const factsOf = Map.groupBy(factRows, (r) => r.productId);
+  const filterable = new Set(filterRows.map((r) => `${r.categoryId}-${r.attributeId}`));
   const collectionsOf = Map.groupBy(collectionRows, (r) => r.productId);
   const ranking = productRows
     .map(({ product }) => product.id)
@@ -177,6 +194,12 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
         collections: (collectionsOf.get(product.id) ?? []).map(({ id, name }) => ({ id, name })),
         href: `/tovar/${product.slug}${valueId ? `?rang=${valueId}` : ""}`,
         color: visual ? { id: visual.valueId, name: visual.value, swatch: visual.swatch } : null,
+        filters: [
+          ...group.flatMap((v) => (valuesOf.get(v.id) ?? []).map((x) => ({ ...x, kind: x.isVisual ? "color" as const : "variant" as const }))),
+          ...(factsOf.get(product.id) ?? []).map((x) => ({ ...x, kind: "fact" as const })),
+        ]
+          .filter((x, i, all) => filterable.has(`${product.categoryId}-${x.attributeId}`) && all.findIndex((y) => y.valueId === x.valueId) === i)
+          .map(({ attributeId, name, valueId, value, sort, kind }) => ({ attributeId, name, valueId, value, sort, kind })),
         price: best.price,
         regularPrice: best.regularPrice,
         onSale: best.onSale,
@@ -198,7 +221,7 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
             // Bitta do'kondagi eng ko'p son: buyurtma qatori bitta do'kondan yig'iladi
             available: Math.max(0, ...perStore.map((s) => s.free)),
             stores: Object.fromEntries(perStore.map((s) => [s.storeId, s.free])),
-            values: values.map(({ attributeId, valueId, value }) => ({ attributeId, valueId, value })),
+            values: values.map(({ attributeId, valueId, value, sort }) => ({ attributeId, valueId, value, sort })),
           };
         }),
         siblings: [],
@@ -298,9 +321,10 @@ export async function getLook() {
 
 export const getProductDetails = cache(async (slug: string) => {
   const [product] = await db
-    .select({ product: products, category: categories })
+    .select({ product: products, category: categories, brand: brands.name })
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
+    .leftJoin(brands, eq(brands.id, products.brandId))
     .where(and(eq(products.slug, slug), eq(products.status, "active")));
   if (!product) return null;
   const rows = await db
@@ -310,26 +334,10 @@ export const getProductDetails = cache(async (slug: string) => {
     .leftJoin(attributeValues, eq(attributeValues.id, productAttributes.valueId))
     .where(eq(productAttributes.productId, product.product.id))
     .orderBy(asc(productAttributes.id));
-  const facts = new Map<string, string[]>();
+  const facts = new Map<string, string[]>(product.brand ? [["Brend", [product.brand]]] : []);
   for (const r of rows) {
     const shown = `${r.value ?? r.text ?? ""}${r.unit ? ` ${r.unit}` : ""}`;
     facts.set(r.name, [...(facts.get(r.name) ?? []), shown]);
   }
   return { ...product.product, category: product.category, facts: [...facts].map(([name, v]) => ({ name, value: v.join(", ") })) };
 });
-
-/** Kategoriyalar uchun filtrda chiqadigan variant xususiyatlari, masalan razmer */
-export async function getVariantFilters(categoryIds: number[]) {
-  if (!categoryIds.length) return [];
-  return db
-    .selectDistinct({ id: attributes.id, slug: attributes.slug, name: attributes.name })
-    .from(categoryAttributes)
-    .innerJoin(attributes, eq(attributes.id, categoryAttributes.attributeId))
-    .where(and(
-      inArray(categoryAttributes.categoryId, categoryIds),
-      eq(categoryAttributes.isVariant, true),
-      eq(categoryAttributes.isFilter, true),
-      eq(attributes.isVisual, false),
-    ))
-    .orderBy(asc(attributes.id));
-}

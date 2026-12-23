@@ -15,9 +15,11 @@ export const SORTS = {
 } as const;
 export type Sort = keyof typeof SORTS;
 
-/** Manzildagi filtrlar: ?razmer=3&razmer=4&rang=7&tur=palto&toplam=1&narx=a&chegirma=1&mening=1&saralash=arzon */
+/** Manzildagi filtrlar: ?razmer=3&razmer=4&rang=7&tur=palto&toplam=1&narx=a&chegirma=1&xususiyat=5-31&mening=1&saralash=arzon */
 export type Filters = {
   sizes: number[]; types: string[]; colors: number[]; collections: number[]; prices: string[]; saleOnly: boolean;
+  /** Mato, fasl kabi ma'lumotlar: "xususiyat raqami-qiymat raqami" */
+  facts: string[];
   /** "Faqat mening razmerim" yoqilgan bo'lsa, saqlangan razmerlar */
   mine: string[] | null;
   sort: Sort;
@@ -35,6 +37,7 @@ export function parseFilters(params: SearchParams, mySizes: string[]): Filters {
     colors: ids(params.rang),
     collections: ids(params.toplam),
     prices: list(params.narx),
+    facts: list(params.xususiyat).filter((x) => /^\d{1,9}-\d{1,9}$/.test(x)),
     saleOnly: params.chegirma === "1",
     mine: params.mening === "1" && mySizes.length ? mySizes : null,
     sort: sort && sort in SORTS ? (sort as Sort) : "yangi",
@@ -42,12 +45,14 @@ export function parseFilters(params: SearchParams, mySizes: string[]): Filters {
 }
 
 export const activeCount = (f: Filters) => 
-  f.sizes.length + f.types.length + f.colors.length + f.collections.length + f.prices.length + (f.saleOnly ? 1 : 0) + (f.mine ? 1 : 0);
+  f.sizes.length + f.types.length + f.colors.length + f.collections.length + f.prices.length + f.facts.length + (f.saleOnly ? 1 : 0) + (f.mine ? 1 : 0);
 
 const bandOf = (card: Card) => PRICE_BANDS.find((b) => card.price >= b.from && card.price < b.to)?.id;
 
 /** Ayollar va qizlardagi "Ko'ylak" bitta tur bo'lib chiqadi */
 const typeOf = (card: Card) => slugify(card.category.name);
+
+const attributeOf = (fact: string) => fact.split("-")[0]!;
 
 const tests = {
   sizes: (c: Card, f: Filters) =>
@@ -56,6 +61,9 @@ const tests = {
   prices: (c: Card, f: Filters) => !f.prices.length || f.prices.includes(bandOf(c) ?? ""),
   types: (c: Card, f: Filters) => !f.types.length || f.types.includes(typeOf(c)),
   collections: (c: Card, f: Filters) => !f.collections.length || c.collections.some((x) => f.collections.includes(x.id)),
+  // Bir xususiyat ichida "yoki", xususiyatlar orasida "va"
+  facts: (c: Card, f: Filters) =>
+    [...Map.groupBy(f.facts, attributeOf).values()].every((group) => c.filters.some((x) => group.includes(`${x.attributeId}-${x.valueId}`))),
   sale: (c: Card, f: Filters) => !f.saleOnly || c.onSale,
   // Razmersiz tovar (sumka) hammaga mos
   mine: (c: Card, f: Filters) =>
@@ -108,14 +116,24 @@ export function buildFacets(cards: Card[], f: Filters) {
     }
     return [...facets.values()];
   };
+  const inFilter = (c: Card, valueId: number) => c.filters.find((x) => x.valueId === valueId);
   const sizes = tally("sizes", (c) => {
-    const values = new Map(c.variants.filter((v) => v.available > 0).flatMap((v) => v.values.map((x) => [x.valueId, x.value])));
-    return [...values].map(([id, name]) => ({ value: String(id), name }));
+    const values = new Map(c.variants.filter((v) => v.available > 0).flatMap((v) => v.values.map((x) => [x.valueId, x])));
+    return [...values.values()].filter((x) => inFilter(c, x.valueId)).map((x) => ({ value: String(x.valueId), name: x.value }));
   });
+  const known = new Map(cards.flatMap((c) => c.filters.map((x) => [x.valueId, x])));
+  const bySort = (a: { sort: number; valueId: number }, b: { sort: number; valueId: number }) => a.sort - b.sort || a.valueId - b.valueId;
+  const factGroups = [...Map.groupBy([...known.values()].filter((x) => x.kind === "fact").sort(bySort), (x) => x.attributeId).values()];
   return {
-    // Razmerlar bazada tartib bilan kiritilgan
-    sizes: sizes.sort((a, b) => Number(a.value) - Number(b.value)),
-    colors: tally("colors", (c) => (c.color ? [{ value: String(c.color.id), name: c.color.name, swatch: c.color.swatch }] : [])),
+    // Razmer va, masalan, hajm alohida guruh bo'lib chiqadi
+    options: [...Map.groupBy([...known.values()].filter((x) => x.kind === "variant").sort(bySort), (x) => x.name)]
+      .map(([name, values]) => ({ name, list: values.flatMap((x) => sizes.find((s) => s.value === String(x.valueId)) ?? []) })),
+    facts: factGroups.map((values) => {
+      const others = { ...f, facts: f.facts.filter((x) => attributeOf(x) !== String(values[0]!.attributeId)) };
+      const rest = cards.filter((c) => matches(c, others));
+      return { name: values[0]!.name, list: values.map((x) => ({ value: `${x.attributeId}-${x.valueId}`, name: x.value, count: rest.filter((c) => inFilter(c, x.valueId)).length })) };
+    }),
+    colors: tally("colors", (c) => (c.color && inFilter(c, c.color.id) ? [{ value: String(c.color.id), name: c.color.name, swatch: c.color.swatch }] : [])),
     types: tally("types", (c) => [{ value: typeOf(c), name: c.category.name }]),
     collections: tally("collections", (c) => c.collections.map((x) => ({ value: String(x.id), name: x.name }))),
     prices: PRICE_BANDS.map((b) => ({

@@ -1,5 +1,7 @@
 import "@/styles/shop.css";
 import "@/styles/pages.css";
+import "@/styles/fonts.css";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
@@ -10,30 +12,48 @@ import { Toaster } from "@/components/shop/toast";
 import { getCategories, getCollections } from "@/server/catalog";
 import { getContacts } from "@/server/contacts";
 import { getMyZone } from "@/server/prefs";
+import { getShownLook, getShownText } from "@/server/site";
+import { themeColors, themeCss } from "@/lib/theme";
+import { Logo } from "@/components/shop/logo";
+import { PreviewBar } from "@/components/shop/preview-bar";
 
 // Narx va qoldiq har so'rovda bazadan olinadi
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata(): Promise<Metadata> {
+  const [[main], look] = await Promise.all([getShownText("umumiy").then((t) => t.parts), getShownLook()]);
+  return { title: { default: main!.title, template: `%s | ${look.logoText}` }, description: main!.text };
+}
+export async function generateViewport() {
+  return { themeColor: themeColors(await getShownLook()).accent };
+}
+
 export default async function ShopLayout({ children }: { children: ReactNode }) {
-  const [categories, allCollections, contacts, zone] = await Promise.all([getCategories(), getCollections(), getContacts(), getMyZone()]);
+  const [categories, allCollections, contacts, zone, look, { parts: texts }] = await Promise.all([
+    getCategories(), getCollections(), getContacts(), getMyZone(), getShownLook(), getShownText("umumiy"),
+  ]);
+  const logo = <Logo text={look.logoText} image={look.logoImage} />;
   const collections = allCollections.map(({ slug, name }) => ({ slug, name }));
   const outside = (href: string, name: string) => href && <a href={href} target="_blank" rel="noreferrer">{name}</a>;
   return (
     <>
-      <Suspense><Header categories={categories} collections={collections} zone={zone?.name ?? null} /></Suspense>
+      {/* Ranglar cleanTheme'dan o'tgan: bu yerga faqat #rrggbb va ro'yxatdagi shrift nomi tushadi */}
+      <style dangerouslySetInnerHTML={{ __html: themeCss(look) }} />
+      {look.isPreview && <PreviewBar />}
+      <Suspense><Header logo={logo} categories={categories} collections={collections} zone={zone?.name ?? null} /></Suspense>
       <OfflineNotice />
       <main>{children}</main>
       <footer className="footer">
         <div className="wrap footer-telegram">
-          <div><h2>Yangi tovarlar Telegram'da</h2><p>Yangi kelgan kiyimlar narxi va razmerlari bilan.</p></div>
+          <div><h2>{texts[2]!.title}</h2><p>{texts[2]!.text}</p></div>
           {contacts.telegram
             ? <a className="button" href={contacts.telegram} target="_blank" rel="noreferrer"><Icon name="send" /> Kanalga o'tish</a>
             : <Link className="button" href="/aloqa"><Icon name="send" /> Bizga yozish</Link>}
         </div>
         <div className="wrap footer-grid">
           <div>
-            <b className="logo">Allmira</b>
-            <p>Ayollar va bolalar kiyimlari do'konlari tarmog'i</p>
+            <div className="logo">{logo}</div>
+            <p>{texts[1]!.text}</p>
             <div className="footer-social">
               {outside(contacts.telegram, "Telegram")}{outside(contacts.instagram, "Instagram")}
               {contacts.phone && <a href={`tel:${contacts.phone}`}>{contacts.phone}</a>}

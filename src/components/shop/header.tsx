@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { CategoryNode } from "@/server/catalog";
 import { Dialog } from "../dialog";
 import { Icon } from "../icon";
@@ -15,7 +15,7 @@ const useCartCount = () => useCart().reduce((sum, i) => sum + i.qty, 0);
 type Collection = { slug: string; name: string };
 type MenuProps = { categories: CategoryNode[]; collections: Collection[] };
 
-export function Header({ categories, collections, zone }: MenuProps & { zone: string | null }) {
+export function Header({ categories, collections, zone, logo }: MenuProps & { zone: string | null; logo: ReactNode }) {
   const path = usePathname();
   const nav = [
     ...categories.filter((c) => c.parentId === null).map((c) => [`/katalog/${c.slug}`, c.name] as const),
@@ -32,7 +32,7 @@ export function Header({ categories, collections, zone }: MenuProps & { zone: st
         <Link href="/kuzatish">Buyurtmam qayerda?</Link>
       </div>
       <div className="wrap header-main">
-        <Link className="logo" href="/">Allmira</Link>
+        <Link className="logo" href="/">{logo}</Link>
         <CatalogMenu categories={categories} collections={collections} className="button catalog-button" icon="menu" />
         <Search />
         <div className="header-icons">

@@ -1,18 +1,15 @@
 import Link from "next/link";
 import { FaqList } from "@/components/shop/faq-list";
 import { InfoPage } from "@/components/shop/page";
-import { buildFaq } from "@/lib/faq";
-import { formatSom } from "@/lib/format";
-import { getReturnDays, getZones } from "@/server/content";
+import { getShownText } from "@/server/site";
 
 export const metadata = { title: "Ko'p so'raladigan savollar" };
 
 export default async function FaqPage() {
-  const [zones, returnDays] = await Promise.all([getZones(), getReturnDays()]);
-  const cheapest = zones.length ? formatSom(Math.min(...zones.map((z) => z.price))) : null;
+  const { parts } = await getShownText("savollar");
   return (
     <InfoPage title="Ko'p so'raladigan savollar" narrow>
-      <FaqList groups={buildFaq({ cheapest, returnDays })} />
+      <FaqList groups={[...Map.groupBy(parts, (p) => p.group ?? "")].map(([title, items]) => ({ title, items }))} />
       <Link className="button soft" href="/aloqa">Boshqa savolim bor</Link>
     </InfoPage>
   );

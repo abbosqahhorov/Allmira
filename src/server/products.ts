@@ -133,6 +133,11 @@ export async function setProductStatus(actor: Actor, productId: number, status: 
     if (status === "active") {
       const [photos] = await tx.select({ n: count() }).from(productMedia).where(eq(productMedia.productId, productId));
       if (!photos!.n) throw new UserError("Saytga chiqarish uchun kamida bitta surat yuklang");
+      const [missing] = await tx.select({ name: attributes.name }).from(products)
+        .innerJoin(categoryAttributes, and(eq(categoryAttributes.categoryId, products.categoryId), eq(categoryAttributes.isRequired, true), eq(categoryAttributes.isVariant, false)))
+        .innerJoin(attributes, eq(attributes.id, categoryAttributes.attributeId))
+        .where(and(eq(products.id, productId), sql`not exists(select 1 from product_attributes pa where pa.product_id = ${products.id} and pa.attribute_id = ${attributes.id})`)).limit(1);
+      if (missing) throw new UserError(`Avval “Turi va xususiyatlari” qismida ${missing.name.toLowerCase()}ni yozing`);
     }
     await tx
       .update(products)

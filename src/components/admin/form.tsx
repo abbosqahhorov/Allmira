@@ -2,6 +2,20 @@
 
 import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
 import type { FormResult } from "@/app/boshqaruv/form-tools";
+import { shrink } from "@/lib/shrink";
+
+const BIG = 1_000_000;
+
+/** Katta suratlar yuborishdan oldin kichrayadi. Kichigiga tegilmaydi: shaffof fon saqlanib qoladi */
+async function shrinkBig(form: FormData) {
+  for (const name of new Set(form.keys())) {
+    const values = form.getAll(name);
+    if (!values.some((v) => v instanceof File && v.size > BIG && v.type.startsWith("image/"))) continue;
+    form.delete(name);
+    for (const v of values) form.append(name, v instanceof File && v.size > BIG ? await shrink(v, 0.84) : v);
+  }
+  return form;
+}
 
 /** Server amaliga ulangan forma: natija yoki xatoni o'zi ko'rsatadi */
 export function ActionForm({ action, className, resetOnOk, prepare, children }: {
@@ -23,7 +37,7 @@ export function ActionForm({ action, className, resetOnOk, prepare, children }: 
         e.preventDefault();
         const submitter = (e.nativeEvent as SubmitEvent).submitter;
         const data = new FormData(e.currentTarget, submitter);
-        startTransition(async () => { const ready = prepare ? await prepare(data) : data; startTransition(() => run(ready)); });
+        startTransition(async () => { const ready = await (prepare ?? shrinkBig)(data); startTransition(() => run(ready)); });
       }}
     >
       <fieldset disabled={pending} className="plain">{children}</fieldset>

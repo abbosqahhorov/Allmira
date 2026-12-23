@@ -12,6 +12,7 @@ import { attributes, attributeValues, categories, categoryAttributes, products, 
 import { UserError } from "@/lib/errors";
 import { normalizeSearch, slugify } from "@/lib/format";
 import { IMPORT_COLUMNS, MAX_IMPORT_ROWS, type ImportCheck, type ImportField, type ImportProblem, type ImportRow } from "@/lib/import";
+import { swatchFor } from "@/lib/swatches";
 import type { Actor } from "./actor";
 import { isUniqueViolation, requireOwner, setActor } from "./products";
 import { audit } from "./staff-auth";
@@ -50,12 +51,6 @@ function parseAmount(value: string) {
   const digits = value.replace(/\s|so.?m\.?$/gi, "");
   return /^\d{1,10}$/.test(digits) ? Number(digits) : NaN;
 }
-
-/** Yangi rang qo'shilganda saytdagi doirachasi uchun. Ro'yxatda yo'q rang doirachasiz chiqadi */
-const SWATCHES: Record<string, string> = {
-  qora: "#1f1d24", oq: "#ffffff", kulrang: "#9a979f", sariq: "#eac04a", pushti: "#eba6bd", bej: "#dcc9ae", "toq kok": "#26345c",
-  "toq yashil": "#24503a", "och yashil": "#a9cfa0", oltinrang: "#c9a24b", kumushrang: "#c3c5ca", malina: "#b3275a", shaftoli: "#f3b795",
-};
 
 async function loadLists(ex: Executor) {
   const cats = await ex.select({ id: categories.id, name: categories.name, parentId: categories.parentId })
@@ -236,7 +231,7 @@ export async function importProducts(actor: Actor, input: { rows: ImportRow[]; a
         const key = `${pick.attributeId}|${normalizeSearch(pick.value)}`;
         if (valueIds.has(key)) continue;
         const [created] = await tx.insert(attributeValues).values({
-          attributeId: pick.attributeId, value: pick.value, swatch: SWATCHES[normalizeSearch(pick.value)] ?? null,
+          attributeId: pick.attributeId, value: pick.value, swatch: swatchFor(pick.value),
           sort: sql`(select coalesce(max(sort), 0) + 1 from attribute_values where attribute_id = ${pick.attributeId})`,
         }).returning({ id: attributeValues.id });
         valueIds.set(key, created!.id);

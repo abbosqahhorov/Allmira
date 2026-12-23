@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ProductList } from "@/components/admin/product-list";
-import { normalizeSearch, productCode, tashkentDay } from "@/lib/format";
+import { normalizeSearch, productCode } from "@/lib/format";
 import { listProductsForAdmin } from "@/server/products";
 import { requireStaff } from "@/server/session";
 
@@ -33,7 +33,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <form className="search-form wide" role="search">{tab && <input type="hidden" name="tur" value={tab} />}<input name="q" type="search" defaultValue={query} placeholder="Nomi, kategoriyasi yoki kodi" aria-label="Tovar qidirish" /><button className="button">Topish</button></form>
       {products.length
         // key: filtr almashsa, belgilar ham tozalanadi
-        ? <ProductList key={`${tab}|${query}`} products={products} today={tashkentDay()} />
+        ? <ProductList key={`${tab}|${query}`} products={products} />
         : <div className="empty"><b>{all.length ? "Bunday tovar yo'q" : "Hali tovar yo'q"}</b><p>{all.length ? "Boshqa so'z yoki bo'limni tanlang." : "Birinchi tovarni qo'shing."}</p></div>}
     </>
   );

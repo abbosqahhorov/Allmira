@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { PREFS_COOKIE, writePrefs, type Prefs } from "@/lib/prefs";
 import { ADULT_LABELS, CHILD_LABELS } from "@/lib/sizes";
 import { SORTS, type Facet, type Facets, type Filters } from "@/lib/filters";
@@ -92,7 +92,6 @@ export function FilterPanel({ facets, filters, prefs }: PanelProps) {
     <input type="checkbox" checked={checked} aria-label={label} onChange={() => toggle(name, value)} />
   );
   const shown = (list: Facet[], selected: string[]) => list.filter((x) => x.count || selected.includes(x.value));
-  const sizes = shown(facets.sizes, filters.sizes.map(String));
   const colors = shown(facets.colors, filters.colors.map(String));
   const checks = (title: string, name: string, list: Facet[], selected: string[]) => (list.length > 1 || selected.length > 0) && (
     <fieldset>
@@ -103,14 +102,14 @@ export function FilterPanel({ facets, filters, prefs }: PanelProps) {
   return (
     <>
       <MineSwitch on={filters.mine !== null} prefs={prefs} />
-      {sizes.length > 0 && (
-        <fieldset>
-          <legend>Razmer</legend>
+      {facets.options.map((o) => ({ ...o, list: shown(o.list, filters.sizes.map(String)) })).map(({ name, list }) => list.length > 0 && (
+        <fieldset key={name}>
+          <legend>{name}</legend>
           <div className="chips">
-            {sizes.map((s) => <label key={s.value} className="chip">{box("razmer", s.value, filters.sizes.includes(Number(s.value)))}{s.name}</label>)}
+            {list.map((s) => <label key={s.value} className="chip">{box("razmer", s.value, filters.sizes.includes(Number(s.value)))}{s.name}</label>)}
           </div>
         </fieldset>
-      )}
+      ))}
       {checks("Turi", "tur", facets.types, filters.types)}
       {checks("Narxi", "narx", facets.prices, filters.prices)}
       {colors.length > 0 && (
@@ -125,6 +124,7 @@ export function FilterPanel({ facets, filters, prefs }: PanelProps) {
           </div>
         </fieldset>
       )}
+      {facets.facts.map((g) => <Fragment key={g.name}>{checks(g.name, "xususiyat", shown(g.list, filters.facts), filters.facts.filter((x) => g.list.some((y) => y.value === x)))}</Fragment>)}
       {checks("Qayerga", "toplam", facets.collections, filters.collections.map(String))}
       {(facets.hasSale || filters.saleOnly) && (
         <fieldset>
@@ -161,8 +161,9 @@ export function ActiveFilters({ facets, filters }: Omit<PanelProps, "prefs">) {
     selected.map(String).flatMap((value) => { const f = list.find((x) => x.value === value); return f ? [{ param, value, name: f.name }] : []; });
   const active = [
     ...(filters.mine ? [{ param: "mening", value: "1", name: "Mening razmerim" }] : []),
-    ...named("razmer", facets.sizes, filters.sizes), ...named("tur", facets.types, filters.types), ...named("narx", facets.prices, filters.prices),
+    ...named("razmer", facets.options.flatMap((o) => o.list), filters.sizes), ...named("tur", facets.types, filters.types), ...named("narx", facets.prices, filters.prices),
     ...named("rang", facets.colors, filters.colors), ...named("toplam", facets.collections, filters.collections),
+    ...named("xususiyat", facets.facts.flatMap((g) => g.list), filters.facts),
     ...(filters.saleOnly ? [{ param: "chegirma", value: "1", name: "Faqat chegirma" }] : []),
   ];
   if (!active.length) return null;

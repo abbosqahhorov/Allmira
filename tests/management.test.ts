@@ -4,7 +4,7 @@ import { db } from "@/db";
 import * as t from "@/db/schema";
 import { addDays, tashkentDay } from "@/lib/format";
 import { acceptCash, courierOwes } from "@/server/cash";
-import { applyDiscount, createCategory, listDiscounts, removeDiscount, saveZone } from "@/server/marketing";
+import { createCategory, listDiscounts, removeDiscount, reprice, saveZone } from "@/server/marketing";
 import { assignCourier, changeStatus, quoteCart } from "@/server/orders";
 import { createStaff, resetPassword, setStaffActive, updateStaff } from "@/server/people";
 import { lastDays, salesByDay, salesByStore, sumSales, topProducts } from "@/server/reports";
@@ -46,7 +46,7 @@ describe("kuryerdagi pul", () => {
 });
 
 describe("chegirma", () => {
-  const set = (percent: number, from = "", until = "") => applyDiscount(f.owner, { productIds: [f.productId], percent, from, until });
+  const set = (percent: number, from = "", until = "") => reprice(f.owner, { productIds: [f.productId], kind: "sale", unit: "percent", value: percent, from, until });
   const price = async () => (await quoteCart([{ variantId: f.v1, qty: 1 }]))[0]!.price;
 
   it("narx mingga yaxlitlanadi va narx tarixiga yoziladi", async () => {
@@ -69,7 +69,7 @@ describe("chegirma", () => {
   });
 
   it("faqat egasi qo'yadi", async () => {
-    await expect(applyDiscount(f.sellerA, { productIds: [f.productId], percent: 10, from: "", until: "" })).rejects.toThrow();
+    await expect(reprice(f.sellerA, { productIds: [f.productId], kind: "sale", unit: "percent", value: 10, from: "", until: "" })).rejects.toThrow();
   });
 });
 

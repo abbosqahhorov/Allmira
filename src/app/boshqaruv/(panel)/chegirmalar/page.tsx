@@ -15,7 +15,7 @@ export default async function DiscountsPage() {
   return (
     <>
       <div className="page-head"><h1>Chegirmalar</h1><Link className="button" href="/boshqaruv/tovarlar">Chegirma qo'yish</Link></div>
-      <p className="muted">Chegirma qo'yish uchun Tovarlar sahifasida tovarlarni belgilang va foizini yozing.</p>
+      <p className="muted">Chegirma qo'yish uchun Tovarlar sahifasida tovarlarni belgilang va “Chegirma va narx” tugmasini bosing.</p>
       {rows.length ? (
         <table className="table cards">
           <thead><tr><th>Tovar</th><th>Chegirma</th><th>Narxi</th><th>Muddati</th><th>Holat</th><th /></tr></thead>

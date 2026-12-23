@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { UserError } from "@/lib/errors";
 import { formatSom, type StaffRole } from "@/lib/format";
+import type { Repricing } from "@/lib/repricing";
 import type { Actor } from "@/server/actor";
 import { alertNewOrder } from "@/server/alerts";
 import { acceptCash } from "@/server/cash";
 import {
-  applyDiscount, changeCollectionProduct, createAd, createCategory, removeDiscount, saveBanner, saveCategory, saveCollection, saveZone, toggleBanner, updateAd,
+  changeCollectionProduct, createAd, createCategory, removeDiscount, reprice, saveBanner, saveCategory, saveCollection, saveZone, toggleBanner, updateAd,
 } from "@/server/marketing";
 import { placeOrder, type checkoutSchema } from "@/server/orders";
 import { createStaff, resetPassword, saveCustomerNote, setStaffActive, updateStaff } from "@/server/people";
@@ -84,12 +85,14 @@ export async function changeStaff(id: number, _: FormResult, form: FormData) {
 
 // ---------------------------------------------------------------- Savdo
 
-export async function setDiscount(_: FormResult, form: FormData) {
+export async function changePrices(_: FormResult, form: FormData) {
   return run(["owner"], async (actor) => {
-    const n = await applyDiscount(actor, {
-      productIds: form.getAll("productId").map(Number), percent: amount(form, "percent"), from: text(form, "from"), until: text(form, "until"),
+    const kind = text(form, "kind") as Repricing["kind"];
+    const n = await reprice(actor, {
+      productIds: form.getAll("productId").map(Number), kind, unit: text(form, "unit") as Repricing["unit"], value: amount(form, "value"),
+      from: kind === "sale" ? text(form, "from") : "", until: kind === "sale" ? text(form, "until") : "",
     });
-    return `${n} ta tovarga chegirma qo'yildi`;
+    return `${n} ta tovar${kind === "sale" ? "ga chegirma qo'yildi" : " narxi o'zgardi"}`;
   });
 }
 
@@ -174,7 +177,7 @@ export async function editCategory(id: number, _: FormResult, form: FormData) {
 
 export async function addCategory(_: FormResult, form: FormData) {
   return run(["owner"], async (actor) => {
-    await createCategory(actor, { name: text(form, "name"), parentId: Number(form.get("parentId")), likeId: Number(form.get("likeId")) });
-    return "Yangi tur qo'shildi";
+    await createCategory(actor, { name: text(form, "name"), parentId: Number(form.get("parentId")) || null, likeId: Number(form.get("likeId")) || null });
+    return "Qo'shildi";
   });
 }

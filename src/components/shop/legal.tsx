@@ -1,13 +1,14 @@
+import type { TextPart } from "@/lib/page-texts";
 import { InfoPage } from "./page";
 import { Hint } from "./stars";
 
-export const Legal = ({ title, parts }: { title: string; parts: [string, string][] }) => (
+export const Legal = ({ title, parts, approved }: { title: string; parts: TextPart[]; approved: boolean }) => (
   <InfoPage title={title}>
     <div className="legal">
-      <nav aria-label="Bo'limlar">{parts.map(([name], i) => <a key={name} href={`#b${i + 1}`}>{name}</a>)}</nav>
+      <nav aria-label="Bo'limlar">{parts.map(({ title: name }, i) => <a key={i} href={`#b${i + 1}`}>{name}</a>)}</nav>
       <div>
-        <Hint>Bu qoralama matn. Sayt rasman ochilishidan oldin yurist ko'rib chiqadi.</Hint>
-        <section className="panel">{parts.map(([name, text], i) => <div key={name} id={`b${i + 1}`}><h2>{i + 1}. {name}</h2><p>{text}</p></div>)}</section>
+        {!approved && <Hint>Bu qoralama matn. Sayt rasman ochilishidan oldin yurist ko'rib chiqadi.</Hint>}
+        <section className="panel">{parts.map(({ title: name, text }, i) => <div key={i} id={`b${i + 1}`}><h2>{i + 1}. {name}</h2><p className="text">{text}</p></div>)}</section>
       </div>
     </div>
   </InfoPage>

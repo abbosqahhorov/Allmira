@@ -25,8 +25,11 @@ const NAV: [string, [string, IconName, string, StaffRole[]][]][] = [
   ]],
   ["Mijozlar", [["/mijozlar", "users", "Mijozlar", MANAGERS], ["/murojaatlar", "message", "Murojaatlar", MANAGERS]]],
   ["Savdo", [
-    ["/bannerlar", "image", "Bosh sahifa", OWNER], ["/toplamlar", "grid", "To'plamlar", OWNER], ["/chegirmalar", "tag", "Chegirmalar", OWNER],
+    ["/toplamlar", "grid", "To'plamlar", OWNER], ["/chegirmalar", "tag", "Chegirmalar", OWNER],
     ["/reklama", "megaphone", "Reklama", OWNER], ["/hisobot", "chart", "Hisobot", OWNER],
+  ]],
+  ["Sayt bezagi", [
+    ["/korinish", "sliders", "Sayt ko'rinishi", OWNER], ["/matnlar", "message", "Sayt matnlari", OWNER], ["/bannerlar", "image", "Bannerlar", OWNER], ["/obrazlar", "heart", "Obrazlar", OWNER],
   ]],
   ["Sozlamalar", [
     ["/dokonlar", "store", "Do'konlar", OWNER], ["/xodimlar", "user", "Xodimlar", OWNER], ["/hududlar", "truck", "Yetkazish hududlari", OWNER],

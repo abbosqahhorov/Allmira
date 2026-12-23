@@ -5,6 +5,8 @@ const PATHS = {
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
   close: "M6 6l12 12M18 6L6 18",
+  up: "M5 15l7-7 7 7",
+  down: "M5 9l7 7 7-7",
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   menu: "M4 7h16M4 12h16M4 17h16",
   truck: "M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z",

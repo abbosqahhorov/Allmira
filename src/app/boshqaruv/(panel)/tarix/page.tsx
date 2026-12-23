@@ -14,6 +14,9 @@ const ACTION: Record<string, string> = {
   question_answered: "Savolga javob berdi", review_moderated: "Fikrni ko'rib chiqdi", receipt_created: "Kirim qildi", count_approved: "Sanoqni tasdiqladi",
   transfer_cancelled: "Ko'chirishni bekor qildi", transfer_missing: "Ko'chirishda kam chiqdi", product_draft: "Tovarni qoralamaga qaytardi",
   telegram_connected: "Telegram botni uladi", telegram_disconnected: "Telegram botni uzdi", telegram_group_set: "Telegram guruhini tanladi",
+  look_changed: "Sayt ko'rinishini o'zgartirdi", prices_changed: "Asosiy narxni o'zgartirdi", variants_added: "Yangi rang yoki razmer qo'shdi", variant_shown: "Variantni qayta chiqardi", variant_hidden: "Variantni yashirdi",
+  attribute_saved: "Xususiyatlar ro'yxatini o'zgartirdi", attribute_value_deleted: "Ro'yxatdan qiymat o'chirdi", brand_saved: "Brendni saqladi", brand_deleted: "Brendni o'chirdi",
+  supplier_saved: "Yetkazib beruvchini saqladi", look_saved: "Obrazni saqladi", look_deleted: "Obrazni o'chirdi", late_saved: "Kechikish chegarasini o'zgartirdi", page_saved: "Sayt matnini o'zgartirdi", page_reset: "Sayt matnini asl holiga qaytardi",
   zone_saved: "Yetkazish hududini saqladi", category_saved: "Kategoriyani saqladi", category_created: "Kategoriya qo'shdi",
 };
 const ENTITY = { product: "Tovar", variant: "Qoldiq", staff: "Xodim", kirish: "Boshqaruvga kirishlar", exchange: "Almashtirish", discount: "Chegirma", stores: "Do'kon", zone: "Hudud" };
@@ -23,7 +26,7 @@ function describe(details: unknown, entity: string, id: string) {
   const d = (details ?? {}) as Record<string, unknown>;
   const money = (v: unknown) => `${formatNumber(Number(v))} so'm`;
   return [
-    d.name, d.role && STAFF_ROLE[d.role as StaffRole], d.percent && `${d.percent}%, ${d.products} ta tovar`,
+    d.name, d.role && STAFF_ROLE[d.role as StaffRole], d.products && `${d.percent ? `${d.percent}%` : money(d.sum)}${d.up ? " qimmatroq" : ""}, ${d.products} ta tovar`,
     d.price !== undefined && money(d.price), d.expected !== undefined ? `${money(d.expected)}dan ${money(d.amount)}` : null,
     d.onHand !== undefined && `endi ${d.onHand} ta`, d.note, d.count && `${d.count} ta`, d.orderId && `buyurtma № ${d.orderId}`,
   ].filter(Boolean).join(", ") || (entity === "product" ? `№ ${id}` : "");

@@ -41,7 +41,7 @@ export default async function BannersPage() {
   const now = new Date();
   return (
     <>
-      <div className="page-head"><h1>Bosh sahifa bannerlari</h1><Link className="button soft" href="/" target="_blank">Saytda ko'rish</Link></div>
+      <div className="page-head"><h1>Bannerlar</h1><Link className="button soft" href="/" target="_blank">Saytda ko'rish</Link></div>
       <div className="columns main-first">
         <div className="stack">
           {banners.map((b) => {

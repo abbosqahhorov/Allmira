@@ -2,11 +2,12 @@ import Link from "next/link";
 import { InfoPage } from "@/components/shop/page";
 import { formatDays, formatSom } from "@/lib/format";
 import { getZones } from "@/server/content";
+import { getShownText } from "@/server/site";
 
 export const metadata = { title: "Yetkazish va to'lov" };
 
 export default async function DeliveryPage() {
-  const zones = await getZones();
+  const [zones, { parts }] = await Promise.all([getZones(), getShownText("yetkazish")]);
   const hasFree = zones.some((z) => z.freeFrom !== null);
   return (
     <InfoPage title="Yetkazish va to'lov">
@@ -22,8 +23,7 @@ export default async function DeliveryPage() {
         </table>
       </section>
       <div className="two">
-        <section className="panel"><h2>Do'kondan olish</h2><p>Bepul. Buyurtma tayyor bo'lgach, sahifangizda olib ketish kodi chiqadi. Do'konda kiyib ko'rib, keyin to'laysiz.</p></section>
-        <section className="panel"><h2>To'lov</h2><p>Pulni tovarni olganda to'laysiz: naqd yoki karta bilan. Narx buyurtma bergan paytdagidek qoladi.</p></section>
+        {parts.map((p) => <section key={p.title} className="panel"><h2>{p.title}</h2><p className="text">{p.text}</p></section>)}
       </div>
       <Link className="button soft" href="/shahar">Hududimni tanlash</Link>
     </InfoPage>
