@@ -26,7 +26,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const products = all.filter((p) => matches(p) && (!words || normalizeSearch(`${p.name} ${p.category} ${productCode(p.id)}`).includes(words)));
   return (
     <>
-      <div className="page-head"><h1>Tovarlar</h1><Link className="button" href="/boshqaruv/tovarlar/yangi">Tovar qo'shish</Link></div>
+      <div className="page-head"><h1>Tovarlar</h1><div className="buttons"><Link className="button soft" href="/boshqaruv/tovarlar/excel">Excel'dan yuklash</Link><Link className="button" href="/boshqaruv/tovarlar/yangi">Tovar qo'shish</Link></div></div>
       <nav className="tabs" aria-label="Holat">
         {TABS.map(([id, name, match]) => <Link key={id} href={`?${new URLSearchParams({ ...(id && { tur: id }), ...(query && { q: query }) })}`} aria-current={id === tab ? "page" : undefined}>{name} <span>{all.filter(match).length}</span></Link>)}
       </nav>

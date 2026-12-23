@@ -37,6 +37,7 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 | `src/server/reports.ts`, `attention.ts` | Hisobot, bosh oynadagi eslatmalar |
 | `src/server/cash.ts` | Kuryerlardagi naqd pul va uni topshirish |
 | `src/server/marketing.ts` | Chegirma, banner, to'plam, reklama havolasi, hudud, kategoriya |
+| `src/server/import.ts`, `labels.ts` | Tovarlarni Excel'dan yuklash, yorliq va shtrix-kod |
 | `src/server/people.ts` | Xodimlar, mijozlar, o'zgarishlar tarixi |
 | `src/server/staff-auth.ts` | Xodim kirishi, parol, sessiya |
 | `src/app/(shop)` | Sotuv sayti |
@@ -54,12 +55,14 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Telegram boti kaliti `/boshqaruv/sozlamalar`da kiritiladi, koddan va muhit sozlamalaridan emas.
 - Hisobotda savdo tovar topshirilgan kuni yoziladi, yetkazish puli kirmaydi. Almashtirish farqi almashtirish tugagan kuni qo'shiladi.
 - Naqd pul buyurtmani olib borgan kuryerning hisobiga tushadi. Kam topshirsa, farqi qarz bo'lib qoladi.
+- Excel'dan yuklashda bitta qatori xato tovar butunlay kutadi, bazada shu nomli tovar bor bo'lsa qayta ochilmaydi. Yuklangani qoralama bo'ladi.
+- Do'konning o'z shtrix-kodi 20 bilan boshlanadigan EAN-13. Zavod kodi bo'lsa, u saqlanadi.
 - Xodimning kirishi yopilsa, paroli yoki lavozimi o'zgarsa, u hamma qurilmasidan chiqariladi.
 - Narx va jami har doim serverda bazadan hisoblanadi.
 - Har boshqaruv sahifasi va amali `requireStaff` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
 
 ## Hali yo'q
 
-Ikkinchi tasdiq kodi, xaridorning kod bilan kirishi, bonus va promo-kod, surat bo'yicha qidiruv, tovarlarni Excel'dan yuklash, yorliq chop etish, sayt matnlarini boshqaruvdan tahrirlash, Click/Payme, EasyPOS, ilovalar.
+Ikkinchi tasdiq kodi, xaridorning kod bilan kirishi, bonus va promo-kod, surat bo'yicha qidiruv, sayt matnlarini boshqaruvdan tahrirlash, Click/Payme, EasyPOS, ilovalar.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.

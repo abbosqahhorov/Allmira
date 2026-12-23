@@ -1,5 +1,6 @@
 import { formatDateTime, formatPhone, ORDER_STATUS, PAYMENT_METHOD, tashkentDay } from "@/lib/format";
 import { listOrders } from "@/server/admin-orders";
+import { sampleFile } from "@/server/import";
 import { listCustomers } from "@/server/people";
 import { lastDays, salesByDay } from "@/server/reports";
 import { currentStaff } from "@/server/session";
@@ -17,6 +18,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ nima
   if (!actor) return Response.redirect(new URL("/boshqaruv/kirish", request.url));
   const { nima } = await params;
   const owner = actor.role === "owner";
+  if (nima === "namuna" && owner) {
+    return new Response(await sampleFile(), {
+      headers: {
+        "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "content-disposition": 'attachment; filename="allmira-tovarlar-namuna.xlsx"',
+        "cache-control": "no-store",
+      },
+    });
+  }
   let rows: Cell[][];
   if (nima === "buyurtmalar" && (owner || actor.role === "operator")) {
     const orders = await listOrders(actor, {}, 10_000);

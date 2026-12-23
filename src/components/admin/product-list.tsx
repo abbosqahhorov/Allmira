@@ -21,6 +21,7 @@ export function ProductList({ products, today }: { products: Product[]; today: s
       {chosen.length > 0 && (
         <section className="panel bulk">
           <div className="panel-head"><h2>{chosen.length} ta tovar belgilandi</h2><button type="button" className="link" onClick={() => setPicked([])}>Bekor qilish</button></div>
+          <p><Link className="button soft" href={`/boshqaruv/tovarlar/yorliq?tovar=${picked.join(",")}`}>Yorliq chop etish</Link></p>
           <ActionForm action={setDiscount}>
             {chosen.map((p) => <input key={p.id} type="hidden" name="productId" value={p.id} />)}
             <div className="filters-row bare">

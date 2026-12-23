@@ -377,3 +377,46 @@ details[open] > summary { margin-bottom: 12px; }
   .panel.flush { overflow-x: auto; }
 }
 @media (max-width: 900px) { .halves { grid-template-columns: minmax(0, 1fr); } }
+
+/* Excel'dan yuklash */
+.drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 160px; padding: 16px; text-align: center; border-radius: 14px; border: 2px dashed #b7abdb; background: #f8f6fd; cursor: pointer; }
+.drop:hover, .drop:focus-within { background: var(--tint); }
+.drop:focus-within { outline: 2px solid var(--accent); }
+.drop .icon { width: 32px; height: 32px; color: var(--accent); }
+.drop span { font-size: 14px; color: var(--muted); }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.import-fixes td input { width: 100%; min-height: 44px; padding: 0 11px; border-radius: 9px; background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--field-line); }
+.panel-foot { display: grid; gap: 10px; justify-items: start; padding: 14px 22px 16px; }
+
+/* Yorliqlar. O'lchamlar mm'da: ekranda ham, qog'ozda ham bir xil */
+.labels { display: flex; flex-wrap: wrap; gap: var(--gap); align-content: flex-start; }
+.label { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6mm; width: 40mm; height: 60mm; padding: 2mm 1mm; overflow: hidden; text-align: center; line-height: 1.15; font-size: 3.2mm; color: #000; background: #fff; border-radius: 6px; }
+.label.copy { display: none; }
+.label-brand { font-size: 5.4mm; letter-spacing: -0.02em; }
+.label-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.label-variant { font-size: 4.4mm; }
+.label-bars { width: 38mm; height: 14mm; margin-top: 1mm; }
+.label small { font-size: 2.9mm; letter-spacing: 0.04em; }
+.label s { font-size: 3.4mm; }
+.label strong { font-size: 4.6mm; letter-spacing: -0.02em; white-space: nowrap; }
+.label-note { font-size: 3mm; }
+.size-30x50 .label { width: 30mm; height: 50mm; padding: 1.5mm 0; font-size: 2.8mm; }
+.size-30x50 .label > :not(.label-bars) { max-width: 28mm; }
+.size-30x50 .label-brand { font-size: 4.4mm; }
+.size-30x50 .label strong { font-size: 3.4mm; }
+.size-30x50 .label-variant { font-size: 3.8mm; }
+.size-30x50 .label-bars { width: 30mm; height: 12mm; }
+.label-settings .check { font-size: 15px; }
+
+@media print {
+  body:has(.labels) { background: #fff; }
+  body:has(.labels) :is(.side, .side-shade, .topbar, .dock, .label-settings, main > :not(.columns)) { display: none !important; }
+  .admin:has(.labels), .admin:has(.labels) :is(.admin-body, main, .columns) { display: block; margin: 0; padding: 0; min-height: 0; }
+  .label { border-radius: 0; break-inside: avoid; }
+  .label, .label.copy { display: flex; }
+  .labels.roll { display: block; }
+  .labels.roll .label { break-after: page; }
+  .labels.roll .label:last-of-type { break-after: auto; }
+  .labels.sheet { gap: 0; }
+  .labels.sheet .label { outline: 0.2mm dashed #999; outline-offset: -0.1mm; }
+}

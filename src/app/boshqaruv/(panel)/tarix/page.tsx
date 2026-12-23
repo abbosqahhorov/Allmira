@@ -7,7 +7,7 @@ export const metadata = { title: "O'zgarishlar tarixi" };
 const ACTION: Record<string, string> = {
   sign_in: "Boshqaruvga kirdi", password_changed: "Parolini almashtirdi", password_reset: "Xodimga yangi parol berdi",
   staff_created: "Xodim qo'shdi", staff_updated: "Xodimni o'zgartirdi", staff_closed: "Xodimning kirishini yopdi", staff_opened: "Xodimning kirishini ochdi",
-  product_created: "Tovar ochdi", product_updated: "Tovarni o'zgartirdi", product_active: "Tovarni saytga chiqardi", product_hidden: "Tovarni yashirdi",
+  product_created: "Tovar ochdi", products_imported: "Excel'dan tovar yukladi", barcodes_assigned: "Shtrix-kod berdi", product_updated: "Tovarni o'zgartirdi", product_active: "Tovarni saytga chiqardi", product_hidden: "Tovarni yashirdi",
   photos_added: "Surat yukladi", photo_removed: "Suratni olib tashladi", stock_corrected: "Qoldiqni qo'lda tuzatdi", discount_set: "Chegirma qo'ydi", discount_removed: "Chegirmani olib tashladi",
   exchange_completed: "Almashtirishni yopdi", cash_accepted: "Kuryerdan pul oldi", inquiry_handled: "Murojaatni yopdi", contacts_saved: "Aloqani o'zgartirdi", store_saved: "Do'konni o'zgartirdi",
   banner_saved: "Bannerni saqladi", banner_shown: "Bannerni saytga chiqardi", banner_hidden: "Bannerni yashirdi", collection_saved: "To'plamni saqladi", ad_created: "Reklama havolasi ochdi",

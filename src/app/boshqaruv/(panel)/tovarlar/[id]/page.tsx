@@ -38,7 +38,8 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
     <>
       <div className="page-head">
         <h1>{product.name}</h1>
-        <div className="inline">
+        <div className="buttons">
+          <Link className="button soft" href={`/boshqaruv/tovarlar/yorliq?tovar=${id}`}>Yorliq</Link>
           {live && <Link className="button soft" href={`/tovar/${product.slug}`} target="_blank">Saytda ko'rish</Link>}
           <ActionForm action={publishProduct.bind(null, id, live ? "hidden" : "active")}><button className={`button ${live ? "danger" : ""}`}>{live ? "Yashirish" : "Saytga chiqarish"}</button></ActionForm>
         </div>
