@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
-import type { FormResult } from "@/app/boshqaruv/actions";
+import type { FormResult } from "@/app/boshqaruv/form-tools";
 
 /** Server amaliga ulangan forma: natija yoki xatoni o'zi ko'rsatadi */
 export function ActionForm({ action, className, resetOnOk, prepare, children }: {

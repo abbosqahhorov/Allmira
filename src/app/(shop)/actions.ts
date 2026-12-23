@@ -1,15 +1,20 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { ZodError, type z } from "zod";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { AD_COOKIE } from "@/lib/ads";
 import { UserError } from "@/lib/errors";
+import type { ExchangeRequest } from "@/lib/exchange";
 import { normalizePhone } from "@/lib/format";
+import { alertExchange, alertNewOrder } from "@/server/alerts";
 import { getAllCards } from "@/server/catalog";
+import { cancelOwnExchange, requestExchange } from "@/server/exchanges";
 import { recordEvent, withinLimit } from "@/server/limits";
 import { checkoutSchema, placeOrder, quoteCart, type CartLine } from "@/server/orders";
 import { clientIp } from "@/server/request";
@@ -27,7 +32,9 @@ export type CheckoutResult = { token: string } | { error: string; fields?: Recor
 
 export async function submitOrder(input: z.input<typeof checkoutSchema>): Promise<CheckoutResult> {
   try {
-    const { token } = await placeOrder(input, { ip: await clientIp(), adCode: (await cookies()).get(AD_COOKIE)?.value });
+    const { token, isNew } = await placeOrder(input, { ip: await clientIp(), adCode: (await cookies()).get(AD_COOKIE)?.value });
+    // Mijoz Telegram javobini kutib qolmaydi
+    if (isNew) after(() => alertNewOrder(token));
     return { token };
   } catch (error) {
     if (error instanceof ZodError) {
@@ -55,4 +62,38 @@ export async function trackOrder(_: string | null, form: FormData): Promise<stri
     return "Bunday buyurtma topilmadi. Raqam va telefonni tekshiring";
   }
   redirect(`/buyurtma/${order.token}`);
+}
+
+const TOKEN = /^[0-9a-f-]{36}$/;
+
+export async function askExchange(token: string, input: ExchangeRequest): Promise<{ error: string } | null> {
+  if (!TOKEN.test(token)) return { error: "Buyurtma topilmadi" };
+  const key = `exchange:${token}`;
+  try {
+    if (!(await withinLimit({ key, max: 5, minutes: 60 }))) return { error: "Juda ko'p urinish. Bir soatdan keyin urining yoki bizga qo'ng'iroq qiling" };
+    const id = await requestExchange({ token }, {
+      orderItemId: Number(input.orderItemId), qty: Number(input.qty), reason: String(input.reason),
+      newVariantId: input.newVariantId === null ? null : Number(input.newVariantId), storeId: Number(input.storeId), byCourier: input.byCourier === true,
+    });
+    await recordEvent(key);
+    after(() => alertExchange(id));
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    console.error("Almashtirish so'rovi ochilmadi", error);
+    return { error: "So'rov yuborilmadi. Birozdan keyin qayta urining" };
+  }
+  redirect(`/buyurtma/${token}`);
+}
+
+export async function cancelExchange(token: string, exchangeId: number, _: string | null): Promise<string | null> {
+  if (!TOKEN.test(token)) return "Buyurtma topilmadi";
+  try {
+    await cancelOwnExchange(token, Number(exchangeId));
+  } catch (error) {
+    if (error instanceof UserError) return error.message;
+    console.error("Almashtirish bekor qilinmadi", error);
+    return "Bekor qilinmadi. Birozdan keyin qayta urining";
+  }
+  revalidatePath(`/buyurtma/${token}`);
+  return null;
 }

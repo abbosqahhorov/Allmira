@@ -72,6 +72,23 @@ form:has(> .plain) { display: grid; gap: 12px; }
 .receipt-line { display: grid; grid-template-columns: minmax(0, 1fr) 110px 170px 44px; gap: 10px; align-items: end; }
 .receipt-line > button { height: 52px; display: grid; place-items: center; color: var(--muted); }
 
+.receipt-line.short { grid-template-columns: minmax(0, 1fr) 80px 44px; }
+.count-line { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.count-line[hidden] { display: none; }
+.count-line > span:not(.thumb, .stepper) { flex: 1; min-width: 0; }
+.count-line .muted { display: block; font-size: 14px; }
+.count-line .field { width: 120px; flex: none; }
+.stepper { display: flex; flex: none; border-radius: var(--radius-s); background: var(--bg); }
+.stepper button { width: 44px; height: 46px; text-align: center; font-size: 22px; }
+.stepper input { width: 52px; text-align: center; font-weight: 600; background: none; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.minus { color: var(--sale); }
+.plus { color: var(--ok); }
+.table.flat :is(th, td) { padding-inline: 0 14px; }
+.table select { min-height: 44px; padding: 0 11px; border-radius: 9px; background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--field-line); }
+.narrow { max-width: 640px; }
+.guide { display: grid; gap: 8px; padding-left: 20px; list-style: decimal; }
+
 .login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .login .panel { width: min(400px, 100%); padding: 28px; display: grid; gap: 18px; }
 
@@ -84,7 +101,7 @@ form:has(> .plain) { display: grid; gap: 12px; }
   .admin main { padding: 18px 14px 60px; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   /* Telefonda kuryer va xodimga avval keyingi qadam va manzil kerak */
-  .columns > :last-child { order: -1; }
+  .columns:not(.main-first) > :last-child { order: -1; }
   .stats { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 700px) {
@@ -97,7 +114,10 @@ form:has(> .plain) { display: grid; gap: 12px; }
   .cards :is(td, tr:last-child td) { display: flex; justify-content: space-between; gap: 14px; padding: 0; border: 0; text-align: right; }
   .cards td[data-label]::before { content: attr(data-label); color: var(--muted); text-align: left; flex: none; }
   .cards .items { max-width: none; }
+  .cards.flat tr { background: var(--bg); }
+  .count-line { flex-wrap: wrap; }
+  .count-line > .stepper { margin-left: auto; }
   .cards .product-cell { justify-content: flex-start; text-align: left; }
-  .receipt-line { grid-template-columns: 1fr 1fr 44px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .receipt-line, .receipt-line.short { grid-template-columns: 1fr 1fr 44px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
   .receipt-line > :first-child { grid-column: 1 / -1; }
 }

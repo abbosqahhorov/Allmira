@@ -1,10 +1,12 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/form";
-import { formatDateTime, formatDay, formatPhone, formatSom, ORDER_STATUS, PAYMENT_METHOD, type OrderStatus } from "@/lib/format";
+import { EXCHANGE_STATUS, formatDateTime, formatDay, formatPhone, formatSom, ORDER_STATUS, PAYMENT_METHOD, type OrderStatus } from "@/lib/format";
 import { isManager } from "@/server/actor";
 import { getOrderForStaff, listCouriers } from "@/server/admin-orders";
 import { getStores } from "@/server/catalog";
+import { getReturnable, orderExchanges, orderProfit } from "@/server/exchanges";
 import { canChangeStatus, canSeeOrder, nextStatuses } from "@/server/orders";
 import { requireStaff } from "@/server/session";
 import { updateOrder } from "../../../actions";
@@ -27,7 +29,12 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
   const act = updateOrder.bind(null, order.id);
   const steps = nextStatuses(order).filter((s) => canChangeStatus(actor, order, s));
   const isDelivery = order.deliveryType === "delivery";
-  const cost = actor.role === "owner" && order.status === "delivered" ? items.reduce((sum, { item }) => sum + (item.costTotal ?? 0), 0) : null;
+  const delivered = order.status === "delivered";
+  const [exchanges, returnable, profit] = await Promise.all([
+    delivered ? orderExchanges(order.id) : [],
+    delivered && actor.role !== "courier" ? getReturnable(order) : [],
+    delivered && actor.role === "owner" ? orderProfit(order.id) : null,
+  ]);
 
   return (
     <>
@@ -52,9 +59,26 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
               <div><dt>Yetkazish</dt><dd>{order.deliveryPrice ? formatSom(order.deliveryPrice) : "Bepul"}</dd></div>
               <div><dt>Mijoz to'laydi</dt><dd><b>{formatSom(order.total)}</b></dd></div>
               <div><dt>To'lov</dt><dd>{PAYMENT_METHOD[order.paymentMethod]}{data.payments.some((p) => p.status === "paid") && ", olindi"}</dd></div>
-              {cost !== null && <div><dt>Foyda (faqat egasiga ko'rinadi)</dt><dd>{formatSom(order.itemsTotal - cost)}</dd></div>}
+              {profit !== null && <div><dt>Foyda (faqat egasiga ko'rinadi)</dt><dd>{formatSom(profit)}</dd></div>}
             </dl>
           </section>
+          {(exchanges.length > 0 || returnable.length > 0) && (
+            <section className="panel stack">
+              <h2>Almashtirish va qaytarish</h2>
+              {exchanges.length > 0 && (
+                <ul className="history">
+                  {exchanges.map(({ exchange, items: lines }) => (
+                    <li key={exchange.id}>
+                      {actor.role === "courier" ? <b>{EXCHANGE_STATUS[exchange.status]}</b> : <Link className="link" href={`/boshqaruv/almashtirish/${exchange.id}`}>{EXCHANGE_STATUS[exchange.status]}</Link>}
+                      {lines.map((l) => ` ${l.sold.productName}: ${l.sold.variantLabel} → ${l.newLabel ?? "pul qaytariladi"}`).join(",")}
+                      <span>{formatDateTime(exchange.createdAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {returnable.length > 0 && (manager || returnable.some((r) => r.inTime)) && <Link className="button soft" href={`/boshqaruv/buyurtmalar/${order.id}/almashtirish`}>Almashtirish ochish</Link>}
+            </section>
+          )}
           <section className="panel">
             <h2>Tarixi</h2>
             <ul className="history">

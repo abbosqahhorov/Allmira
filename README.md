@@ -26,8 +26,11 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 |---|---|
 | `src/db/schema.ts` | Baza jadvallari va qoidalari |
 | `drizzle/` | Baza o'zgarishlari. `0001_triggers.sql`: narxlar tarixi, tarixni o'chirishdan himoya |
-| `src/server/stock.ts` | Qoldiqni o'zgartiradigan yagona joy: kirim, band qilish, sotish, tuzatish |
+| `src/server/stock.ts` | Qoldiqni o'zgartiradigan yagona joy: kirim, band qilish, sotish, ko'chirish, qaytarish, tuzatish |
 | `src/server/orders.ts` | Savat narxi, buyurtma, holatlar va ruxsatlar |
+| `src/server/exchanges.ts` | Almashtirish va pul qaytarish: muddat, narx farqi, foyda |
+| `src/server/transfers.ts`, `counts.ts` | Do'konlar orasida ko'chirish, inventarizatsiya |
+| `src/server/telegram.ts`, `alerts.ts` | Xodimlar guruhiga xabar |
 | `src/server/staff-auth.ts` | Xodim kirishi, parol, sessiya |
 | `src/app/(shop)` | Sotuv sayti |
 | `src/app/boshqaruv` | Boshqaruv |
@@ -36,11 +39,15 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 
 - Pul so'mda, butun son. Qoldiq variant (razmer + rang) va do'kon bo'yicha yuritiladi.
 - Buyurtma tushganda tovar band qilinadi, topshirilganda avval kelgan partiyadan chiqariladi, bekor bo'lsa bo'shaydi. Kuryerdagi tovar do'kon qabul qilgandan keyingina bo'shaydi.
+- Ko'chirilayotgan tovar hech qaysi do'konda sotilmaydi, olingan narxi va navbatdagi o'rni saqlanadi.
+- Sanoqda bazadagi son sanalgan paytda olinadi, tasdiqlanganda faqat farq qo'shiladi. Kuryerdagi tovar sanoqda kutilmaydi.
+- Almashtirishda mijoz to'lagan narxga ikki variantning bugungi narx farqi qo'shiladi.
+- Telegram boti kaliti `/boshqaruv/sozlamalar`da kiritiladi, koddan va muhit sozlamalaridan emas.
 - Narx va jami har doim serverda bazadan hisoblanadi.
 - Har boshqaruv sahifasi va amali `requireStaff` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
 
 ## Hali yo'q
 
-Jadvali tayyor, oynasi yo'q: almashtirish, do'konlar orasida ko'chirish, inventarizatsiya, kuryer pulini topshirish, reklama havolalari va banner boshqaruvi. Umuman boshlanmagan: Telegram xabari, ikkinchi tasdiq kodi, mijoz kabineti, Click/Payme, EasyPOS.
+Jadvali tayyor, oynasi yo'q: kuryer pulini topshirish, reklama havolalari va banner boshqaruvi. Umuman boshlanmagan: ikkinchi tasdiq kodi, mijoz kabineti, Click/Payme, EasyPOS.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.

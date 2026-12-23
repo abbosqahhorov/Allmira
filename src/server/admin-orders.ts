@@ -1,10 +1,12 @@
 import { and, asc, count, desc, eq, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
-  attributes, attributeValues, categories, deliveryZones, orderEvents, orderItems, orders, payments, products, productVariants, staff, stores, variantValues,
+  categories, deliveryZones, orderEvents, orderItems, orders, payments, products, productVariants, staff, stores,
 } from "@/db/schema";
 import { normalizePhone, tashkentDay, type OrderStatus } from "@/lib/format";
 import type { Actor } from "./actor";
+import { ownItems } from "./exchanges";
+import { variantLabel, variantName } from "./variants";
 
 /** Xodim ko'ra oladigan buyurtmalar: canSeeOrder bilan bir xil qoida, so'rov ko'rinishida */
 function visibleTo(actor: Actor): SQL | undefined {
@@ -18,6 +20,9 @@ export const OPEN_STATUSES: OrderStatus[] = ["new", "confirmed", "picked", "in_t
 const LATE_MINUTES = 60;
 const isLate = and(eq(orders.status, "new"), lt(orders.statusAt, sql`now() - make_interval(mins => ${LATE_MINUTES})`))!;
 
+/** "Ko'ylak (Qizil, M) × 2, Shim (L)". So'rovda orders jadvali qatnashishi kerak */
+export const listItems = sql<string>`(select string_agg(i.product_name || case when i.variant_label <> '' then ' (' || i.variant_label || ')' else '' end || case when i.qty > 1 then ' × ' || i.qty else '' end, ', ' order by i.id) from order_items i where i.order_id = ${orders.id} and i.exchange_id is null)`;
+
 export async function listOrders(actor: Actor, filter: { status?: OrderStatus; query?: string }) {
   const query = filter.query?.trim();
   const phone = query ? normalizePhone(query) : null;
@@ -27,7 +32,7 @@ export async function listOrders(actor: Actor, filter: { status?: OrderStatus; q
       id: orders.id, status: orders.status, createdAt: orders.createdAt, name: orders.customerName, phone: orders.customerPhone,
       deliveryType: orders.deliveryType, total: orders.total, store: stores.name, returnPending: orders.returnPending,
       late: sql<boolean>`${isLate}`,
-      items: sql<string>`(select string_agg(i.product_name || case when i.variant_label <> '' then ' (' || i.variant_label || ')' else '' end || case when i.qty > 1 then ' × ' || i.qty else '' end, ', ' order by i.id) from order_items i where i.order_id = ${orders.id})`,
+      items: listItems,
     })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))
@@ -70,7 +75,7 @@ export async function getOrderForStaff(id: number) {
       .from(orderItems)
       .innerJoin(stores, eq(stores.id, orderItems.storeId))
       .innerJoin(productVariants, eq(productVariants.id, orderItems.variantId))
-      .where(eq(orderItems.orderId, id))
+      .where(and(eq(orderItems.orderId, id), ownItems))
       .orderBy(asc(orderItems.id)),
     db
       .select({ event: orderEvents, staff: staff.fullName })
@@ -115,12 +120,12 @@ export async function listVariants() {
       product: products.name,
       category: categories.name,
       barcode: productVariants.barcode,
-      label: sql<string | null>`(select string_agg(av.value, ', ' order by a.is_visual desc, a.id) from ${variantValues} vv join ${attributeValues} av on av.id = vv.value_id join ${attributes} a on a.id = vv.attribute_id where vv.variant_id = ${productVariants.id})`,
+      label: variantLabel,
     })
     .from(productVariants)
     .innerJoin(products, eq(products.id, productVariants.productId))
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .where(eq(productVariants.isActive, true))
     .orderBy(asc(products.name), asc(productVariants.sort), asc(productVariants.id));
-  return rows.map((r) => ({ id: r.id, barcode: r.barcode, name: r.label ? `${r.product}: ${r.label}` : r.product, category: r.category }));
+  return rows.map((r) => ({ id: r.id, barcode: r.barcode, name: variantName(r.product, r.label), category: r.category }));
 }

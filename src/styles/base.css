@@ -104,6 +104,15 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .empty b { font-size: 24px; }
 .empty p { color: var(--muted); max-width: 40ch; padding-bottom: 12px; }
 
+.checkout { display: grid; gap: var(--gap); }
+.checkout fieldset { background: #fff; border-radius: var(--radius); padding: 20px 22px 22px; display: grid; gap: 12px; }
+.checkout legend { float: left; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.exchange { max-width: 820px; }
+.exchange .choice img { width: 44px; height: 54px; object-fit: cover; border-radius: 8px; }
+.exchange .choice:has(:disabled) { opacity: 0.55; }
+
 dialog { border: 0; padding: 20px; color: inherit; background: #fff; }
 dialog::backdrop { background: rgb(29 24 48 / 0.5); }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; }
@@ -114,6 +123,8 @@ dialog::backdrop { background: rgb(29 24 48 / 0.5); }
   :root { --edge: 14px; --gap: 10px; }
   h1 { font-size: 27px; }
   h2 { font-size: 23px; }
+  .two, .three { grid-template-columns: 1fr; }
+  .checkout fieldset { padding: 16px 14px 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

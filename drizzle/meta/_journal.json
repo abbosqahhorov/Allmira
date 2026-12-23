@@ -15,6 +15,13 @@
       "when": 1798021660606,
       "tag": "0001_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798027470722,
+      "tag": "0002_exchange_transfer_count",
+      "breakpoints": true
     }
   ]
 }

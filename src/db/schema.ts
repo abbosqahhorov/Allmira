@@ -320,6 +320,7 @@ export const transfers = pgTable("transfers", {
   receivedBy: integer("received_by").references(() => staff.id),
   sentAt: at("sent_at").notNull().defaultNow(),
   receivedAt: at("received_at"),
+  note: text("note").notNull().default(""),
 }, (t) => [check("transfers_stores", sql`${t.fromStoreId} <> ${t.toStoreId}`)]);
 
 /** Har qator bitta partiyadan: olingan narx tovar bilan birga ko'chadi */
@@ -346,13 +347,18 @@ export const stockCounts = pgTable("stock_counts", {
   approvedBy: integer("approved_by").references(() => staff.id),
   createdAt: createdAt(),
   approvedAt: at("approved_at"),
-});
+}, (t) => [
+  // Bir do'konda ikki sanoq ochiq bo'lsa, bitta farq ikki marta yozilib ketadi
+  uniqueIndex("stock_counts_open_uq").on(t.storeId).where(sql`${t.status} in ('counting', 'submitted')`),
+]);
 
 export const stockCountItems = pgTable("stock_count_items", {
   countId: integer("count_id").notNull().references(() => stockCounts.id, { onDelete: "cascade" }),
   variantId: integer("variant_id").notNull().references(() => productVariants.id),
+  /** Javonda bo'lishi kerak bo'lgan son. Sanalgan son yozilgan paytda qayta olinadi */
   expected: integer("expected").notNull(),
-  counted: integer("counted").notNull().default(0),
+  /** Bo'sh bo'lsa, hali sanalmagan */
+  counted: integer("counted"),
   reason: text("reason").notNull().default(""),
 }, (t) => [primaryKey({ columns: [t.countId, t.variantId] })]);
 
@@ -480,8 +486,10 @@ export const orderItems = pgTable("order_items", {
   lineTotal: som("line_total").notNull(),
   /** Olingan narx yig'indisi, topshirilganda partiyalardan hisoblanadi */
   costTotal: som("cost_total"),
+  /** Almashtirishda berilgan tovar. Bo'sh bo'lsa, buyurtmaning o'zidagi tovar */
+  exchangeId: integer("exchange_id").references((): AnyPgColumn => exchanges.id),
 }, (t) => [
-  unique("order_items_variant_uq").on(t.orderId, t.variantId),
+  uniqueIndex("order_items_variant_uq").on(t.orderId, t.variantId).where(sql`${t.exchangeId} is null`),
   index("order_items_variant_idx").on(t.variantId),
   check("order_items_qty", sql`${t.qty} > 0`),
 ]);
@@ -546,10 +554,15 @@ export const exchanges = pgTable("exchanges", {
   id: id(),
   orderId: integer("order_id").notNull().references(() => orders.id),
   status: exchangeStatus("status").notNull().default("requested"),
-  storeId: integer("store_id").references(() => stores.id),
+  /** Eski tovar qabul qilinadigan va yangisi beriladigan do'kon */
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  /** Mijoz do'konga kelmaydi, tovarni kuryer almashtirib keladi */
+  byCourier: boolean("by_courier").notNull().default(false),
   /** Musbat: mijoz qo'shib to'laydi. Manfiy: mijozga qaytariladi */
   priceDifference: som("price_difference").notNull().default(0),
   staffId: integer("staff_id").references(() => staff.id),
+  /** Rad etish yoki bekor qilish sababi */
+  note: text("note").notNull().default(""),
   createdAt: createdAt(),
   completedAt: at("completed_at"),
 }, (t) => [index("exchanges_order_idx").on(t.orderId)]);
@@ -563,9 +576,10 @@ export const exchangeItems = pgTable("exchange_items", {
   /** Bo'sh bo'lsa, almashtirish emas, pul qaytariladi */
   newVariantId: integer("new_variant_id").references(() => productVariants.id),
   newPrice: som("new_price"),
-  newCostTotal: som("new_cost_total"),
   /** Do'kon xodimi tekshirgach: sotuvga qaytdimi yoki yaroqsizmi */
   restocked: boolean("restocked"),
+  /** Sotuvga qaytgan tovarning olingan narxi. Yaroqsiz bo'lsa 0: zarar foydadan ayiriladi */
+  returnedCost: som("returned_cost"),
 }, (t) => [
   index("exchange_items_exchange_idx").on(t.exchangeId),
   check("exchange_items_qty", sql`${t.qty} > 0`),

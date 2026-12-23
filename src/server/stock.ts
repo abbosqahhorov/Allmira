@@ -6,9 +6,12 @@
  * tranzaksiya ichida chaqiriladi va qatorlarni variant raqami tartibida qulflaydi,
  * shunda ikki buyurtma bir vaqtda kelsa ham bir-birini kutib qolmaydi.
  */
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { Tx } from "@/db";
-import { products, productVariants, receipts, stock, stockBatches, stockMovements } from "@/db/schema";
+import {
+  orderItemBatches, products, productVariants, receipts, stock, stockBatches, stockCountItems, stockCounts, stockMovements,
+  transferItems, type movementReason,
+} from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { lineTotal } from "@/lib/format";
 
@@ -147,16 +150,17 @@ export async function sellReserved(tx: Tx, storeId: number, line: Line, ref: { o
   return { batches, costTotal };
 }
 
-/** Qo'lda tuzatish. Band qilingan sondan kamaytirib bo'lmaydi */
-export async function setOnHand(
-  tx: Tx,
-  input: { storeId: number; variantId: number; onHand: number; staffId: number; note: string },
-) {
-  const { storeId, variantId, onHand } = input;
-  if (!Number.isSafeInteger(onHand) || onHand < 0) throw new UserError("Soni noto'g'ri");
-  if (!input.note.trim()) throw new UserError("Tuzatish sababini yozing");
+type Correction = {
+  storeId: number; variantId: number; staffId: number; note: string;
+  reason: Extract<(typeof movementReason.enumValues)[number], "manual" | "count">; refId?: number;
+};
+
+/** Qoldiqni haqiqiy songa keltiradi. Band qilingan sondan kamaytirib bo'lmaydi */
+async function correct(tx: Tx, input: Correction, target: (onHand: number) => number) {
+  const { storeId, variantId } = input;
   await tx.insert(stock).values({ storeId, variantId }).onConflictDoNothing();
   const [row] = await tx.select().from(stock).where(stockRow(storeId, variantId)).for("update");
+  const onHand = target(row!.onHand);
   if (onHand < row!.reserved) {
     throw new UserError(`${row!.reserved} tasi buyurtmaga band. Avval buyurtmani bekor qiling yoki boshqa do'konga o'tkazing`);
   }
@@ -176,6 +180,120 @@ export async function setOnHand(
   }
   await tx.update(stock).set({ onHand }).where(stockRow(storeId, variantId));
   await tx.insert(stockMovements).values({
-    storeId, variantId, delta, reason: "manual", staffId: input.staffId, note: input.note.trim(),
+    storeId, variantId, delta, reason: input.reason, refId: input.refId, staffId: input.staffId, note: input.note.trim(),
   });
+}
+
+/** Egasi qo'lda tuzatadi */
+export async function setOnHand(
+  tx: Tx,
+  input: { storeId: number; variantId: number; onHand: number; staffId: number; note: string },
+) {
+  if (!Number.isSafeInteger(input.onHand) || input.onHand < 0) throw new UserError("Soni noto'g'ri");
+  if (!input.note.trim()) throw new UserError("Tuzatish sababini yozing");
+  const [counting] = await tx
+    .select({ id: stockCounts.id })
+    .from(stockCountItems)
+    .innerJoin(stockCounts, eq(stockCounts.id, stockCountItems.countId))
+    .where(and(
+      eq(stockCounts.storeId, input.storeId), eq(stockCountItems.variantId, input.variantId),
+      inArray(stockCounts.status, ["counting", "submitted"]),
+    ));
+  // Aks holda bitta farq ham shu yerda, ham sanoq tasdiqlanganda yoziladi
+  if (counting) throw new UserError(`Bu tovar № ${counting.id} sanoqda. Avval sanoqni tugating`);
+  await correct(tx, { ...input, reason: "manual" }, () => input.onHand);
+}
+
+/** Sanoqdagi farq qo'shiladi: sanalgandan keyingi savdo o'z o'rnida qoladi */
+export const applyCount = (
+  tx: Tx, input: { storeId: number; variantId: number; delta: number; countId: number; staffId: number; note: string },
+) => correct(tx, { ...input, reason: "count", refId: input.countId }, (onHand) => onHand + input.delta);
+
+// ---------------------------------------------------------------- Do'konlararo ko'chirish
+
+/** Tovar jo'natuvchi do'kon qoldig'idan chiqadi va qabul qilinmaguncha hech qayerda sotilmaydi */
+export async function sendStock(tx: Tx, input: { transferId: number; storeId: number; staffId: number; lines: Line[] }) {
+  const { transferId, storeId, staffId } = input;
+  for (const { variantId, qty } of inLockOrder(input.lines)) {
+    assertQty(qty);
+    const updated = await tx
+      .update(stock)
+      .set({ onHand: sql`${stock.onHand} - ${qty}` })
+      .where(and(stockRow(storeId, variantId), sql`${stock.onHand} - ${stock.reserved} >= ${qty}`))
+      .returning({ variantId: stock.variantId });
+    if (!updated.length) throw new UserError("Jo'natuvchi do'konda tovar yetarli emas yoki buyurtmaga band");
+    const batches = await takeFromBatches(tx, storeId, variantId, qty);
+    await tx.insert(transferItems).values(batches.map((b) => ({ transferId, variantId, batchId: b.batchId, sentQty: b.qty })));
+    await tx.insert(stockMovements).values({ storeId, variantId, delta: -qty, reason: "transfer_out", refId: transferId, staffId });
+  }
+}
+
+type BatchPart = { batchId: number; variantId: number; qty: number };
+
+/**
+ * Tovarni o'z partiyasiga qaytaradi. Boshqa do'konga kelgan bo'lsa, u yerda yangi
+ * partiya ochiladi, lekin olingan narxi va navbatdagi o'rni saqlanadi.
+ */
+async function putBack(
+  tx: Tx, storeId: number, parts: BatchPart[],
+  movement: { reason: "transfer_in" | "return"; refId: number; staffId: number },
+) {
+  const byVariant = new Map<number, BatchPart[]>();
+  for (const part of parts) if (part.qty > 0) byVariant.set(part.variantId, [...(byVariant.get(part.variantId) ?? []), part]);
+  for (const [variantId, own] of [...byVariant].sort(([a], [b]) => a - b)) {
+    const qty = own.reduce((sum, p) => sum + p.qty, 0);
+    await addOnHand(tx, storeId, variantId, qty);
+    for (const part of own) {
+      const [source] = await tx.select().from(stockBatches).where(eq(stockBatches.id, part.batchId)).for("update");
+      if (source!.storeId === storeId) {
+        await tx.update(stockBatches).set({ qtyLeft: source!.qtyLeft + part.qty }).where(eq(stockBatches.id, source!.id));
+      } else {
+        await tx.insert(stockBatches).values({
+          storeId, variantId, sourceBatchId: source!.id, qty: part.qty, qtyLeft: part.qty,
+          unitCost: source!.unitCost, expiresOn: source!.expiresOn, receivedAt: source!.receivedAt,
+        });
+      }
+    }
+    await tx.insert(stockMovements).values({ storeId, variantId, delta: qty, ...movement });
+  }
+}
+
+/** Jo'natma keldi yoki jo'natuvchiga qaytdi */
+export const receiveTransfer = (
+  tx: Tx, input: { transferId: number; storeId: number; staffId: number; parts: BatchPart[] },
+) => putBack(tx, input.storeId, input.parts, { reason: "transfer_in", refId: input.transferId, staffId: input.staffId });
+
+// ---------------------------------------------------------------- Mijozdan qaytgan tovar
+
+/** Sotilgan tovar qaytdi. Sotuvga yaraydiganining olingan narxini qaytaradi, yaroqsizi qoldiqqa qo'shilmaydi */
+export async function takeBackSold(
+  tx: Tx,
+  input: { storeId: number; orderId: number; orderItemId: number; variantId: number; qty: number; restock: boolean; staffId: number },
+) {
+  const sold = await tx
+    .select({ row: orderItemBatches, unitCost: stockBatches.unitCost, unit: products.unit })
+    .from(orderItemBatches)
+    .innerJoin(stockBatches, eq(stockBatches.id, orderItemBatches.batchId))
+    .innerJoin(productVariants, eq(productVariants.id, stockBatches.variantId))
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(eq(orderItemBatches.orderItemId, input.orderItemId))
+    .orderBy(asc(orderItemBatches.batchId));
+  const parts: BatchPart[] = [];
+  let need = input.qty;
+  let cost = 0;
+  for (const { row, unitCost, unit } of sold) {
+    const qty = Math.min(need, row.qty - row.returnedQty);
+    if (!qty) continue;
+    await tx
+      .update(orderItemBatches)
+      .set({ returnedQty: row.returnedQty + qty })
+      .where(and(eq(orderItemBatches.orderItemId, row.orderItemId), eq(orderItemBatches.batchId, row.batchId)));
+    parts.push({ batchId: row.batchId, variantId: input.variantId, qty });
+    cost += lineTotal(unitCost, qty, unit);
+    need -= qty;
+  }
+  if (need) throw new Error(`Qaytgan son sotilganidan ko'p: buyurtma qatori ${input.orderItemId}`);
+  if (!input.restock) return 0;
+  await putBack(tx, input.storeId, parts, { reason: "return", refId: input.orderId, staffId: input.staffId });
+  return cost;
 }

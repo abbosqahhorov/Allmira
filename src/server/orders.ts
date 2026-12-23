@@ -46,30 +46,29 @@ export async function quoteCart(input: z.input<typeof cartSchema>, ex: Executor 
   const lines = cartSchema.parse(input);
   if (!lines.length) return [];
   const ids = lines.map((l) => l.variantId);
-  const [variants, values, stockRows] = await Promise.all([
-    ex
-      .select({ variant: productVariants, product: products })
-      .from(productVariants)
-      .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(and(inArray(productVariants.id, ids), eq(productVariants.isActive, true), eq(products.status, "active"))),
-    ex
-      .select({
-        variantId: variantValues.variantId,
-        valueId: attributeValues.id,
-        value: attributeValues.value,
-        isVisual: attributes.isVisual,
-      })
-      .from(variantValues)
-      .innerJoin(attributeValues, eq(attributeValues.id, variantValues.valueId))
-      .innerJoin(attributes, eq(attributes.id, variantValues.attributeId))
-      .where(inArray(variantValues.variantId, ids))
-      .orderBy(sql`${attributes.isVisual} desc`, asc(attributes.id)),
-    ex
-      .select({ storeId: stock.storeId, variantId: stock.variantId, free: sql<number>`${stock.onHand} - ${stock.reserved}` })
-      .from(stock)
-      .innerJoin(stores, eq(stores.id, stock.storeId))
-      .where(and(inArray(stock.variantId, ids), eq(stores.isActive, true))),
-  ]);
+  // Buyurtma paytida bitta tranzaksiya ichida ishlaydi, shuning uchun so'rovlar ketma-ket
+  const variants = await ex
+    .select({ variant: productVariants, product: products })
+    .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(and(inArray(productVariants.id, ids), eq(productVariants.isActive, true), eq(products.status, "active")));
+  const values = await ex
+    .select({
+      variantId: variantValues.variantId,
+      valueId: attributeValues.id,
+      value: attributeValues.value,
+      isVisual: attributes.isVisual,
+    })
+    .from(variantValues)
+    .innerJoin(attributeValues, eq(attributeValues.id, variantValues.valueId))
+    .innerJoin(attributes, eq(attributes.id, variantValues.attributeId))
+    .where(inArray(variantValues.variantId, ids))
+    .orderBy(sql`${attributes.isVisual} desc`, asc(attributes.id));
+  const stockRows = await ex
+    .select({ storeId: stock.storeId, variantId: stock.variantId, free: sql<number>`${stock.onHand} - ${stock.reserved}` })
+    .from(stock)
+    .innerJoin(stores, eq(stores.id, stock.storeId))
+    .where(and(inArray(stock.variantId, ids), eq(stores.isActive, true)));
   const media = variants.length
     ? await ex
         .select()
@@ -174,7 +173,7 @@ export async function placeOrder(
     return row;
   };
   const existing = await findExisting();
-  if (existing) return existing;
+  if (existing) return { ...existing, isNew: false };
 
   const phoneKey = `order:phone:${input.phone}`;
   const ipKey = `order:ip:${context.ip}`;
@@ -274,15 +273,15 @@ export async function placeOrder(
     await reserveItems(tx, allocated.map(({ line, storeId }) => ({ variantId: line.variantId, qty: line.qty, storeId })));
     await tx.insert(orderEvents).values({ orderId: order!.id, status: "new" });
     await tx.insert(payments).values({ orderId: order!.id, method: input.paymentMethod, amount: total });
-    return order!;
+    return { ...order!, isNew: true };
   }).catch(async (error: unknown) => {
     // Bir xil savat aynan bir vaqtda ikki marta yuborilgan bo'lsa, birinchisini qaytaramiz
     const twin = await findExisting();
-    if (twin) return twin;
+    if (twin) return { ...twin, isNew: false };
     throw error;
   });
 
-  await recordEvent(phoneKey, ipKey);
+  if (created.isNew) await recordEvent(phoneKey, ipKey);
   return created;
 }
 

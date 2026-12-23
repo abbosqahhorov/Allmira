@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { ZodError } from "zod";
 import { db } from "@/db";
 import { productMedia, staff, suppliers } from "@/db/schema";
 import { UserError } from "@/lib/errors";
@@ -17,27 +16,7 @@ import { dropSessionCookie, openSession, requireStaff, sessionToken } from "@/se
 import { audit, setPassword, signIn, signOut } from "@/server/staff-auth";
 import { receiveStock, setOnHand } from "@/server/stock";
 import { saveImage } from "@/server/storage";
-
-export type FormResult = { ok?: string; error?: string } | null;
-
-/** Foydalanuvchi xatosini matn qilib qaytaradi, qolganini yozib qo'yib, umumiy xabar beradi */
-async function attempt(run: () => Promise<string>): Promise<FormResult> {
-  try {
-    return { ok: await run() };
-  } catch (error) {
-    if (error instanceof UserError) return { error: error.message };
-    if (error instanceof ZodError) return { error: error.issues[0]!.message };
-    console.error("Boshqaruv amali bajarilmadi", error);
-    return { error: "Bajarilmadi. Sahifani yangilab, qayta urining" };
-  }
-}
-
-const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
-/** "120 000" -> 120000, bo'sh yoki noto'g'ri yozuv -> NaN */
-function amount(form: FormData, name: string) {
-  const raw = text(form, name).replace(/\s/g, "");
-  return /^\d+$/.test(raw) ? Number(raw) : NaN;
-}
+import { amount, attempt, text, wholeNumber, type FormResult } from "./form-tools";
 
 export async function login(_: FormResult, form: FormData): Promise<FormResult> {
   const result = await attempt(async () => {
@@ -217,13 +196,9 @@ export async function addReceipt(_: FormResult, form: FormData): Promise<FormRes
     if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)) throw new UserError("Sanani tanlang");
     const quantities = form.getAll("qty");
     const costs = form.getAll("cost");
-    const lines = form.getAll("variantId").map((id, i) => {
-      const clean = (value: FormDataEntryValue | undefined) => {
-        const raw = String(value ?? "").replace(/\s/g, "");
-        return /^\d+$/.test(raw) ? Number(raw) : NaN;
-      };
-      return { variantId: Number(id), qty: clean(quantities[i]), unitCost: clean(costs[i]) };
-    });
+    const lines = form.getAll("variantId").map((id, i) => (
+      { variantId: Number(id), qty: wholeNumber(quantities[i]), unitCost: wholeNumber(costs[i]) }
+    ));
     await db.transaction(async (tx) => {
       const name = text(form, "supplier").slice(0, 120);
       const [supplier] = name

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { getTableName, isTable, sql } from "drizzle-orm";
+import { and, eq, getTableName, isTable, sql } from "drizzle-orm";
 import { expect } from "vitest";
 import { db } from "@/db";
 import * as t from "@/db/schema";
 import { addDays, tashkentDay } from "@/lib/format";
 import type { Actor } from "@/server/actor";
-import { placeOrder } from "@/server/orders";
+import { assignCourier, changeStatus, placeOrder } from "@/server/orders";
 import { receiveStock } from "@/server/stock";
 
 const tables = Object.values(t).flatMap((x: unknown) => (isTable(x) ? `"${getTableName(x)}"` : [])).join(", ");
@@ -67,4 +67,18 @@ export async function expectStockConsistent() {
     expect(Number(row.batches), "partiyalar").toBe(row.on_hand);
     expect(Number(row.moves), "harakatlar").toBe(row.on_hand);
   }
+}
+
+/** Buyurtmani tasdiqlashdan mijozga topshirishgacha olib boradi */
+export async function deliver(f: Fixture, id: number) {
+  await changeStatus(f.owner, id, "confirmed");
+  await assignCourier(f.owner, id, f.courier.id);
+  await changeStatus(f.owner, id, "picked");
+  await changeStatus(f.owner, id, "in_transit");
+  await changeStatus(f.courier, id, "delivered");
+}
+
+export async function stockOf(storeId: number, variantId: number) {
+  const [row] = await db.select().from(t.stock).where(and(eq(t.stock.storeId, storeId), eq(t.stock.variantId, variantId)));
+  return row && [row.onHand, row.reserved];
 }

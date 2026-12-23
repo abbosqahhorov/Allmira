@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { FormResult } from "@/app/boshqaruv/actions";
+import type { FormResult } from "@/app/boshqaruv/form-tools";
 import { ActionForm } from "./form";
 
 const MAX_SIDE = 2000;

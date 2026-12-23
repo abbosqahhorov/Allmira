@@ -1,8 +1,11 @@
-import type { orderStatus, paymentMethod, productUnit, staffRole } from "@/db/schema";
+import type { countStatus, exchangeStatus, orderStatus, paymentMethod, productUnit, staffRole, transferStatus } from "@/db/schema";
 
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
 export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 export type ProductUnit = (typeof productUnit.enumValues)[number];
+export type ExchangeStatus = (typeof exchangeStatus.enumValues)[number];
+export type TransferStatus = (typeof transferStatus.enumValues)[number];
+export type CountStatus = (typeof countStatus.enumValues)[number];
 export type StaffRole = (typeof staffRole.enumValues)[number];
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -76,4 +79,25 @@ export const STAFF_ROLE: Record<StaffRole, string> = {
   operator: "Operator",
   seller: "Do'kon xodimi",
   courier: "Kuryer",
+};
+
+export const EXCHANGE_STATUS: Record<ExchangeStatus, string> = {
+  requested: "Yangi",
+  approved: "Band qilindi",
+  received: "Eskisi qabul qilindi",
+  completed: "Tugadi",
+  rejected: "Rad etildi",
+};
+
+export const TRANSFER_STATUS: Record<TransferStatus, string> = {
+  sent: "Yo'lda",
+  received: "Qabul qilindi",
+  cancelled: "Bekor qilindi",
+};
+
+export const COUNT_STATUS: Record<CountStatus, string> = {
+  counting: "Sanalmoqda",
+  submitted: "Tasdiqlash kerak",
+  approved: "Tasdiqlandi",
+  cancelled: "Bekor qilindi",
 };

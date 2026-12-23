@@ -5,24 +5,12 @@ import { db } from "@/db";
 import * as t from "@/db/schema";
 import { acceptReturn, assignCourier, changeStatus, moveToStore } from "@/server/orders";
 import { setOnHand } from "@/server/stock";
-import { expectStockConsistent, fixture, order, receive, type Fixture } from "./helpers";
+import { deliver, expectStockConsistent, fixture, order, receive, stockOf, type Fixture } from "./helpers";
 
 let f: Fixture;
 beforeEach(async () => { f = await fixture(); });
 
-const stockOf = async (storeId: number, variantId: number) => {
-  const [row] = await db.select().from(t.stock).where(and(eq(t.stock.storeId, storeId), eq(t.stock.variantId, variantId)));
-  return row && [row.onHand, row.reserved];
-};
 const orderRow = async (id: number) => (await db.select().from(t.orders).where(eq(t.orders.id, id)))[0]!;
-
-async function deliver(id: number) {
-  await changeStatus(f.owner, id, "confirmed");
-  await assignCourier(f.owner, id, f.courier.id);
-  await changeStatus(f.owner, id, "picked");
-  await changeStatus(f.owner, id, "in_transit");
-  await changeStatus(f.courier, id, "delivered");
-}
 
 describe("buyurtma berish", () => {
   it("narxni bazadan oladi va tovarni band qiladi", async () => {
@@ -101,11 +89,11 @@ describe("topshirish va tannarx", () => {
   it("rejadagi misol: avval kelgan partiya avval sotiladi, foyda 240 000 va 330 000", async () => {
     await receive(f.storeA, f.v1, 10, 80_000, "2026-12-01");
     const first = await order(f, { items: [{ variantId: f.v1, qty: 6 }], expectedTotal: 745_000 });
-    await deliver(first.id);
+    await deliver(f, first.id);
     await receive(f.storeA, f.v1, 10, 95_000, "2026-12-10");
     await db.update(t.productVariants).set({ price: 140_000 }).where(eq(t.productVariants.id, f.v1));
     const second = await order(f, { items: [{ variantId: f.v1, qty: 6 }], expectedTotal: 865_000 });
-    await deliver(second.id);
+    await deliver(f, second.id);
 
     const items = await db.select().from(t.orderItems).orderBy(t.orderItems.id);
     expect(items.map((i) => i.lineTotal - i.costTotal!)).toEqual([240_000, 330_000]);
@@ -118,7 +106,7 @@ describe("topshirish va tannarx", () => {
   it("topshirilganda to'lov kimga berilgani yoziladi", async () => {
     await receive(f.storeA, f.v1, 1, 80_000);
     const { id } = await order(f);
-    await deliver(id);
+    await deliver(f, id);
     const [payment] = await db.select().from(t.payments).where(eq(t.payments.orderId, id));
     expect(payment).toMatchObject({ status: "paid", receivedBy: f.courier.id, amount: 145_000 });
   });
