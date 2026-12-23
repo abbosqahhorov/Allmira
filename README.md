@@ -12,6 +12,7 @@ cp .env.example .env      # bazaning manzilini yozing
 npm run db:migrate        # jadvallarni ochadi
 npm run db:seed           # namuna tovarlar (faqat bo'sh bazaga), xodimlar parolini ekranga chiqaradi
 npm run db:seed:extras    # namuna sharh, to'plam va hududlar
+npm run db:seed:sales     # oxirgi 8 kunlik namuna savdo
 npm run dev
 ```
 
@@ -33,6 +34,10 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 | `src/server/transfers.ts`, `counts.ts` | Do'konlar orasida ko'chirish, inventarizatsiya |
 | `src/server/telegram.ts`, `alerts.ts` | Xodimlar guruhiga xabar |
 | `src/server/reviews.ts`, `inquiries.ts` | Sharh, savol-javob, xabarlar, tugagan razmer so'rovi |
+| `src/server/reports.ts`, `attention.ts` | Hisobot, bosh oynadagi eslatmalar |
+| `src/server/cash.ts` | Kuryerlardagi naqd pul va uni topshirish |
+| `src/server/marketing.ts` | Chegirma, banner, to'plam, reklama havolasi, hudud, kategoriya |
+| `src/server/people.ts` | Xodimlar, mijozlar, o'zgarishlar tarixi |
 | `src/server/staff-auth.ts` | Xodim kirishi, parol, sessiya |
 | `src/app/(shop)` | Sotuv sayti |
 | `src/app/boshqaruv` | Boshqaruv |
@@ -47,11 +52,14 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Sharhni faqat tovarni olgan mijoz yozadi, har xaridga bitta, `/boshqaruv/murojaatlar`da ko'rib chiqilgach chiqadi. Namuna sharhlar saytda "Namuna" deb belgilanadi.
 - Kabinet shu qurilmada ishlaydi: buyurtma havolalari, manzil va ism brauzerda, razmer va hudud cookie'da.
 - Telegram boti kaliti `/boshqaruv/sozlamalar`da kiritiladi, koddan va muhit sozlamalaridan emas.
+- Hisobotda savdo tovar topshirilgan kuni yoziladi, yetkazish puli kirmaydi. Almashtirish farqi almashtirish tugagan kuni qo'shiladi.
+- Naqd pul buyurtmani olib borgan kuryerning hisobiga tushadi. Kam topshirsa, farqi qarz bo'lib qoladi.
+- Xodimning kirishi yopilsa, paroli yoki lavozimi o'zgarsa, u hamma qurilmasidan chiqariladi.
 - Narx va jami har doim serverda bazadan hisoblanadi.
 - Har boshqaruv sahifasi va amali `requireStaff` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
 
 ## Hali yo'q
 
-Jadvali tayyor, oynasi yo'q: kuryer pulini topshirish, reklama havolalari va banner boshqaruvi. Umuman boshlanmagan: ikkinchi tasdiq kodi, xaridorning kod bilan kirishi, bonus va promo-kod, surat bo'yicha qidiruv, Click/Payme, EasyPOS.
+Ikkinchi tasdiq kodi, xaridorning kod bilan kirishi, bonus va promo-kod, surat bo'yicha qidiruv, tovarlarni Excel'dan yuklash, yorliq chop etish, sayt matnlarini boshqaruvdan tahrirlash, Click/Payme, EasyPOS, ilovalar.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.

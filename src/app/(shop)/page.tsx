@@ -74,7 +74,7 @@ export default async function HomePage() {
       </div>
       <section className="wrap section perks-row"><Perks /></section>
       <section className="wrap section tiles" aria-label="Bo'limlar">
-        {tiles.map((t) => <Link key={t.href} href={t.href}><span>{t.image && <Image src={t.image} alt="" width={339} height={600} sizes="160px" />}</span>{t.name}</Link>)}
+        {tiles.map((t) => <Link key={t.href} href={t.href}><span>{t.image && <Image className={t.image.endsWith("-k.webp") ? undefined : "full"} src={t.image} alt="" width={339} height={600} sizes="160px" />}</span>{t.name}</Link>)}
       </section>
       {onSale.length > 0 && (
         <div className="sale-band">

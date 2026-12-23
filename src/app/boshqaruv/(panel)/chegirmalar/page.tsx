@@ -27,7 +27,7 @@ export default async function DiscountsPage() {
                   <td className="wide"><div className="product-cell">{r.image ? <Image className="thumb" src={r.image} alt="" width={88} height={108} /> : <span className="thumb" />}<Link href={`/boshqaruv/tovarlar/${r.id}`}>{r.name}</Link></div></td>
                   <td data-label="Chegirma"><b className="sale">−{r.percent}%</b></td>
                   <td data-label="Narxi" className="nowrap"><span><b>{formatSom(r.salePrice)}</b> <s className="muted">{formatSom(r.price)}</s></span></td>
-                  <td data-label="Muddati">{r.from && `${formatDay(tashkentDay(r.from))}dan `}{r.until ? `${formatDay(lastDay(r.until))}gacha` : "Muddatsiz"}</td>
+                  <td data-label="Muddati">{r.from && `${formatDay(tashkentDay(r.from))}dan `}{r.until ? `${formatDay(lastDay(r.until))}gacha` : !r.from && "Muddatsiz"}</td>
                   <td data-label="Holat"><span className={`status ${waits ? "new" : "active"}`}>{waits ? "Rejada" : "Ishlayapti"}</span></td>
                   <td><ActionForm action={endDiscount.bind(null, r.id)}><button className="link">Olib tashlash</button></ActionForm></td>
                 </tr>

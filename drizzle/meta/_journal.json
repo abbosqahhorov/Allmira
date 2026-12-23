@@ -29,6 +29,13 @@
       "when": 1798031260986,
       "tag": "0003_reviews_looks_inquiries",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798031320986,
+      "tag": "0004_function_search_path",
+      "breakpoints": true
     }
   ]
 }

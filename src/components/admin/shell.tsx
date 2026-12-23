@@ -23,6 +23,8 @@ export function Shell({ groups, bottom, user, alerts, search, children }: Props)
     addEventListener("keydown", close);
     return () => removeEventListener("keydown", close);
   }, [open]);
+  // Uzun menyuda ochiq bo'lim ko'rinib tursin
+  useEffect(() => { document.querySelector(".side [aria-current]")?.scrollIntoView({ block: "nearest" }); }, [path]);
   const links = groups.flatMap((g) => g.links);
 
   return (

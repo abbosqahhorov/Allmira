@@ -402,7 +402,12 @@ dialog.catalog-menu { margin: 110px auto auto; width: min(1160px, calc(100% - 40
   .bottom-nav { grid-template-columns: repeat(5, 1fr); }
 
   .section-head { flex-wrap: wrap; gap: 10px; }
-  .sale-band .section-head { align-items: center; }
+  .sale-band .section-head { align-items: center; flex-wrap: nowrap; }
+  .sale-band h2 { font-size: 21px; white-space: nowrap; }
+  .sale-band .countdown { font-size: 13px; }
+  .sale-band .countdown b { min-width: 25px; }
+  .sale-band .section-head .link { font-size: 0; gap: 0; }
+  .sale-band .section-head .link .icon { width: 22px; }
   .sale-band .section-head p { display: none; }
   .ages { display: flex; overflow-x: auto; margin-inline: -14px; padding: 0 14px 14px; scrollbar-width: none; }
   .ages button { flex: 0 0 112px; height: 140px; padding: 10px 8px 0; }

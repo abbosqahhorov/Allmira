@@ -93,6 +93,7 @@ export default async function ProductPage(props: Props) {
               </div>
             )}
             <BuyBox
+              price={<b className={card.onSale ? "sale" : undefined}>{formatSom(card.price)}</b>} color={card.color?.name}
               options={card.variants} stores={stores.map(({ id, name }) => ({ id, name }))}
               after={exchangeDays > 0 && <li><Icon name="exchange" /><span><b>{exchangeDays} kun ichida almashtirasiz</b>Razmeri to'g'ri kelmasa, istalgan do'konda</span></li>}
             >

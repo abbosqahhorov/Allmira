@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Card } from "@/server/catalog";
+import { CardPhotos } from "./card-photos";
 import { AddButton, LikeButton, QuickSizes } from "./buttons";
 import { Price } from "./price";
 import { Rail } from "./rail";
@@ -24,8 +24,7 @@ export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean
     <article className="card">
       <div className="card-media">
         <Link href={card.href} tabIndex={-1} aria-hidden="true">
-          {card.photos[0] && <Image src={card.photos[0]} alt={alt} width={450} height={600} sizes="(max-width: 820px) 50vw, 280px" />}
-          {card.cutout && <Image className="cutout" src={card.cutout} alt="" width={339} height={600} sizes="280px" />}
+          <CardPhotos photos={card.photos.slice(0, 3)} cutout={card.cutout} alt={alt} />
         </Link>
         {card.onSale ? <span className="badge">−{discount(card)}%</span> : isNew && <span className="badge new">Yangi</span>}
         <LikeButton cardKey={card.key} name={card.name} />

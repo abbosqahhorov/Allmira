@@ -24,7 +24,7 @@ export type Filters = {
 };
 export type SearchParams = Record<string, string | string[] | undefined>;
 
-const list = (value: string | string[] | undefined) => (value === undefined ? [] : [value].flat());
+const list = (value: string | string[] | undefined) => (value === undefined ? [] : [value].flat().filter(Boolean));
 const ids = (value: string | string[] | undefined) => list(value).map(Number).filter(Number.isSafeInteger);
 
 export function parseFilters(params: SearchParams, mySizes: string[]): Filters {

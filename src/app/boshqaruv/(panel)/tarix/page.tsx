@@ -16,7 +16,7 @@ const ACTION: Record<string, string> = {
   telegram_connected: "Telegram botni uladi", telegram_disconnected: "Telegram botni uzdi", telegram_group_set: "Telegram guruhini tanladi",
   zone_saved: "Yetkazish hududini saqladi", category_saved: "Kategoriyani saqladi", category_created: "Kategoriya qo'shdi",
 };
-const ENTITY = { product: "Tovar", variant: "Qoldiq", staff: "Xodim va kirish", exchange: "Almashtirish", discount: "Chegirma", stores: "Do'kon", zone: "Hudud" };
+const ENTITY = { product: "Tovar", variant: "Qoldiq", staff: "Xodim", kirish: "Boshqaruvga kirishlar", exchange: "Almashtirish", discount: "Chegirma", stores: "Do'kon", zone: "Hudud" };
 
 /** Yozuvdagi tushunarli qismlar. Qolgan texnik maydonlar ko'rsatilmaydi */
 function describe(details: unknown, entity: string, id: string) {
@@ -35,7 +35,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const people = await listStaff();
   const staffId = people.find((p) => String(p.id) === kim)?.id;
   const entity = nima && nima in ENTITY ? nima : undefined;
-  const rows = await listAudit({ staffId, entity });
+  const rows = await listAudit({ staffId, entity: entity === "kirish" ? "staff" : entity, signIns: entity === "kirish" });
   return (
     <>
       <h1>O'zgarishlar tarixi</h1>

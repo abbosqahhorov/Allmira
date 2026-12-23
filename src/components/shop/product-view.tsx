@@ -51,8 +51,9 @@ export function Gallery({ name, cardKey, photos, cutout, badge }: { name: string
 
 export type BuyOption = SizeOption & { stores: Record<number, number> };
 
-export function BuyBox({ options, stores, children, after }: {
-  options: BuyOption[]; stores: { id: number; name: string }[]; children: ReactNode; after: ReactNode;
+export function BuyBox({ price, color, options, stores, children, after }: {
+  /** Telefonda pastdagi tugma yonida ko'rinadi */
+  price: ReactNode; color: string | undefined; options: BuyOption[]; stores: { id: number; name: string }[]; children: ReactNode; after: ReactNode;
 }) {
   const router = useRouter();
   const single = options.length === 1 && !options[0]!.label ? options[0]! : null;
@@ -79,9 +80,12 @@ export function BuyBox({ options, stores, children, after }: {
         </div>
       )}
       <div className="buy-actions">
-        <button type="button" className="button" disabled={soldOut} onClick={withPicked(putInCart)}>
-          {soldOut ? "Tugagan" : picked === null ? "Razmerni tanlang" : "Savatga"}
-        </button>
+        <div className="buy-bar">
+          <span>{price}{[color, option?.label].filter(Boolean).join(", ")}</span>
+          <button type="button" className="button" disabled={soldOut} onClick={withPicked(putInCart)}>
+            {soldOut ? "Tugagan" : picked === null ? "Razmerni tanlang" : "Savatga"}
+          </button>
+        </div>
         <button type="button" className="button soft" disabled={soldOut} onClick={withPicked((id) => { addToCart(id); router.push("/buyurtma"); })}>
           Hoziroq olish
         </button>

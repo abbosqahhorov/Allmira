@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Tx } from "@/db";
 import { auditLog, customers, orders, staff, staffSessions, stores } from "@/db/schema";
@@ -135,12 +135,12 @@ export async function saveCustomerNote(actor: Actor, id: number, note: string) {
 
 // ---------------------------------------------------------------- O'zgarishlar tarixi
 
-export const listAudit = (filter: { staffId?: number; entity?: string }) =>
+export const listAudit = (filter: { staffId?: number; entity?: string; signIns?: boolean }) =>
   db
     .select({ log: auditLog, staff: staff.fullName })
     .from(auditLog)
     .leftJoin(staff, eq(staff.id, auditLog.staffId))
-    .where(and(filter.staffId ? eq(auditLog.staffId, filter.staffId) : undefined, filter.entity ? eq(auditLog.entity, filter.entity) : undefined))
+    .where(and(filter.staffId ? eq(auditLog.staffId, filter.staffId) : undefined, filter.entity ? eq(auditLog.entity, filter.entity) : undefined, filter.signIns ? undefined : ne(auditLog.action, "sign_in")))
     .orderBy(desc(auditLog.id))
     .limit(200);
 

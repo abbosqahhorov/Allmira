@@ -175,7 +175,7 @@ form:has(> .plain) { display: grid; gap: 12px; }
 /* Kunlik holat va hisobot */
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 10px; }
 .panel-head h2 { padding: 0; }
-.panel-head .link { flex: none; }
+.panel-head .link { flex: none; margin-block: -10px; }
 .panel.flush { padding: 14px 0 6px; overflow: hidden; }
 .panel.flush > .panel-head { padding-inline: 22px; }
 .panel.flush > .table :is(th, td):first-child { padding-left: 22px; }
@@ -292,6 +292,11 @@ details[open] > summary { margin-bottom: 12px; }
 .person details form + form { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .person.closed > .person-head > :is(i, div) { opacity: 0.65; }
 
+.admin .stack > h2, .admin .stack > .panel-head { padding-bottom: 0; }
+.flow .status { white-space: normal; line-height: 1.2; }
+.admin input[type="file"] { padding: 9px; line-height: 34px; font-size: 14px; }
+.admin input[type="file"]::file-selector-button { height: 34px; margin-right: 10px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--tint); color: var(--accent-dark); font: inherit; font-weight: 600; cursor: pointer; }
+
 @media (max-width: 1200px) and (min-width: 1001px) {
   .admin { grid-template-columns: 220px minmax(0, 1fr); }
   .admin main { padding-inline: 20px; }
@@ -306,8 +311,13 @@ details[open] > summary { margin-bottom: 12px; }
   .kpis > div { padding: 14px 16px; }
   .kpis b { font-size: 24px; }
   /* Holatlar yonma-yon suriladi */
-  .flow { grid-auto-columns: 128px; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding: 2px 14px; }
-  .flow > * { display: grid; justify-items: start; gap: 4px; padding: 12px 14px; }
+  .flow:has(> div) { grid-auto-columns: 1fr; }
+  .flow:has(> div) b { font-size: 21px; }
+  .inline.spend { flex-wrap: wrap; }
+  .inline.spend .field { flex: 1 0 100%; }
+  .inline.spend .button { margin-left: auto; }
+  .flow { grid-auto-columns: 132px; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding: 2px 14px; }
+  .flow > * { display: grid; align-content: center; justify-items: start; gap: 4px; padding: 12px 14px; }
   .panel { padding: 16px; }
   .panel.flush { padding: 14px 0 0; }
   .panel.flush > .panel-head { padding-inline: 16px; }
@@ -320,6 +330,25 @@ details[open] > summary { margin-bottom: 12px; }
   .bars { height: 190px; gap: 4px; }
   .bars.dense span { display: none; }
   .bars.dense > :is(:first-child, :nth-child(10n), :last-child) { position: relative; }
+  .cards td:empty { display: none; }
+  /* Buyurtma: raqam va holat, mijoz va summa, tovar, vaqt va kim olib boradi */
+  .orders tr { grid-template: "id state" "who sum" "items items" "when how" / 1fr auto; gap: 8px 12px; }
+  .cards.orders tr td:first-child { grid-area: id; font-size: 17px; }
+  .cards.orders tr .state { grid-area: state; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+  .cards.orders tr .who { grid-area: who; justify-content: flex-start; text-align: left; }
+  .cards.orders tr .number { grid-area: sum; align-items: center; justify-content: flex-end; font-size: 17px; }
+  .cards.orders tr .wide { grid-area: items; }
+  .cards.orders tr .when { grid-area: when; font-size: 15px; }
+  .cards.orders tr .when:not(.minus), .cards.orders tr .how { color: var(--muted); }
+  .cards.orders tr .how { grid-area: how; font-size: 15px; justify-content: flex-end; }
+  .zone-line > span:not(.status) { order: 1; flex: 1 0 100%; padding-bottom: 6px; }
+  .zone-line { justify-content: space-between; }
+  .person-head { align-items: flex-start; }
+  .person-head > div { flex: 1 0 calc(100% - 52px); }
+  .person-head > .status { margin-left: 52px; }
+  .panel form .inline:has([type="file"]) { flex-wrap: wrap; }
+  .panel form .inline:has([type="file"]) > :last-child:is(.button) { width: 100%; }
+  .panel form .inline .field:has([type="file"]) { flex: 1 0 100%; }
   .cards .wide { justify-content: flex-start; text-align: left; }
   .cards .tick { position: absolute; top: 10px; right: 6px; width: auto; }
   .cards .tick label { margin: 0; }

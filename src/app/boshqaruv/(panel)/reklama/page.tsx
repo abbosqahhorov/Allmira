@@ -29,13 +29,13 @@ export default async function AdsPage() {
           {ads.map(({ ad, visits, orders, revenue }) => (
             <section key={ad.id} className="panel stack">
               <div className="page-head"><div><h2 className="tight">{ad.name}</h2><span className="muted">{ad.channel}</span></div><span className={`status ${ad.isActive ? "active" : "hidden"}`}>{ad.isActive ? "Ishlayapti" : "To'xtatilgan"}</span></div>
-              <dl className="facts">
+              <dl className="pairs">
                 <div><dt>Kirdi</dt><dd>{formatNumber(visits)}</dd></div><div><dt>Buyurtma</dt><dd>{orders}</dd></div><div><dt>Savdo</dt><dd>{formatSom(revenue)}</dd></div>
                 <div><dt>Bitta buyurtma narxi</dt><dd>{orders && ad.spend ? formatSom(Math.round(ad.spend / orders)) : "Hali yo'q"}</dd></div>
               </dl>
               <p className="copy-line"><code>/?{AD_PARAM}={ad.code}</code><CopyButton path={`/?${AD_PARAM}=${ad.code}`} /></p>
               <ActionForm action={editAd.bind(null, ad.id)}>
-                <div className="inline"><label className="field"><span>Sarf, so'm</span><input name="spend" inputMode="numeric" defaultValue={formatNumber(ad.spend)} /></label><label className="check"><input type="checkbox" name="isActive" defaultChecked={ad.isActive} /> Hisoblansin</label><button className="button soft">Saqlash</button></div>
+                <div className="inline spend"><label className="field"><span>Sarf, so'm</span><input name="spend" inputMode="numeric" defaultValue={formatNumber(ad.spend)} /></label><label className="check"><input type="checkbox" name="isActive" defaultChecked={ad.isActive} /> Hisoblansin</label><button className="button soft">Saqlash</button></div>
               </ActionForm>
             </section>
           ))}

@@ -47,7 +47,7 @@ export function ProductList({ products, today }: { products: Product[]; today: s
               <td className="wide"><div className="product-cell">{p.image ? <Image className="thumb" src={p.image} alt="" width={88} height={108} /> : <span className="thumb" />}<span><Link href={`/boshqaruv/tovarlar/${p.id}`}>{p.name}</Link><div className="muted">{productCode(p.id)}, {p.variants} ta variant</div></span></div></td>
               <td data-label="Kategoriya">{p.category}</td>
               <td data-label="Narxi" className="nowrap">{p.salePrice ? <span><b className="sale">{formatSom(p.salePrice)}</b> <s className="muted">{formatSom(p.minPrice)}</s></span> : <b>{formatSom(p.minPrice)}</b>}</td>
-              <td data-label="Qoldiq" className="number">{p.free} ta{p.soldOut > 0 && <div className="minus">{p.soldOut} razmer tugagan</div>}</td>
+              <td data-label="Qoldiq" className="number"><div>{p.free} ta{p.soldOut > 0 && <div className="minus">{p.soldOut} razmer tugagan</div>}</div></td>
               <td data-label="Holat"><span className={`status ${p.status}`}>{STATUS[p.status]}</span></td>
             </tr>
           ))}

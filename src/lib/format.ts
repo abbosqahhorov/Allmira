@@ -51,7 +51,7 @@ export function formatAgo(date: Date, now = Date.now()) {
 
 /** 200 -> "3 soat 20 daqiqa" */
 export const formatDuration = (minutes: number | null) =>
-  minutes === null ? "Hali yo'q" : minutes < 60 ? `${minutes} daqiqa` : `${Math.floor(minutes / 60)} soat${minutes % 60 ? ` ${minutes % 60} daqiqa` : ""}`;
+  minutes === null ? "Hali yo'q" : minutes < 1 ? "1 daqiqadan kam" : minutes < 60 ? `${minutes} daqiqa` : `${Math.floor(minutes / 60)} soat${minutes % 60 ? ` ${minutes % 60} daqiqa` : ""}`;
 
 const WEEKDAYS = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"];
 export const weekday = (day: string) => WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]!;

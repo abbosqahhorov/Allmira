@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "regions": ["fra1"],
-  "buildCommand": "npm run db:migrate && npm run db:seed -- --sinov && npm run db:seed:extras -- --sinov && npm run build"
+  "buildCommand": "npm run db:migrate && npm run db:seed -- --sinov && npm run db:seed:extras -- --sinov && npm run db:seed:sales -- --sinov && npm run build"
 }

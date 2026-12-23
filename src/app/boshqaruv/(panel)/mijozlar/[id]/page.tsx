@@ -28,9 +28,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         { name: "Jami to'lagan", value: formatSom(spent), note: "Yetkazish bilan" },
         { name: "O'rtacha buyurtma", value: done.length ? formatSom(Math.round(spent / done.length)) : "Hali yo'q", note: "Topshirilganlari bo'yicha" },
       ]} />
-      <div className="columns main-first">
-        <section className="panel flush"><div className="panel-head"><h2>Buyurtmalari</h2></div><OrderTable orders={orders} /></section>
-        <div className="stack">
+      <section className="panel flush"><div className="panel-head"><h2>Buyurtmalari</h2></div><OrderTable orders={orders} /></section>
+      <div className="halves">
           <section className="panel">
             <h2>Ma'lumotlari</h2>
             <dl className="pairs">
@@ -46,7 +45,6 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               <button className="button soft">Saqlash</button>
             </ActionForm>
           </section>
-        </div>
       </div>
     </>
   );
