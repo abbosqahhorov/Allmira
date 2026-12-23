@@ -1,0 +1,172 @@
+"use client";
+
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { submitOrder } from "@/app/(shop)/actions";
+import { addDays, formatDay, formatPhone, formatSom, normalizePhone } from "@/lib/format";
+import { Icon } from "../icon";
+import { EmptyCart, LoadFailed } from "./cart-view";
+import { clearCart } from "./store";
+import { sumLines, useQuote } from "./use-quote";
+
+type Zone = { id: number; name: string; price: number; freeFrom: number | null; daysMin: number; daysMax: number };
+type Store = { id: number; name: string; hours: string };
+
+export function CheckoutForm({ zones, stores, today }: { zones: Zone[]; stores: Store[]; today: string }) {
+  const router = useRouter();
+  const [attempt, setAttempt] = useState(0);
+  const { items, lines, failed } = useQuote(attempt);
+  const checkoutKey = useRef<string>(undefined);
+  const form = useRef<HTMLFormElement>(null);
+  const [pickup, setPickup] = useState(!zones.length);
+  const [zoneId, setZoneId] = useState(zones[0]?.id ?? null);
+  const [storeId, setStoreId] = useState<number | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
+
+  if (done) return <p role="status">Buyurtma ochilmoqda</p>;
+  if (failed) return <LoadFailed />;
+  if (!lines) return <p className="muted" role="status">Yuklanmoqda</p>;
+  if (!items.length) return <EmptyCart />;
+
+  const zone = zones.find((z) => z.id === zoneId);
+  const itemsTotal = sumLines(lines);
+  const delivery = pickup || !zone || (zone.freeFrom !== null && itemsTotal >= zone.freeFrom) ? 0 : zone.price;
+  const hasAll = (id: number) => lines.every((l) => (l.availableByStore[id] ?? 0) >= l.qty);
+  const days = zone ? Array.from({ length: zone.daysMax - zone.daysMin + 1 }, (_, i) => addDays(today, zone.daysMin + i)) : [];
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending) return;
+    const data = new FormData(event.currentTarget);
+    const text = (name: string) => String(data.get(name) ?? "");
+    checkoutKey.current ??= crypto.randomUUID();
+    setSending(true);
+    setMessage("");
+    const result = await submitOrder({
+      checkoutKey: checkoutKey.current,
+      items,
+      name: text("name"),
+      phone: text("phone"),
+      deliveryType: pickup ? "pickup" : "delivery",
+      zoneId: pickup ? null : zoneId,
+      address: text("address"),
+      landmark: text("landmark"),
+      deliveryDate: pickup ? null : text("deliveryDate") || null,
+      storeId: pickup ? storeId : null,
+      paymentMethod: text("paymentMethod") === "card" ? "card" : "cash",
+      giftWrap: data.has("giftWrap"),
+      comment: text("comment"),
+      expectedTotal: itemsTotal + delivery,
+    }).catch(() => ({ error: "Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi", fields: undefined }));
+    if ("token" in result) {
+      setDone(true);
+      clearCart();
+      router.replace(`/buyurtma/${result.token}?yangi=1`);
+      return;
+    }
+    setSending(false);
+    setErrors(result.fields ?? {});
+    setMessage(result.error);
+    setAttempt((n) => n + 1);
+    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+  }
+
+  const field = (name: string, label: string, props: InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <label className="field">
+      <span>{label}</span>
+      <input name={name} aria-invalid={name in errors} aria-describedby={name in errors ? `${name}-error` : undefined} {...props} />
+      {errors[name] && <em id={`${name}-error`} className="error" style={{ fontStyle: "normal" }}>{errors[name]}</em>}
+    </label>
+  );
+
+  return (
+    <form ref={form} className="with-summary" onSubmit={submit} noValidate>
+      <div className="checkout">
+        <fieldset>
+          <legend>Kimga</legend>
+          <div className="two">
+            {field("name", "Ismingiz", { autoComplete: "given-name", maxLength: 80 })}
+            {field("phone", "Telefon raqamingiz", {
+              type: "tel", autoComplete: "tel", placeholder: "+998 90 123 45 67",
+              onBlur: (e) => { const phone = normalizePhone(e.target.value); if (phone) e.target.value = formatPhone(phone); },
+            })}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Qanday olasiz</legend>
+          <div className="two">
+            {zones.length > 0 && (
+              <label className="choice"><input type="radio" name="deliveryType" checked={!pickup} onChange={() => setPickup(false)} /><Icon name="truck" /><span><b>Uyga yetkazish</b>{zone && formatSom(zone.price)}</span></label>
+            )}
+            <label className="choice"><input type="radio" name="deliveryType" checked={pickup} onChange={() => setPickup(true)} /><Icon name="store" /><span><b>Do'kondan olaman</b>Bepul, kiyib ko'rasiz</span></label>
+          </div>
+          {pickup ? (
+            <>
+              <div className="three">
+                {stores.map((s) => (
+                  <label key={s.id} className="choice">
+                    <input type="radio" name="storeId" checked={storeId === s.id} disabled={!hasAll(s.id)} onChange={() => setStoreId(s.id)} />
+                    <span><b>{s.name}</b>{hasAll(s.id) ? s.hours : "Hammasi yo'q"}</span>
+                  </label>
+                ))}
+              </div>
+              {errors.storeId && <p className="error">{errors.storeId}</p>}
+            </>
+          ) : (
+            <>
+              <div className="two">
+                <label className="field">
+                  <span>Hudud</span>
+                  <select value={zoneId ?? ""} onChange={(e) => setZoneId(Number(e.target.value))}>
+                    {zones.map((z) => <option key={z.id} value={z.id}>{z.name}, {formatSom(z.price)}</option>)}
+                  </select>
+                </label>
+                {field("address", "Tuman, ko'cha, uy, xonadon", { autoComplete: "street-address", maxLength: 300 })}
+              </div>
+              {field("landmark", "Mo'ljal (ixtiyoriy)", { maxLength: 200, placeholder: "Masalan: maktab ro'parasi" })}
+              <p><b>Qaysi kuni kelsin?</b></p>
+              <div className="three">
+                {days.map((day, i) => (
+                  <label key={`${zoneId}-${day}`} className="choice">
+                    <input type="radio" name="deliveryDate" value={day} defaultChecked={i === 0} />
+                    <span><b>{day === addDays(today, 1) ? "Ertaga" : formatDay(day)}</b>{day === addDays(today, 1) && formatDay(day)}</span>
+                  </label>
+                ))}
+              </div>
+              {errors.deliveryDate && <p className="error">{errors.deliveryDate}</p>}
+            </>
+          )}
+        </fieldset>
+        <fieldset>
+          <legend>To'lov</legend>
+          <div className="two">
+            <label className="choice"><input type="radio" name="paymentMethod" value="cash" defaultChecked /><Icon name="wallet" /><span><b>Naqd pul</b>Tovarni olganda</span></label>
+            <label className="choice"><input type="radio" name="paymentMethod" value="card" /><Icon name="wallet" /><span><b>Karta</b>Tovarni olganda</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Sovg'a va izoh</legend>
+          <label className="choice"><input type="checkbox" name="giftWrap" /><Icon name="gift" /><span><b>Sovg'a qilib o'rab bering</b></span></label>
+          <label className="field"><span>Buyurtmaga izoh (ixtiyoriy)</span><textarea name="comment" rows={3} maxLength={1000} placeholder="Masalan: soat 18:00 dan keyin keling" /></label>
+        </fieldset>
+      </div>
+      <aside className="summary">
+        <div className="summary-thumbs">
+          {lines.map((l) => <span key={l.variantId}>{l.image && <Image src={l.image} alt={`${l.productName}, ${l.label}`} width={116} height={144} />}{l.qty > 1 && <em>{l.qty}</em>}</span>)}
+        </div>
+        <dl>
+          <div><dt>Tovarlar</dt><dd>{formatSom(itemsTotal)}</dd></div>
+          <div><dt>{pickup ? "Do'kondan olish" : "Yetkazish"}</dt><dd>{delivery ? formatSom(delivery) : "Bepul"}</dd></div>
+          <div className="total"><dt>Jami</dt><dd>{formatSom(itemsTotal + delivery)}</dd></div>
+        </dl>
+        {message && <p className="notice bad error" role="alert">{message}</p>}
+        <button className="button wide" disabled={sending}>{sending ? "Yuborilmoqda" : "Buyurtmani tasdiqlash"}</button>
+        <p>Operator qo'ng'iroq qilib, buyurtmani tasdiqlaydi.</p>
+      </aside>
+    </form>
+  );
+}

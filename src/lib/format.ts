@@ -1,0 +1,79 @@
+import type { orderStatus, paymentMethod, productUnit, staffRole } from "@/db/schema";
+
+export type OrderStatus = (typeof orderStatus.enumValues)[number];
+export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
+export type ProductUnit = (typeof productUnit.enumValues)[number];
+export type StaffRole = (typeof staffRole.enumValues)[number];
+
+const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+export const TIME_ZONE = "Asia/Tashkent";
+
+export const formatNumber = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+export const formatSom = (n: number) => `${formatNumber(n)} so'm`;
+
+/** Toshkent vaqti bo'yicha YYYY-MM-DD */
+export const tashkentDay = (date = new Date()) => date.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
+
+export function addDays(day: string, n: number) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + n);
+  return date.toISOString().slice(0, 10);
+}
+
+/** "2026-12-24" -> "24-dekabr" */
+export function formatDay(day: string) {
+  const [, month, date] = day.split("-").map(Number);
+  return `${date}-${MONTHS[month! - 1]}`;
+}
+
+export function formatDateTime(date: Date) {
+  const time = date.toLocaleTimeString("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+  return `${formatDay(tashkentDay(date))}, ${time}`;
+}
+
+/** +998XXXXXXXXX yoki null */
+export function normalizePhone(input: string) {
+  const digits = input.replace(/\D/g, "");
+  const local = digits.length === 12 && digits.startsWith("998") ? digits.slice(3) : digits;
+  return local.length === 9 ? `+998${local}` : null;
+}
+
+export const formatPhone = (phone: string) =>
+  phone.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, "+998 $1 $2 $3 $4");
+
+/** Qidiruv uchun: kichik harf, tutuq belgisining barcha ko'rinishi bir xil */
+export const normalizeSearch = (text: string) =>
+  text.trim().toLowerCase().replace(/[’‘`ʻʼ´]/g, "'").replace(/\s+/g, " ");
+
+export const slugify = (text: string) =>
+  normalizeSearch(text).replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Narx necha birlik uchun yozilgani: 1 dona, 1000 gramm, 100 santimetr */
+export const UNIT_SCALE: Record<ProductUnit, number> = { piece: 1, gram: 1000, cm: 100 };
+export const lineTotal = (price: number, qty: number, unit: ProductUnit) =>
+  Math.round((price * qty) / UNIT_SCALE[unit]);
+
+export const ORDER_STATUS: Record<OrderStatus, string> = {
+  new: "Yangi",
+  confirmed: "Tasdiqlandi",
+  picked: "Yig'ildi",
+  in_transit: "Yo'lda",
+  ready: "Olib ketishga tayyor",
+  delivered: "Topshirildi",
+  failed: "Topshirilmadi",
+  cancelled: "Bekor qilindi",
+};
+
+export const PAYMENT_METHOD: Record<PaymentMethod, string> = {
+  cash: "Naqd, olganda",
+  card: "Karta, olganda",
+  click: "Click",
+  payme: "Payme",
+};
+
+export const STAFF_ROLE: Record<StaffRole, string> = {
+  owner: "Egasi",
+  operator: "Operator",
+  seller: "Do'kon xodimi",
+  courier: "Kuryer",
+};

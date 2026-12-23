@@ -1,0 +1,618 @@
+/**
+ * Allmira ma'lumotlar bazasi.
+ *
+ * Asosiy qoidalar:
+ * - Pul so'mda, butun son.
+ * - Qoldiq tovarga emas, variantga (razmer + rang) va do'konga yoziladi.
+ * - Miqdor eng kichik birlikda: dona, gramm yoki santimetr (products.unit).
+ * - stock.on_hand = shu do'kondagi partiyalar qoldig'i (stock_batches.qty_left) yig'indisi.
+ * - Qoldiq faqat src/server/stock.ts orqali o'zgaradi, har o'zgarish stock_movements'ga tushadi.
+ */
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
+
+const id = () => integer("id").primaryKey().generatedAlwaysAsIdentity();
+const som = (name: string) => bigint(name, { mode: "number" });
+const at = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => at("created_at").notNull().defaultNow();
+
+// ---------------------------------------------------------------- Do'konlar va xodimlar
+
+export const staffRole = pgEnum("staff_role", ["owner", "operator", "seller", "courier"]);
+
+export const stores = pgTable("stores", {
+  id: id(),
+  name: text("name").notNull(),
+  address: text("address").notNull().default(""),
+  landmark: text("landmark").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  hours: text("hours").notNull().default(""),
+  mapUrl: text("map_url").notNull().default(""),
+  isActive: boolean("is_active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+});
+
+export const staff = pgTable("staff", {
+  id: id(),
+  login: text("login").notNull().unique(),
+  fullName: text("full_name").notNull(),
+  phone: text("phone").notNull().default(""),
+  role: staffRole("role").notNull(),
+  /** Do'kon xodimi faqat shu do'kon bilan ishlaydi */
+  storeId: integer("store_id").references(() => stores.id),
+  passwordHash: text("password_hash").notNull(),
+  telegramChatId: text("telegram_chat_id"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [
+  check("staff_seller_store", sql`${t.role} <> 'seller' or ${t.storeId} is not null`),
+]);
+
+export const staffSessions = pgTable("staff_sessions", {
+  /** Cookie'dagi tokenning SHA-256 izi, tokenning o'zi saqlanmaydi */
+  tokenHash: text("token_hash").primaryKey(),
+  staffId: integer("staff_id").notNull().references(() => staff.id, { onDelete: "cascade" }),
+  userAgent: text("user_agent").notNull().default(""),
+  createdAt: createdAt(),
+  expiresAt: at("expires_at").notNull(),
+}, (t) => [index("staff_sessions_staff_idx").on(t.staffId)]);
+
+/** Kirish va buyurtma urinishlarini cheklash uchun hisob */
+export const rateEvents = pgTable("rate_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  key: text("key").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("rate_events_key_idx").on(t.key, t.createdAt)]);
+
+export const auditLog = pgTable("audit_log", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  staffId: integer("staff_id").references(() => staff.id),
+  action: text("action").notNull(),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id").notNull(),
+  details: jsonb("details").notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [index("audit_log_entity_idx").on(t.entity, t.entityId), index("audit_log_time_idx").on(t.createdAt)]);
+
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});
+
+// ---------------------------------------------------------------- Kategoriya va xususiyatlar
+
+export const returnPolicy = pgEnum("return_policy", ["exchange_and_refund", "exchange_only", "defect_only"]);
+
+export const categories = pgTable("categories", {
+  id: id(),
+  parentId: integer("parent_id").references((): AnyPgColumn => categories.id),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  image: text("image"),
+  returnPolicy: returnPolicy("return_policy").notNull().default("exchange_and_refund"),
+  returnDays: integer("return_days").notNull().default(14),
+  /** Kosmetika kabi turlarda kirimda yaroqlilik sanasi so'raladi */
+  tracksExpiry: boolean("tracks_expiry").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+}, (t) => [index("categories_parent_idx").on(t.parentId)]);
+
+export const attributeType = pgEnum("attribute_type", ["choice", "text", "number", "boolean"]);
+
+/** Razmer, rang, mato, hajm va hokazo. Yangi tovar turi uchun dastur o'zgarmaydi. */
+export const attributes = pgTable("attributes", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  type: attributeType("type").notNull().default("choice"),
+  unit: text("unit").notNull().default(""),
+  /** Har qiymati alohida suratga ega xususiyat, masalan rang */
+  isVisual: boolean("is_visual").notNull().default(false),
+});
+
+export const attributeValues = pgTable("attribute_values", {
+  id: id(),
+  attributeId: integer("attribute_id").notNull().references(() => attributes.id),
+  value: text("value").notNull(),
+  swatch: text("swatch"),
+  sort: integer("sort").notNull().default(0),
+}, (t) => [
+  unique("attribute_values_value_uq").on(t.attributeId, t.value),
+  unique("attribute_values_pair_uq").on(t.attributeId, t.id),
+]);
+
+export const categoryAttributes = pgTable("category_attributes", {
+  categoryId: integer("category_id").notNull().references(() => categories.id, { onDelete: "cascade" }),
+  attributeId: integer("attribute_id").notNull().references(() => attributes.id),
+  isVariant: boolean("is_variant").notNull().default(false),
+  isFilter: boolean("is_filter").notNull().default(false),
+  isRequired: boolean("is_required").notNull().default(false),
+  sort: integer("sort").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.categoryId, t.attributeId] })]);
+
+export const brands = pgTable("brands", {
+  id: id(),
+  name: text("name").notNull().unique(),
+});
+
+// ---------------------------------------------------------------- Tovarlar
+
+export const productStatus = pgEnum("product_status", ["draft", "active", "hidden"]);
+export const productUnit = pgEnum("product_unit", ["piece", "gram", "cm"]);
+
+export const products = pgTable("products", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  categoryId: integer("category_id").notNull().references(() => categories.id),
+  brandId: integer("brand_id").references(() => brands.id),
+  unit: productUnit("unit").notNull().default("piece"),
+  status: productStatus("status").notNull().default("draft"),
+  createdAt: createdAt(),
+  publishedAt: at("published_at"),
+}, (t) => [index("products_category_idx").on(t.categoryId), index("products_status_idx").on(t.status)]);
+
+export const productAttributes = pgTable("product_attributes", {
+  id: id(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  attributeId: integer("attribute_id").notNull().references(() => attributes.id),
+  valueId: integer("value_id"),
+  valueText: text("value_text"),
+}, (t) => [
+  unique("product_attributes_uq").on(t.productId, t.attributeId, t.valueId).nullsNotDistinct(),
+  foreignKey({ columns: [t.attributeId, t.valueId], foreignColumns: [attributeValues.attributeId, attributeValues.id] }),
+  check("product_attributes_one", sql`(${t.valueId} is null) <> (${t.valueText} is null)`),
+]);
+
+export const productVariants = pgTable("product_variants", {
+  id: id(),
+  productId: integer("product_id").notNull().references(() => products.id),
+  /** Yorliqdagi shtrix-kod. EasyPOS ulanganda tovarlar shu kod bilan topiladi */
+  barcode: text("barcode").unique(),
+  externalCode: text("external_code").unique(),
+  /** Asosiy sotuv narxi: donasi, kilogrammi yoki metri uchun */
+  price: som("price").notNull(),
+  salePrice: som("sale_price"),
+  saleFrom: at("sale_from"),
+  saleUntil: at("sale_until"),
+  isActive: boolean("is_active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+}, (t) => [
+  index("product_variants_product_idx").on(t.productId),
+  check("product_variants_price", sql`${t.price} > 0`),
+  check("product_variants_sale", sql`${t.salePrice} is null or (${t.salePrice} > 0 and ${t.salePrice} < ${t.price})`),
+]);
+
+export const variantValues = pgTable("variant_values", {
+  variantId: integer("variant_id").notNull().references(() => productVariants.id, { onDelete: "cascade" }),
+  attributeId: integer("attribute_id").notNull(),
+  valueId: integer("value_id").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.variantId, t.attributeId] }),
+  foreignKey({ columns: [t.attributeId, t.valueId], foreignColumns: [attributeValues.attributeId, attributeValues.id] }),
+  index("variant_values_value_idx").on(t.valueId),
+]);
+
+export const mediaKind = pgEnum("media_kind", ["photo", "cutout", "video"]);
+
+export const productMedia = pgTable("product_media", {
+  id: id(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  /** Rang qiymati. Bo'sh bo'lsa, surat hamma variantga tegishli */
+  valueId: integer("value_id").references(() => attributeValues.id),
+  kind: mediaKind("kind").notNull().default("photo"),
+  path: text("path").notNull(),
+  sort: integer("sort").notNull().default(0),
+}, (t) => [index("product_media_product_idx").on(t.productId)]);
+
+/** product_variants'dagi trigger to'ldiradi (0001_triggers.sql), qo'lda yozilmaydi */
+export const priceHistory = pgTable("price_history", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id),
+  oldPrice: som("old_price"),
+  newPrice: som("new_price").notNull(),
+  oldSalePrice: som("old_sale_price"),
+  newSalePrice: som("new_sale_price"),
+  saleFrom: at("sale_from"),
+  saleUntil: at("sale_until"),
+  staffId: integer("staff_id").references(() => staff.id),
+  createdAt: createdAt(),
+}, (t) => [index("price_history_variant_idx").on(t.variantId, t.createdAt)]);
+
+// ---------------------------------------------------------------- Kirim va qoldiq
+
+export const suppliers = pgTable("suppliers", {
+  id: id(),
+  name: text("name").notNull().unique(),
+  phone: text("phone").notNull().default(""),
+  note: text("note").notNull().default(""),
+});
+
+export const receipts = pgTable("receipts", {
+  id: id(),
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  supplierId: integer("supplier_id").references(() => suppliers.id),
+  staffId: integer("staff_id").references(() => staff.id),
+  receivedOn: date("received_on").notNull().default(sql`current_date`),
+  note: text("note").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [index("receipts_store_idx").on(t.storeId, t.receivedOn)]);
+
+/** Partiya. Sotuvda avval kelgan partiya avval sarflanadi, narxi o'zgarmaydi */
+export const stockBatches = pgTable("stock_batches", {
+  id: id(),
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id),
+  receiptId: integer("receipt_id").references(() => receipts.id),
+  /** Ko'chirilgan partiya qaysi partiyadan ajralgan */
+  sourceBatchId: integer("source_batch_id").references((): AnyPgColumn => stockBatches.id),
+  qty: integer("qty").notNull(),
+  qtyLeft: integer("qty_left").notNull(),
+  unitCost: som("unit_cost").notNull(),
+  expiresOn: date("expires_on"),
+  /** Navbat tartibi: ko'chirilganda ham birinchi kirim vaqti saqlanadi */
+  receivedAt: at("received_at").notNull().defaultNow(),
+}, (t) => [
+  index("stock_batches_fifo_idx").on(t.storeId, t.variantId, t.receivedAt, t.id).where(sql`${t.qtyLeft} > 0`),
+  check("stock_batches_qty", sql`${t.qty} > 0 and ${t.qtyLeft} between 0 and ${t.qty}`),
+  check("stock_batches_cost", sql`${t.unitCost} >= 0`),
+]);
+
+export const stock = pgTable("stock", {
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id),
+  onHand: integer("on_hand").notNull().default(0),
+  /** Topshirilmagan buyurtmalar uchun band qilingan */
+  reserved: integer("reserved").notNull().default(0),
+}, (t) => [
+  primaryKey({ columns: [t.storeId, t.variantId] }),
+  index("stock_variant_idx").on(t.variantId),
+  check("stock_not_oversold", sql`${t.reserved} >= 0 and ${t.onHand} >= ${t.reserved}`),
+]);
+
+export const movementReason = pgEnum("movement_reason", [
+  "receipt", "sale", "return", "transfer_out", "transfer_in", "count", "manual",
+]);
+
+export const stockMovements = pgTable("stock_movements", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id),
+  delta: integer("delta").notNull(),
+  reason: movementReason("reason").notNull(),
+  /** Sababga qarab kirim, buyurtma, ko'chirish yoki sanoq raqami */
+  refId: integer("ref_id"),
+  staffId: integer("staff_id").references(() => staff.id),
+  note: text("note").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [
+  index("stock_movements_variant_idx").on(t.variantId, t.createdAt),
+  check("stock_movements_delta", sql`${t.delta} <> 0`),
+]);
+
+export const transferStatus = pgEnum("transfer_status", ["sent", "received", "cancelled"]);
+
+export const transfers = pgTable("transfers", {
+  id: id(),
+  fromStoreId: integer("from_store_id").notNull().references(() => stores.id),
+  toStoreId: integer("to_store_id").notNull().references(() => stores.id),
+  status: transferStatus("status").notNull().default("sent"),
+  sentBy: integer("sent_by").references(() => staff.id),
+  receivedBy: integer("received_by").references(() => staff.id),
+  sentAt: at("sent_at").notNull().defaultNow(),
+  receivedAt: at("received_at"),
+}, (t) => [check("transfers_stores", sql`${t.fromStoreId} <> ${t.toStoreId}`)]);
+
+/** Har qator bitta partiyadan: olingan narx tovar bilan birga ko'chadi */
+export const transferItems = pgTable("transfer_items", {
+  id: id(),
+  transferId: integer("transfer_id").notNull().references(() => transfers.id, { onDelete: "cascade" }),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id),
+  batchId: integer("batch_id").notNull().references(() => stockBatches.id),
+  sentQty: integer("sent_qty").notNull(),
+  receivedQty: integer("received_qty"),
+}, (t) => [
+  index("transfer_items_transfer_idx").on(t.transferId),
+  check("transfer_items_qty", sql`${t.sentQty} > 0 and (${t.receivedQty} is null or ${t.receivedQty} >= 0)`),
+]);
+
+export const countStatus = pgEnum("count_status", ["counting", "submitted", "approved", "cancelled"]);
+
+export const stockCounts = pgTable("stock_counts", {
+  id: id(),
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  categoryId: integer("category_id").references(() => categories.id),
+  status: countStatus("status").notNull().default("counting"),
+  startedBy: integer("started_by").references(() => staff.id),
+  approvedBy: integer("approved_by").references(() => staff.id),
+  createdAt: createdAt(),
+  approvedAt: at("approved_at"),
+});
+
+export const stockCountItems = pgTable("stock_count_items", {
+  countId: integer("count_id").notNull().references(() => stockCounts.id, { onDelete: "cascade" }),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id),
+  expected: integer("expected").notNull(),
+  counted: integer("counted").notNull().default(0),
+  reason: text("reason").notNull().default(""),
+}, (t) => [primaryKey({ columns: [t.countId, t.variantId] })]);
+
+// ---------------------------------------------------------------- Mijozlar va reklama
+
+export const customers = pgTable("customers", {
+  id: id(),
+  /** Doim +998XXXXXXXXX ko'rinishida */
+  phone: text("phone").notNull().unique(),
+  name: text("name").notNull().default(""),
+  telegramId: text("telegram_id").unique(),
+  staffNote: text("staff_note").notNull().default(""),
+  createdAt: createdAt(),
+});
+
+export const customerAddresses = pgTable("customer_addresses", {
+  id: id(),
+  customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  city: text("city").notNull(),
+  address: text("address").notNull(),
+  landmark: text("landmark").notNull().default(""),
+});
+
+export const customerFavorites = pgTable("customer_favorites", {
+  customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.customerId, t.productId] })]);
+
+export const adLinks = pgTable("ad_links", {
+  id: id(),
+  /** Havoladagi kod: allmira manzili + ?r=kod */
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  channel: text("channel").notNull(),
+  spend: som("spend").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const adVisits = pgTable("ad_visits", {
+  adLinkId: integer("ad_link_id").notNull().references(() => adLinks.id, { onDelete: "cascade" }),
+  /** Brauzerdagi tasodifiy belgi, shaxsga bog'lanmagan */
+  visitorId: uuid("visitor_id").notNull(),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.adLinkId, t.visitorId] })]);
+
+// ---------------------------------------------------------------- Buyurtmalar
+
+export const deliveryZones = pgTable("delivery_zones", {
+  id: id(),
+  name: text("name").notNull().unique(),
+  price: som("price").notNull(),
+  /** Shu summadan boshlab bepul. Bo'sh bo'lsa, bepul yetkazish yo'q */
+  freeFrom: som("free_from"),
+  daysMin: integer("days_min").notNull().default(1),
+  daysMax: integer("days_max").notNull().default(3),
+  isActive: boolean("is_active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+}, (t) => [check("delivery_zones_days", sql`${t.daysMin} >= 0 and ${t.daysMax} >= ${t.daysMin}`)]);
+
+export const orderStatus = pgEnum("order_status", [
+  "new", "confirmed", "picked", "in_transit", "ready", "delivered", "failed", "cancelled",
+]);
+export const deliveryType = pgEnum("delivery_type", ["delivery", "pickup"]);
+export const orderSource = pgEnum("order_source", ["site", "app", "phone"]);
+export const paymentMethod = pgEnum("payment_method", ["cash", "card", "click", "payme"]);
+
+export const orders = pgTable("orders", {
+  /** Mijozga ko'rinadigan raqam ham shu, 1001 dan boshlanadi */
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity({ startWith: 1001 }),
+  /** Mijozning kuzatish havolasi. Raqamni taxmin qilib boshqa buyurtmani ochib bo'lmaydi */
+  token: uuid("token").notNull().unique().defaultRandom(),
+  /** Bitta savat ikki marta yuborilsa, ikkinchi buyurtma ochilmaydi */
+  checkoutKey: uuid("checkout_key").notNull().unique(),
+  source: orderSource("source").notNull().default("site"),
+  status: orderStatus("status").notNull().default("new"),
+  customerId: integer("customer_id").notNull().references(() => customers.id),
+  customerName: text("customer_name").notNull(),
+  customerPhone: text("customer_phone").notNull(),
+  deliveryType: deliveryType("delivery_type").notNull(),
+  zoneId: integer("zone_id").references(() => deliveryZones.id),
+  address: text("address").notNull().default(""),
+  landmark: text("landmark").notNull().default(""),
+  deliveryDate: date("delivery_date"),
+  /** Buyurtma yig'iladigan yoki mijoz olib ketadigan do'kon */
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  courierId: integer("courier_id").references(() => staff.id),
+  carrierName: text("carrier_name").notNull().default(""),
+  trackingNumber: text("tracking_number").notNull().default(""),
+  pickupCode: text("pickup_code"),
+  itemsTotal: som("items_total").notNull(),
+  deliveryPrice: som("delivery_price").notNull(),
+  total: som("total").notNull(),
+  paymentMethod: paymentMethod("payment_method").notNull(),
+  giftWrap: boolean("gift_wrap").notNull().default(false),
+  comment: text("comment").notNull().default(""),
+  /** Tovar kuryerda qolgan: do'kon qabul qilmaguncha qoldiq bo'shamaydi */
+  returnPending: boolean("return_pending").notNull().default(false),
+  adLinkId: integer("ad_link_id").references(() => adLinks.id),
+  createdAt: createdAt(),
+  statusAt: at("status_at").notNull().defaultNow(),
+}, (t) => [
+  index("orders_status_idx").on(t.status, t.statusAt),
+  index("orders_customer_idx").on(t.customerId),
+  index("orders_courier_idx").on(t.courierId, t.status),
+  index("orders_created_idx").on(t.createdAt),
+  check("orders_total", sql`${t.total} = ${t.itemsTotal} + ${t.deliveryPrice}`),
+  check("orders_delivery", sql`${t.deliveryType} = 'pickup' or (${t.zoneId} is not null and ${t.address} <> '')`),
+]);
+
+export const orderItems = pgTable("order_items", {
+  id: id(),
+  orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  variantId: integer("variant_id").notNull().references(() => productVariants.id),
+  /** Tovar qaysi do'kondan olinadi. Bitta buyurtma ikki do'kondan yig'ilishi mumkin */
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  /** Buyurtma paytidagi nom va narx. Tovar keyin o'zgarsa ham shu qoladi */
+  productName: text("product_name").notNull(),
+  variantLabel: text("variant_label").notNull(),
+  image: text("image"),
+  qty: integer("qty").notNull(),
+  regularPrice: som("regular_price").notNull(),
+  price: som("price").notNull(),
+  lineTotal: som("line_total").notNull(),
+  /** Olingan narx yig'indisi, topshirilganda partiyalardan hisoblanadi */
+  costTotal: som("cost_total"),
+}, (t) => [
+  unique("order_items_variant_uq").on(t.orderId, t.variantId),
+  index("order_items_variant_idx").on(t.variantId),
+  check("order_items_qty", sql`${t.qty} > 0`),
+]);
+
+/** Sotilgan tovar qaysi partiyadan olingani. Qaytsa, o'sha partiyaga qo'shiladi */
+export const orderItemBatches = pgTable("order_item_batches", {
+  orderItemId: integer("order_item_id").notNull().references(() => orderItems.id, { onDelete: "cascade" }),
+  batchId: integer("batch_id").notNull().references(() => stockBatches.id),
+  qty: integer("qty").notNull(),
+  returnedQty: integer("returned_qty").notNull().default(0),
+}, (t) => [
+  primaryKey({ columns: [t.orderItemId, t.batchId] }),
+  check("order_item_batches_qty", sql`${t.qty} > 0 and ${t.returnedQty} between 0 and ${t.qty}`),
+]);
+
+export const orderEvents = pgTable("order_events", {
+  id: id(),
+  orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  status: orderStatus("status").notNull(),
+  staffId: integer("staff_id").references(() => staff.id),
+  note: text("note").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [index("order_events_order_idx").on(t.orderId, t.createdAt)]);
+
+export const paymentStatus = pgEnum("payment_status", ["pending", "paid", "failed", "refunded"]);
+
+export const payments = pgTable("payments", {
+  id: id(),
+  orderId: integer("order_id").notNull().references(() => orders.id),
+  method: paymentMethod("method").notNull(),
+  /** Mijozga qaytarilgan pul manfiy yoziladi */
+  amount: som("amount").notNull(),
+  status: paymentStatus("status").notNull().default("pending"),
+  /** Click yoki Payme tranzaksiya raqami. Karta raqami hech qayerda saqlanmaydi */
+  providerRef: text("provider_ref"),
+  receivedBy: integer("received_by").references(() => staff.id),
+  createdAt: createdAt(),
+  paidAt: at("paid_at"),
+}, (t) => [
+  index("payments_order_idx").on(t.orderId),
+  index("payments_receiver_idx").on(t.receivedBy, t.paidAt),
+  uniqueIndex("payments_provider_uq").on(t.method, t.providerRef),
+]);
+
+/** Kuryer olgan naqd pulni do'konga topshirgani */
+export const cashHandovers = pgTable("cash_handovers", {
+  id: id(),
+  courierId: integer("courier_id").notNull().references(() => staff.id),
+  storeId: integer("store_id").notNull().references(() => stores.id),
+  expected: som("expected").notNull(),
+  amount: som("amount").notNull(),
+  acceptedBy: integer("accepted_by").notNull().references(() => staff.id),
+  note: text("note").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [index("cash_handovers_courier_idx").on(t.courierId, t.createdAt)]);
+
+// ---------------------------------------------------------------- Almashtirish va qaytarish
+
+export const exchangeStatus = pgEnum("exchange_status", ["requested", "approved", "received", "completed", "rejected"]);
+
+export const exchanges = pgTable("exchanges", {
+  id: id(),
+  orderId: integer("order_id").notNull().references(() => orders.id),
+  status: exchangeStatus("status").notNull().default("requested"),
+  storeId: integer("store_id").references(() => stores.id),
+  /** Musbat: mijoz qo'shib to'laydi. Manfiy: mijozga qaytariladi */
+  priceDifference: som("price_difference").notNull().default(0),
+  staffId: integer("staff_id").references(() => staff.id),
+  createdAt: createdAt(),
+  completedAt: at("completed_at"),
+}, (t) => [index("exchanges_order_idx").on(t.orderId)]);
+
+export const exchangeItems = pgTable("exchange_items", {
+  id: id(),
+  exchangeId: integer("exchange_id").notNull().references(() => exchanges.id, { onDelete: "cascade" }),
+  orderItemId: integer("order_item_id").notNull().references(() => orderItems.id),
+  qty: integer("qty").notNull(),
+  reason: text("reason").notNull(),
+  /** Bo'sh bo'lsa, almashtirish emas, pul qaytariladi */
+  newVariantId: integer("new_variant_id").references(() => productVariants.id),
+  newPrice: som("new_price"),
+  newCostTotal: som("new_cost_total"),
+  /** Do'kon xodimi tekshirgach: sotuvga qaytdimi yoki yaroqsizmi */
+  restocked: boolean("restocked"),
+}, (t) => [
+  index("exchange_items_exchange_idx").on(t.exchangeId),
+  check("exchange_items_qty", sql`${t.qty} > 0`),
+  check("exchange_items_new", sql`(${t.newVariantId} is null) = (${t.newPrice} is null)`),
+]);
+
+// ---------------------------------------------------------------- Sayt mazmuni
+
+export const banners = pgTable("banners", {
+  id: id(),
+  title: text("title").notNull(),
+  subtitle: text("subtitle").notNull().default(""),
+  buttonText: text("button_text").notNull(),
+  href: text("href").notNull(),
+  images: jsonb("images").$type<string[]>().notNull().default([]),
+  theme: text("theme").notNull().default("violet"),
+  startsAt: at("starts_at"),
+  endsAt: at("ends_at"),
+  isActive: boolean("is_active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+});
+
+export const collections = pgTable("collections", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  subtitle: text("subtitle").notNull().default(""),
+  image: text("image"),
+  isActive: boolean("is_active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+});
+
+export const collectionProducts = pgTable("collection_products", {
+  collectionId: integer("collection_id").notNull().references(() => collections.id, { onDelete: "cascade" }),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  sort: integer("sort").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.collectionId, t.productId] })]);
+
+export const productQuestions = pgTable("product_questions", {
+  id: id(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  customerName: text("customer_name").notNull().default(""),
+  customerPhone: text("customer_phone").notNull(),
+  question: text("question").notNull(),
+  answer: text("answer"),
+  answeredBy: integer("answered_by").references(() => staff.id),
+  isPublic: boolean("is_public").notNull().default(false),
+  createdAt: createdAt(),
+  answeredAt: at("answered_at"),
+}, (t) => [index("product_questions_product_idx").on(t.productId)]);
