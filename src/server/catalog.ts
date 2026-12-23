@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, avg, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import {
-  attributes, attributeValues, categories, categoryAttributes, collectionProducts, collections, productAttributes,
-  productMedia, products, productVariants, stock, stores, variantValues,
+  attributes, attributeValues, categories, categoryAttributes, collectionProducts, collections, looks, orderItems, orders,
+  priceHistory, productAttributes, productCompanions, productMedia, products, productVariants, reviews, stock, stores, variantValues,
 } from "@/db/schema";
-import { normalizeSearch } from "@/lib/format";
+import { normalizeSearch, productCode } from "@/lib/format";
 import { currentPrice } from "./pricing";
 
 export type CategoryNode = { id: number; slug: string; name: string; image: string | null; parentId: number | null };
@@ -40,7 +40,8 @@ export type Card = {
   productId: number;
   slug: string;
   name: string;
-  categoryId: number;
+  category: { id: number; name: string };
+  collections: { id: number; name: string }[];
   href: string;
   color: { id: number; name: string; swatch: string | null } | null;
   price: number;
@@ -52,17 +53,34 @@ export type Card = {
   photos: string[];
   cutout: string | null;
   publishedAt: number;
+  /** Saytga chiqqan sharhlar. Sharh bo'lmasa null */
+  rating: { average: number; count: number } | null;
+  /** Oxirgi 90 kunda topshirilgan buyurtmalar */
+  sold: number;
+  /** Eng ko'p sotilgan uchta tovardan biri bo'lsa, o'rni */
+  rank: number | null;
+  /** 30 kun ichida bundan arzon bo'lmagan */
+  lowest: boolean;
   variants: CardVariant[];
   siblings: { key: string; href: string; name: string; swatch: string | null }[];
 };
+
+/** Kamida shuncha buyurtma bo'lsa, "Sotuvda 1-o'rin" yoziladi */
+const RANK_MIN = 3;
+const EMPTY = { average: 0, count: 0 };
 
 const byOrder = <T extends { sort: number; id: number }>(a: T, b: T) => a.sort - b.sort || a.id - b.id;
 
 /** Sotuvdagi tovarlar kartochkalari. Bitta so'rov davomida bir marta yig'iladi */
 export const getAllCards = cache(async (): Promise<Card[]> => {
   const active = eq(products.status, "active");
-  const [productRows, variantRows, valueRows, mediaRows, stockRows] = await Promise.all([
-    db.select().from(products).where(active).orderBy(desc(products.publishedAt), desc(products.id)),
+  const [productRows, variantRows, valueRows, mediaRows, stockRows, reviewRows, soldRows, lowRows, collectionRows] = await Promise.all([
+    db
+      .select({ product: products, category: categories.name })
+      .from(products)
+      .innerJoin(categories, eq(categories.id, products.categoryId))
+      .where(active)
+      .orderBy(desc(products.publishedAt), desc(products.id)),
     db
       .select({ v: productVariants })
       .from(productVariants)
@@ -94,15 +112,51 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
       .from(stock)
       .innerJoin(stores, eq(stores.id, stock.storeId))
       .where(and(eq(stores.isActive, true), sql`${stock.onHand} > ${stock.reserved}`)),
+    db
+      .select({ productId: reviews.productId, average: avg(reviews.rating).mapWith(Number), count: count() })
+      .from(reviews)
+      .where(eq(reviews.status, "published"))
+      .groupBy(reviews.productId),
+    db
+      .select({ productId: productVariants.productId, n: countDistinct(orders.id) })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .innerJoin(productVariants, eq(productVariants.id, orderItems.variantId))
+      .where(and(eq(orders.status, "delivered"), sql`${orders.statusAt} > now() - interval '90 days'`))
+      .groupBy(productVariants.productId),
+    // Eski narx ham hisobga kiradi: u 30 kunlik davr boshida amal qilgan
+    db
+      .select({
+        variantId: priceHistory.variantId,
+        low: sql<number>`min(least(${priceHistory.newPrice}, ${priceHistory.newSalePrice}, ${priceHistory.oldPrice}, ${priceHistory.oldSalePrice}))`.mapWith(Number),
+      })
+      .from(priceHistory)
+      .where(sql`${priceHistory.createdAt} > now() - interval '30 days'`)
+      .groupBy(priceHistory.variantId),
+    db
+      .select({ productId: collectionProducts.productId, id: collections.id, name: collections.name })
+      .from(collectionProducts)
+      .innerJoin(collections, eq(collections.id, collectionProducts.collectionId))
+      .where(eq(collections.isActive, true))
+      .orderBy(asc(collections.sort)),
   ]);
 
   const valuesOf = Map.groupBy(valueRows, (r) => r.variantId);
   const stockOf = Map.groupBy(stockRows, (r) => r.variantId);
   const variantsOf = Map.groupBy(variantRows.map((r) => r.v), (v) => v.productId);
   const mediaOf = Map.groupBy(mediaRows.map((r) => r.m), (m) => m.productId);
+  const reviewsOf = new Map(reviewRows.map((r) => [r.productId, r]));
+  const soldOf = new Map(soldRows.map((r) => [r.productId, r.n]));
+  const lowOf = new Map(lowRows.map((r) => [r.variantId, r.low]));
+  const collectionsOf = Map.groupBy(collectionRows, (r) => r.productId);
+  const ranking = productRows
+    .map(({ product }) => product.id)
+    .filter((id) => (soldOf.get(id) ?? 0) >= RANK_MIN)
+    .sort((a, b) => soldOf.get(b)! - soldOf.get(a)!)
+    .slice(0, 3);
   const now = new Date();
 
-  return productRows.flatMap((product) => {
+  return productRows.flatMap(({ product, category }) => {
     const variants = (variantsOf.get(product.id) ?? []).sort(byOrder);
     const media = (mediaOf.get(product.id) ?? []).sort(byOrder);
     const groups = Map.groupBy(variants, (v) => valuesOf.get(v.id)?.find((x) => x.isVisual)?.valueId ?? 0);
@@ -112,12 +166,15 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
       const best = priced.reduce((a, b) => (b.price < a.price ? b : a));
       const own = media.filter((m) => m.valueId === (valueId || null));
       const shown = own.length ? own : media;
+      const { average, count: reviewCount } = reviewsOf.get(product.id) ?? EMPTY;
+      const place = ranking.indexOf(product.id);
       return {
         key: `${product.id}-${valueId}`,
         productId: product.id,
         slug: product.slug,
         name: product.name,
-        categoryId: product.categoryId,
+        category: { id: product.categoryId, name: category },
+        collections: (collectionsOf.get(product.id) ?? []).map(({ id, name }) => ({ id, name })),
         href: `/tovar/${product.slug}${valueId ? `?rang=${valueId}` : ""}`,
         color: visual ? { id: visual.valueId, name: visual.value, swatch: visual.swatch } : null,
         price: best.price,
@@ -128,6 +185,10 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
         photos: shown.filter((m) => m.kind === "photo").map((m) => m.path),
         cutout: shown.find((m) => m.kind === "cutout")?.path ?? null,
         publishedAt: product.publishedAt?.getTime() ?? 0,
+        rating: reviewCount ? { average, count: reviewCount } : null,
+        sold: soldOf.get(product.id) ?? 0,
+        rank: place < 0 ? null : place + 1,
+        lowest: best.onSale && best.price <= (lowOf.get(best.v.id) ?? best.price),
         variants: group.map((v) => {
           const values = (valuesOf.get(v.id) ?? []).filter((x) => !x.isVisual);
           const perStore = stockOf.get(v.id) ?? [];
@@ -171,9 +232,9 @@ export async function searchCards(query: string) {
   const [cards, cats] = await Promise.all([getAllCards(), getCategories()]);
   const byId = new Map(cats.map((c) => [c.id, c]));
   return cards.filter((card) => {
-    const category = byId.get(card.categoryId);
+    const category = byId.get(card.category.id);
     const parent = category?.parentId ? byId.get(category.parentId) : undefined;
-    const haystack = normalizeSearch([card.name, card.color?.name, category?.name, parent?.name].filter(Boolean).join(" "));
+    const haystack = normalizeSearch([card.name, card.color?.name, category?.name, parent?.name, ...card.collections.map((c) => c.name), productCode(card.productId)].filter(Boolean).join(" "));
     return words.every((w) => haystack.includes(w));
   });
 }
@@ -192,6 +253,47 @@ export async function getCollectionCards(collectionId: number) {
   return (await getAllCards())
     .filter((c) => position.has(c.productId))
     .sort((a, b) => position.get(a.productId)! - position.get(b.productId)!);
+}
+
+/** Har tovardan bitta kartochka: sotuvda bor rangi, bo'lmasa birinchisi */
+export function oneEach(cards: Card[]) {
+  const picked = new Map<number, Card>();
+  for (const card of cards) {
+    const had = picked.get(card.productId);
+    if (!had || (!inStock(had) && inStock(card))) picked.set(card.productId, card);
+  }
+  return [...picked.values()];
+}
+
+/** Ko'p sotilganlar. Sotuv bo'lmasa, ko'p baho olganlar */
+export const popular = (cards: Card[]) =>
+  oneEach(cards).filter(inStock).sort((a, b) => b.sold - a.sold || (b.rating?.count ?? 0) - (a.rating?.count ?? 0));
+
+/** "Birga olsangiz" uchun belgilangan tovarlar */
+export async function getCompanions(productIds: number[]) {
+  if (!productIds.length) return [];
+  const rows = await db
+    .select({ id: productCompanions.companionId })
+    .from(productCompanions)
+    .where(inArray(productCompanions.productId, productIds))
+    .orderBy(asc(productCompanions.sort));
+  const cards = oneEach(await getAllCards());
+  return [...new Set(rows.map((r) => r.id))]
+    .filter((id) => !productIds.includes(id))
+    .flatMap((id) => cards.find((c) => c.productId === id && inStock(c)) ?? []);
+}
+
+/** Bosh sahifadagi tayyor obraz. Tugagan tovarning nuqtasi ko'rsatilmaydi */
+export async function getLook() {
+  const [look] = await db.select().from(looks).where(eq(looks.isActive, true)).orderBy(asc(looks.sort), asc(looks.id)).limit(1);
+  if (!look) return null;
+  const cards = await getAllCards();
+  const points = look.points.flatMap((p) => {
+    const own = cards.filter((c) => c.productId === p.productId && inStock(c));
+    const card = own.find((c) => c.color?.id === p.valueId) ?? own[0];
+    return card ? [{ x: p.x, y: p.y, card }] : [];
+  });
+  return points.length ? { ...look, points } : null;
 }
 
 export const getProductDetails = cache(async (slug: string) => {

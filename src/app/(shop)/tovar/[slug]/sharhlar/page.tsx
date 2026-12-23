@@ -1,0 +1,40 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { InfoPage } from "@/components/shop/page";
+import { ProductLine } from "@/components/shop/product-line";
+import { ReviewList, ReviewSummary } from "@/components/shop/reviews";
+import { getAllCards } from "@/server/catalog";
+import { getProductReviews, type Review } from "@/server/reviews";
+
+export const metadata = { title: "Sharhlar" };
+
+const VIEWS: Record<string, [string, (r: Review) => boolean]> = {
+  hammasi: ["Hammasi", () => true],
+  besh: ["5 yulduz", (r) => r.rating === 5],
+  kam: ["Kamchiligi bor", (r) => r.rating < 5],
+  razmer: ["Razmeri mos kelmagan", (r) => r.fit === "small" || r.fit === "large"],
+};
+
+export default async function ReviewsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ tur?: string }> }) {
+  const [{ slug }, { tur }] = await Promise.all([params, searchParams]);
+  const card = (await getAllCards()).find((c) => c.slug === slug) ?? notFound();
+  const reviews = await getProductReviews(card.productId);
+  const view = tur && Object.hasOwn(VIEWS, tur) ? tur : "hammasi";
+  const shown = reviews.filter(VIEWS[view]![1]);
+  return (
+    <InfoPage title={<>Sharhlar <small>{reviews.length} ta</small></>}>
+      <ProductLine card={card} />
+      {reviews.length ? (
+        <>
+          <div className="subcategories">
+            {Object.entries(VIEWS).map(([id, [name]]) => <Link key={id} href={id === "hammasi" ? `/tovar/${slug}/sharhlar` : `?tur=${id}`} replace scroll={false} aria-current={id === view ? "page" : undefined}>{name}</Link>)}
+          </div>
+          <div className="reviews">
+            <ReviewSummary reviews={reviews} />
+            <div className="review-list">{shown.length ? <ReviewList reviews={shown} /> : <p className="panel muted">Bunday sharh yo'q.</p>}</div>
+          </div>
+        </>
+      ) : <p className="panel muted">Hali sharh yo'q. Tovarni olgan xaridor buyurtma sahifasida sharh yoza oladi.</p>}
+    </InfoPage>
+  );
+}

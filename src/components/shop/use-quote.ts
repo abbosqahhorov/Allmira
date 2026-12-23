@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getCart } from "@/app/(shop)/actions";
+import { getCart, type PricedLine } from "@/app/(shop)/actions";
 import type { CartLine } from "@/server/orders";
 import { useCart } from "./store";
 
 /** Savatning serverdan olingan narxi va qoldig'i. null: hali yuklanmoqda */
 export function useQuote(refreshKey = 0) {
   const items = useCart();
-  const [lines, setLines] = useState<CartLine[] | null>(null);
+  const [lines, setLines] = useState<PricedLine[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let current = true;

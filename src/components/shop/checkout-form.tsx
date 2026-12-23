@@ -2,25 +2,30 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { Fragment, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { submitOrder } from "@/app/(shop)/actions";
 import { addDays, formatDay, formatPhone, formatSom, normalizePhone } from "@/lib/format";
 import { Icon } from "../icon";
 import { EmptyCart, LoadFailed } from "./cart-view";
-import { clearCart } from "./store";
+import { clearCart, rememberOrder, saveProfile, useAddresses, useProfile } from "./store";
 import { sumLines, useQuote } from "./use-quote";
 
 type Zone = { id: number; name: string; price: number; freeFrom: number | null; daysMin: number; daysMax: number };
 type Store = { id: number; name: string; hours: string };
 
-export function CheckoutForm({ zones, stores, today }: { zones: Zone[]; stores: Store[]; today: string }) {
+export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]; stores: Store[]; today: string; myZoneId: number | null }) {
   const router = useRouter();
   const [attempt, setAttempt] = useState(0);
   const { items, lines, failed } = useQuote(attempt);
   const checkoutKey = useRef<string>(undefined);
   const form = useRef<HTMLFormElement>(null);
   const [pickup, setPickup] = useState(!zones.length);
-  const [zoneId, setZoneId] = useState(zones[0]?.id ?? null);
+  const profile = useProfile();
+  const saved = useAddresses().filter((a) => zones.some((z) => z.id === a.zoneId));
+  const [pickedZone, setZoneId] = useState<number | null>(null);
+  const [address, setAddress] = useState(0);
+  const home = saved[address];
+  const zoneId = pickedZone ?? home?.zoneId ?? myZoneId;
   const [storeId, setStoreId] = useState<number | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
@@ -64,6 +69,8 @@ export function CheckoutForm({ zones, stores, today }: { zones: Zone[]; stores: 
     }).catch(() => ({ error: "Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi", fields: undefined }));
     if ("token" in result) {
       setDone(true);
+      rememberOrder(result.token);
+      saveProfile({ name: text("name").trim(), phone: text("phone").trim() });
       clearCart();
       router.replace(`/buyurtma/${result.token}?yangi=1`);
       return;
@@ -89,9 +96,9 @@ export function CheckoutForm({ zones, stores, today }: { zones: Zone[]; stores: 
         <fieldset>
           <legend>Kimga</legend>
           <div className="two">
-            {field("name", "Ismingiz", { autoComplete: "given-name", maxLength: 80 })}
+            {field("name", "Ismingiz", { autoComplete: "given-name", maxLength: 80, defaultValue: profile?.name })}
             {field("phone", "Telefon raqamingiz", {
-              type: "tel", autoComplete: "tel", placeholder: "+998 90 123 45 67",
+              type: "tel", autoComplete: "tel", placeholder: "+998 90 123 45 67", defaultValue: profile?.phone,
               onBlur: (e) => { const phone = normalizePhone(e.target.value); if (phone) e.target.value = formatPhone(phone); },
             })}
           </div>
@@ -117,7 +124,13 @@ export function CheckoutForm({ zones, stores, today }: { zones: Zone[]; stores: 
               {errors.storeId && <p className="error">{errors.storeId}</p>}
             </>
           ) : (
-            <>
+            // key: saqlangan manzil almashsa, maydonlar yangidan to'ladi
+            <Fragment key={address}>
+              {saved.length > 1 && (
+                <div className="pills" role="group" aria-label="Saqlangan manzillar">
+                  {saved.map((a, i) => <button key={i} type="button" aria-pressed={i === address} onClick={() => { setAddress(i); setZoneId(null); }}>{a.title}</button>)}
+                </div>
+              )}
               <div className="two">
                 <label className="field">
                   <span>Hudud</span>
@@ -125,9 +138,9 @@ export function CheckoutForm({ zones, stores, today }: { zones: Zone[]; stores: 
                     {zones.map((z) => <option key={z.id} value={z.id}>{z.name}, {formatSom(z.price)}</option>)}
                   </select>
                 </label>
-                {field("address", "Tuman, ko'cha, uy, xonadon", { autoComplete: "street-address", maxLength: 300 })}
+                {field("address", "Tuman, ko'cha, uy, xonadon", { autoComplete: "street-address", maxLength: 300, defaultValue: home?.address })}
               </div>
-              {field("landmark", "Mo'ljal (ixtiyoriy)", { maxLength: 200, placeholder: "Masalan: maktab ro'parasi" })}
+              {field("landmark", "Mo'ljal (ixtiyoriy)", { maxLength: 200, placeholder: "Masalan: maktab ro'parasi", defaultValue: home?.landmark })}
               <p><b>Qaysi kuni kelsin?</b></p>
               <div className="three">
                 {days.map((day, i) => (
@@ -138,7 +151,7 @@ export function CheckoutForm({ zones, stores, today }: { zones: Zone[]; stores: 
                 ))}
               </div>
               {errors.deliveryDate && <p className="error">{errors.deliveryDate}</p>}
-            </>
+            </Fragment>
           )}
         </fieldset>
         <fieldset>

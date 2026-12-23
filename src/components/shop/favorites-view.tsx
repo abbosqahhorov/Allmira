@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getFavorites } from "@/app/(shop)/actions";
+import { getCards } from "@/app/(shop)/actions";
 import type { Card } from "@/server/catalog";
 import { Icon } from "../icon";
 import { CardGrid } from "./card";
@@ -14,7 +14,7 @@ export function FavoritesView() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let current = true;
-    getFavorites(keys).then((c) => { if (current) setCards(c); }, () => { if (current) setFailed(true); });
+    getCards(keys).then((c) => { if (current) setCards(c); }, () => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [keys]);
   if (failed) return <p className="notice bad" role="alert">Sevimlilar yuklanmadi. Internetni tekshirib, sahifani yangilang.</p>;

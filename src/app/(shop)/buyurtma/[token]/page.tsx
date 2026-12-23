@@ -2,16 +2,18 @@ import { and, asc, eq } from "drizzle-orm";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RememberOrder } from "@/components/shop/account";
 import { CancelExchange } from "@/components/shop/exchange-status";
 import { db } from "@/db";
 import { orderEvents, orderItems, orders, staff, stores } from "@/db/schema";
 import { formatDateTime, formatDay, formatSom, ORDER_STATUS, PAYMENT_METHOD, type ExchangeStatus, type OrderStatus } from "@/lib/format";
 import { getReturnable, orderExchanges, ownItems } from "@/server/exchanges";
+import { reviewableItems } from "@/server/reviews";
 import { cancelExchange } from "../../actions";
 
 export const metadata = { title: "Buyurtma holati", robots: { index: false }, referrer: "no-referrer" as const };
 
-type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ yangi?: string }> };
+type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ yangi?: string; meniki?: string }> };
 
 const STEP_TEXT: Partial<Record<OrderStatus, string>> = {
   new: "Operator tez orada qo'ng'iroq qiladi",
@@ -38,11 +40,12 @@ export default async function OrderPage({ params, searchParams }: Props) {
     .where(eq(orders.token, token));
   if (!row) notFound();
   const { order, store, courierPhone } = row;
-  const [items, events, exchanges, returnable] = await Promise.all([
+  const [items, events, exchanges, returnable, reviewable] = await Promise.all([
     db.select().from(orderItems).where(and(eq(orderItems.orderId, order.id), ownItems)).orderBy(asc(orderItems.id)),
     db.select().from(orderEvents).where(eq(orderEvents.orderId, order.id)).orderBy(asc(orderEvents.id)),
     orderExchanges(order.id),
     getReturnable(order),
+    reviewableItems(token),
   ]);
   const canExchange = returnable.some((r) => r.inTime);
 
@@ -51,11 +54,15 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const path: OrderStatus[] = ["new", "confirmed", "picked", order.deliveryType === "pickup" ? "ready" : "in_transit", "delivered"];
   const stopped = order.status === "cancelled" || order.status === "failed";
   const steps = stopped ? [...path.filter((s) => reached.has(s)), order.status] : path;
-  const isNew = (await searchParams).yangi === "1" && order.status === "new";
+  const { yangi, meniki } = await searchParams;
+  const isNew = yangi === "1" && order.status === "new";
 
   return (
     <div className="wrap section order-page">
+      {/* Boshqa odamga yuborilgan havola uning kabinetiga qo'shilib qolmaydi */}
+      {(yangi === "1" || meniki === "1") && <RememberOrder token={token} />}
       <div>
+        <nav className="crumbs" aria-label="Yo'l"><Link href="/kabinet/buyurtmalar">Buyurtmalarim</Link> / № {order.id}</nav>
         <h1>{isNew ? "Buyurtma qabul qilindi" : `Buyurtma № ${order.id}`}</h1>
         {isNew && <p>Rahmat, {order.customerName}! Buyurtma raqami: <b>№ {order.id}</b>. Shu sahifada holatini kuzatib borasiz.</p>}
       </div>
@@ -83,7 +90,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
           {items.map((i) => (
             <li key={i.id}>
               {i.image ? <Image src={i.image} alt="" width={124} height={152} /> : <span />}
-              <div><b>{i.productName}</b><p className="muted">{i.variantLabel}{i.qty > 1 && `, ${i.qty} ta`}</p></div>
+              <div><b>{i.productName}</b><p className="muted">{i.variantLabel}{i.qty > 1 && `, ${i.qty} ta`}</p>{reviewable.some((r) => r.item.id === i.id) && <Link className="link" href={`/buyurtma/${token}/sharh/${i.id}`}>Sharh yozish</Link>}</div>
               <span>{formatSom(i.lineTotal)}</span>
             </li>
           ))}

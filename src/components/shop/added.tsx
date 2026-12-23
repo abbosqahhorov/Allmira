@@ -1,0 +1,63 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getAdded } from "@/app/(shop)/actions";
+import { formatSom } from "@/lib/format";
+import { Dialog } from "../dialog";
+import { Price } from "./price";
+import { useCart } from "./store";
+import { toast } from "./toast";
+
+let open: (variantId: number) => void = () => {};
+export const showAdded = (variantId: number) => open(variantId);
+
+type Added = NonNullable<Awaited<ReturnType<typeof getAdded>>> & { label: string };
+
+/** Savatga tushgan tovar va u bilan kiyiladiganlar */
+export function AddedDrawer() {
+  const [added, setAdded] = useState<Added | null>(null);
+  const count = useCart().reduce((sum, i) => sum + i.qty, 0);
+  useEffect(() => {
+    open = (variantId) => {
+      const fallback = () => toast({ text: "Savatga qo'shildi", link: { href: "/savat", label: "Savatga o'tish" } });
+      getAdded(variantId).then((result) => {
+        if (result) setAdded({ ...result, label: result.card.variants.find((v) => v.id === variantId)?.label ?? "" });
+        else fallback();
+      }, fallback);
+    };
+    return () => { open = () => {}; };
+  }, []);
+  if (!added) return null;
+  const { card, companions, label } = added;
+  const close = () => setAdded(null);
+  return (
+    <Dialog title="Savatga qo'shildi" className="drawer" onClose={close}>
+      <div className="added-item">
+        {card.photos[0] && <Image src={card.photos[0]} alt="" width={184} height={228} />}
+        <div>
+          <b>{card.name}</b>
+          <span>{[card.color?.name, label && `${label} razmer`].filter(Boolean).join(", ")}</span>
+          <Price price={card.price} regularPrice={card.regularPrice} />
+        </div>
+      </div>
+      <p className="muted">Savatda {count} ta tovar</p>
+      <Link className="button wide" href="/savat" onClick={close}>Savatga o'tish</Link>
+      <button type="button" className="button soft wide" onClick={close}>Xaridni davom ettirish</button>
+      {companions.length > 0 && (
+        <>
+          <h3>Bu bilan kiying</h3>
+          <div className="added-more">
+            {companions.map((c) => (
+              <Link key={c.key} href={c.href} onClick={close}>
+                {c.photos[0] && <Image src={c.photos[0]} alt="" width={360} height={450} />}
+                <span>{c.name}</span><b>{formatSom(c.price)}</b>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}

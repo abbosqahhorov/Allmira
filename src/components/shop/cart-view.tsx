@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatSom } from "@/lib/format";
 import { Icon } from "../icon";
-import { MAX_QTY, removeFromCart, setQty } from "./store";
+import { changeVariant, MAX_QTY, removeFromCart, restoreCart, setQty } from "./store";
+import { toast } from "./toast";
 import { sumLines, useQuote } from "./use-quote";
 
 export const EmptyCart = () => (
@@ -43,7 +44,22 @@ export function CartView() {
                 <Link href={l.href}>{l.productName}</Link>
                 <span>{l.label}</span>
                 {l.qty > l.available && <p className="error">{l.available > 0 ? `Faqat ${l.available} ta qoldi` : "Tugab qoldi"}</p>}
-                <button type="button" className="link muted" onClick={() => removeFromCart(l.variantId)}><Icon name="trash" /> O'chirish</button>
+                <div className="cart-tools">
+                  {l.sizes.length > 1 && (
+                    <label>
+                      Razmer{" "}
+                      <select value={l.variantId} onChange={(e) => changeVariant(l.variantId, Number(e.target.value))}>
+                        {l.sizes.map((s) => <option key={s.id} value={s.id} disabled={s.available <= 0 && s.id !== l.variantId}>{s.label}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    type="button" className="link muted"
+                    onClick={() => { removeFromCart(l.variantId); toast({ text: `${l.productName} o'chirildi`, undo: () => restoreCart(items) }); }}
+                  >
+                    <Icon name="trash" /> O'chirish
+                  </button>
+                </div>
               </div>
               <div className="quantity">
                 <button type="button" aria-label="Kamaytirish" disabled={l.qty <= 1} onClick={() => setQty(l.variantId, l.qty - 1)}>−</button>
@@ -59,7 +75,7 @@ export function CartView() {
         </div>
         <aside className="summary">
           <dl>
-            <div><dt>Tovarlar</dt><dd>{formatSom(regular)}</dd></div>
+            <div><dt>Tovarlar, {lines.reduce((sum, l) => sum + l.qty, 0)} ta</dt><dd>{formatSom(regular)}</dd></div>
             {regular > total && <div className="sale"><dt>Chegirma</dt><dd>−{formatSom(regular - total)}</dd></div>}
             <div><dt>Yetkazish</dt><dd>Keyingi qadamda</dd></div>
             <div className="total"><dt>Jami</dt><dd>{formatSom(total)}</dd></div>

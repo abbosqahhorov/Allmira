@@ -3,12 +3,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
-import { CardRail, Price } from "@/components/shop/card";
-import { BuyBox, Gallery } from "@/components/shop/product-view";
+import { CardRail, discount } from "@/components/shop/card";
+import { Price } from "@/components/shop/price";
+import { BuyBox, Gallery, Together } from "@/components/shop/product-view";
+import { ReviewList, ReviewSummary } from "@/components/shop/reviews";
+import { MarkSeen, SeenRow } from "@/components/shop/seen";
+import { Rating } from "@/components/shop/stars";
 import { spreadColors } from "@/lib/filters";
-import { addDays, formatDay, formatSom, tashkentDay } from "@/lib/format";
-import { getAllCards, getCategories, getProductDetails, getStores, inStock } from "@/server/catalog";
-import { getZones } from "@/server/content";
+import { addDays, formatDay, formatSom, productCode, tashkentDay } from "@/lib/format";
+import { getAllCards, getCategories, getCompanions, getProductDetails, getStores, inStock, type Card } from "@/server/catalog";
+import { deliveryPrice } from "@/server/orders";
+import { getMyZone } from "@/server/prefs";
+import { getProductReviews, getPublicQuestions } from "@/server/reviews";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ rang?: string | string[] }> };
 
@@ -31,18 +37,29 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   };
 }
 
+const SHOWN_REVIEWS = 4;
+
 export default async function ProductPage(props: Props) {
   const { product, own, card, cards } = await find(props);
-  const [zones, stores, categories] = await Promise.all([getZones(), getStores(), getCategories()]);
+  const [zone, stores, categories, reviews, questions, companions] = await Promise.all([
+    getMyZone(), getStores(), getCategories(), getProductReviews(product.id), getPublicQuestions(product.id), getCompanions([product.id]),
+  ]);
   const parent = categories.find((c) => c.id === product.category.parentId);
-  const zone = zones[0];
   const today = tashkentDay();
+  const exchangeDays = product.category.returnPolicy === "defect_only" ? 0 : product.category.returnDays;
+  const parentOf = (c: Card) => categories.find((x) => x.id === c.category.id)?.parentId;
+  const closeness = (c: Card) => (c.category.id === product.categoryId ? 2 : parentOf(c) === product.category.parentId ? 1 : 0);
   const similar = spreadColors(cards.filter((c) => c.productId !== product.id && inStock(c)))
-    .sort((a, b) => Number(b.categoryId === product.categoryId) - Number(a.categoryId === product.categoryId))
+    .sort((a, b) => closeness(b) - closeness(a))
     .slice(0, 10);
+  const faq = [
+    { question: "Buyurtma qilsam, do'konda kiyib ko'rsam bo'ladimi?", answer: "Ha. Buyurtmada Do'kondan olamanni tanlang, kiyib ko'rib, keyin to'laysiz." },
+    ...(exchangeDays ? [{ question: "Razmeri to'g'ri kelmasa nima qilaman?", answer: `${exchangeDays} kun ichida boshqa razmerga almashtirasiz. Buyurtma sahifasidagi Almashtirish tugmasini bosing.` }] : []),
+  ];
 
   return (
     <>
+      <MarkSeen cardKey={card.key} />
       <div className="wrap section">
         <nav className="crumbs" aria-label="Yo'l">
           <Link href="/">Asosiy</Link>
@@ -51,12 +68,17 @@ export default async function ProductPage(props: Props) {
         </nav>
         {/* key: rang almashganda tanlangan razmer va surat yangidan boshlanadi */}
         <div className="product" key={card.key}>
-          <Gallery name={product.name} cardKey={card.key} photos={card.photos} cutout={card.cutout} />
+          <Gallery name={product.name} cardKey={card.key} photos={card.photos} cutout={card.cutout} badge={card.onSale && <span className="badge">−{discount(card)}%</span>} />
           <div className="buy">
+            <div className="buy-top">
+              {card.rating ? <a href="#sharhlar"><Rating rating={card.rating} /></a> : <span>Hali sharh yo'q</span>}
+              <span>Kod: {productCode(product.id)}</span>
+            </div>
             <h1>{product.name}</h1>
             <div>
               <Price price={card.price} regularPrice={card.regularPrice} from={card.priceVaries} />
               {card.onSale && <span className="saving">{formatSom(card.regularPrice - card.price)} tejaysiz</span>}
+              {card.lowest && <span className="saving">30 kunda eng arzon</span>}
             </div>
             {own.length > 1 && (
               <div>
@@ -70,13 +92,16 @@ export default async function ProductPage(props: Props) {
                 </div>
               </div>
             )}
-            <BuyBox options={card.variants} stores={stores.map(({ id, name }) => ({ id, name }))}>
+            <BuyBox
+              options={card.variants} stores={stores.map(({ id, name }) => ({ id, name }))}
+              after={exchangeDays > 0 && <li><Icon name="exchange" /><span><b>{exchangeDays} kun ichida almashtirasiz</b>Razmeri to'g'ri kelmasa, istalgan do'konda</span></li>}
+            >
               {zone && (
                 <li>
                   <Icon name="truck" />
                   <span>
-                    <b>Uyga: {formatDay(addDays(today, zone.daysMin))}dan {formatDay(addDays(today, zone.daysMax))}gacha</b>
-                    {zone.name}: {formatSom(zone.price)}
+                    <b>Uyga: {formatDay(addDays(today, zone.daysMin))}{zone.daysMax > zone.daysMin && `dan ${formatDay(addDays(today, zone.daysMax))}gacha`}</b>
+                    <Link href="/shahar"><u>{zone.name}</u></Link>: {formatSom(zone.price)}, birga jami <strong>{formatSom(card.price + deliveryPrice(zone, card.price))}</strong>
                   </span>
                 </li>
               )}
@@ -86,14 +111,44 @@ export default async function ProductPage(props: Props) {
       </div>
       <section className="wrap section about">
         <div><h2>Tovar haqida</h2><p>{product.description}</p></div>
-        <dl className="facts">{product.facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}</dl>
+        <dl className="facts">
+          <div><dt>Bo'lim</dt><dd>{parent ? `${parent.name}, ${product.category.name.toLowerCase()}` : product.category.name}</dd></div>
+          {product.facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}
+        </dl>
+      </section>
+      {companions.length > 0 && inStock(card) && (
+        <section className="wrap section">
+          <div className="section-head"><h2>Birga olsangiz</h2></div>
+          <Together cards={[card, ...companions.slice(0, 2)]} />
+        </section>
+      )}
+      <section className="wrap section" id="sharhlar">
+        <div className="section-head"><h2>Sharhlar</h2></div>
+        {reviews.length ? (
+          <div className="reviews">
+            <ReviewSummary reviews={reviews} />
+            <div className="review-list">
+              <ReviewList reviews={reviews.slice(0, SHOWN_REVIEWS)} />
+              {reviews.length > SHOWN_REVIEWS && <Link className="button soft" href={`/tovar/${product.slug}/sharhlar`}>Barcha {reviews.length} ta sharh</Link>}
+            </div>
+          </div>
+        ) : <p className="panel muted">Hali sharh yo'q. Tovarni olgan xaridor buyurtma sahifasida sharh yoza oladi.</p>}
+      </section>
+      <section className="wrap section">
+        <div className="section-head"><h2>Savol va javoblar</h2></div>
+        {[...questions, ...faq].map((q) => <details key={q.question} className="qa"><summary>{q.question}</summary><p>{q.answer}</p></details>)}
+        <Link className="link" href={`/tovar/${product.slug}/savol`}>Savol berish <Icon name="right" /></Link>
       </section>
       {similar.length > 0 && (
         <section className="wrap section">
-          <div className="section-head"><div><h2>Yana ko'ring</h2></div></div>
-          <CardRail cards={similar} label="Boshqa tovarlar" />
+          <div className="section-head">
+            <div><h2>O'xshash tovarlar</h2></div>
+            <Link className="link" href={parent ? `/katalog/${parent.slug}` : "/katalog"}>Hammasi <Icon name="right" /></Link>
+          </div>
+          <CardRail cards={similar} label="O'xshash tovarlar" />
         </section>
       )}
+      <SeenRow except={card.key} />
     </>
   );
 }

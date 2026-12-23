@@ -1,15 +1,18 @@
+import Link from "next/link";
 import { getStores } from "@/server/catalog";
+import { Icon } from "../icon";
 
 export async function StoreGrid() {
   return (
     <div className="store-grid">
       {(await getStores()).map((s) => (
-        <div key={s.id} className="panel">
-          <h3>{s.name}</h3>
-          <p>{[s.address, s.landmark].filter(Boolean).join(", ")}</p>
-          <p>{s.hours}</p>
+        <div key={s.id}>
+          <Icon name="store" />
+          <b>{s.name}</b>
+          <span>{[s.address, s.landmark].filter(Boolean).join(", ")}</span>
+          <span>{s.hours}</span>
           {s.phone && <a className="link" href={`tel:${s.phone}`}>{s.phone}</a>}
-          {s.mapUrl && <a className="link" href={s.mapUrl} target="_blank" rel="noreferrer">Xaritada ko'rish</a>}
+          <Link className="link" href={`/dokonlar/${s.id}`}>Batafsil</Link>
         </div>
       ))}
     </div>

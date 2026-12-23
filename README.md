@@ -11,6 +11,7 @@ npm install
 cp .env.example .env      # bazaning manzilini yozing
 npm run db:migrate        # jadvallarni ochadi
 npm run db:seed           # namuna tovarlar (faqat bo'sh bazaga), xodimlar parolini ekranga chiqaradi
+npm run db:seed:extras    # namuna sharh, to'plam va hududlar
 npm run dev
 ```
 
@@ -31,6 +32,7 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 | `src/server/exchanges.ts` | Almashtirish va pul qaytarish: muddat, narx farqi, foyda |
 | `src/server/transfers.ts`, `counts.ts` | Do'konlar orasida ko'chirish, inventarizatsiya |
 | `src/server/telegram.ts`, `alerts.ts` | Xodimlar guruhiga xabar |
+| `src/server/reviews.ts`, `inquiries.ts` | Sharh, savol-javob, xabarlar, tugagan razmer so'rovi |
 | `src/server/staff-auth.ts` | Xodim kirishi, parol, sessiya |
 | `src/app/(shop)` | Sotuv sayti |
 | `src/app/boshqaruv` | Boshqaruv |
@@ -42,12 +44,14 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Ko'chirilayotgan tovar hech qaysi do'konda sotilmaydi, olingan narxi va navbatdagi o'rni saqlanadi.
 - Sanoqda bazadagi son sanalgan paytda olinadi, tasdiqlanganda faqat farq qo'shiladi. Kuryerdagi tovar sanoqda kutilmaydi.
 - Almashtirishda mijoz to'lagan narxga ikki variantning bugungi narx farqi qo'shiladi.
+- Sharhni faqat tovarni olgan mijoz yozadi, har xaridga bitta, `/boshqaruv/murojaatlar`da ko'rib chiqilgach chiqadi. Namuna sharhlar saytda "Namuna" deb belgilanadi.
+- Kabinet shu qurilmada ishlaydi: buyurtma havolalari, manzil va ism brauzerda, razmer va hudud cookie'da.
 - Telegram boti kaliti `/boshqaruv/sozlamalar`da kiritiladi, koddan va muhit sozlamalaridan emas.
 - Narx va jami har doim serverda bazadan hisoblanadi.
 - Har boshqaruv sahifasi va amali `requireStaff` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
 
 ## Hali yo'q
 
-Jadvali tayyor, oynasi yo'q: kuryer pulini topshirish, reklama havolalari va banner boshqaruvi. Umuman boshlanmagan: ikkinchi tasdiq kodi, mijoz kabineti, Click/Payme, EasyPOS.
+Jadvali tayyor, oynasi yo'q: kuryer pulini topshirish, reklama havolalari va banner boshqaruvi. Umuman boshlanmagan: ikkinchi tasdiq kodi, xaridorning kod bilan kirishi, bonus va promo-kod, surat bo'yicha qidiruv, Click/Payme, EasyPOS.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.

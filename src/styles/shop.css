@@ -65,7 +65,7 @@
 .deal .badge { top: 56px; left: 22px; }
 .deal-price b { font-size: 20px; }
 .deal-price s { color: var(--muted); font-size: 14px; white-space: nowrap; }
-.deal-price span { display: block; font-size: 15px; }
+.deal-price > span:last-child { display: block; font-size: 15px; }
 
 .perks { display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-radius: var(--radius); padding: 16px 8px; }
 .perks li { display: flex; gap: 12px; align-items: center; padding: 0 16px; }

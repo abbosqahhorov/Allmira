@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AddLook } from "@/components/shop/home-tabs";
 import { Listing } from "@/components/shop/listing";
 import type { SearchParams } from "@/lib/filters";
-import { getCollectionCards, getCollections } from "@/server/catalog";
+import { formatSom } from "@/lib/format";
+import { getCollectionCards, getCollections, inStock, oneEach } from "@/server/catalog";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 
@@ -17,5 +21,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CollectionPage({ params, searchParams }: Props) {
   const collection = await find(params);
-  return <Listing title={collection.name} cards={await getCollectionCards(collection.id)} params={await searchParams} />;
+  const [cards, all] = await Promise.all([getCollectionCards(collection.id), getCollections()]);
+  const set = oneEach(cards).filter(inStock).slice(0, 3);
+  const total = set.reduce((sum, c) => sum + c.price, 0);
+  return (
+    <Listing
+      title={collection.name}
+      cards={cards}
+      params={await searchParams}
+      tabs={all.map((c) => ({ href: `/toplam/${c.slug}`, name: c.name, current: c.id === collection.id }))}
+      intro={(
+        <>
+          <nav className="crumbs" aria-label="Yo'l"><Link href="/toplamlar">To'plamlar</Link> / {collection.name}</nav>
+          <div className="collection-hero">
+            <div>
+              <h1>{collection.name}</h1>
+              <p>{collection.subtitle}.{set.length > 1 && ` ${set.length} tasini birga olsangiz ${formatSom(total)}.`}</p>
+              {set.length > 1 && <AddLook variantIds={set.map((c) => c.variants.find((v) => v.available > 0)!.id)} />}
+            </div>
+            {set.map((c) => <Link key={c.key} href={c.href}><Image src={c.cutout ?? c.photos[0] ?? ""} alt={c.name} width={339} height={600} /></Link>)}
+          </div>
+        </>
+      )}
+    />
+  );
 }

@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CategoryPage({ params, searchParams }: Props) {
   const { categories, category, parent, title } = await find(params);
   const ids = withDescendants(categories, category.id);
-  const cards = (await getAllCards()).filter((c) => ids.has(c.categoryId));
+  const cards = (await getAllCards()).filter((c) => ids.has(c.category.id));
   const root = parent ?? category;
   const tabs = [root, ...categories.filter((c) => c.parentId === root.id)].map((c) => ({
     href: `/katalog/${c.slug}`, name: c === root ? "Hammasi" : c.name, current: c === category,

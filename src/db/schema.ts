@@ -630,3 +630,74 @@ export const productQuestions = pgTable("product_questions", {
   createdAt: createdAt(),
   answeredAt: at("answered_at"),
 }, (t) => [index("product_questions_product_idx").on(t.productId)]);
+
+// ---------------------------------------------------------------- Sharhlar, tayyor obraz va murojaatlar
+
+export const reviewFit = pgEnum("review_fit", ["small", "true", "large"]);
+export const reviewStatus = pgEnum("review_status", ["pending", "published", "hidden"]);
+
+export const reviews = pgTable("reviews", {
+  id: id(),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  /** Sharhni faqat tovarni olgan mijoz yozadi, har xaridga bitta */
+  orderItemId: integer("order_item_id").unique().references(() => orderItems.id),
+  customerName: text("customer_name").notNull(),
+  rating: integer("rating").notNull(),
+  fit: reviewFit("fit"),
+  text: text("text").notNull(),
+  sizeLabel: text("size_label").notNull().default(""),
+  reply: text("reply"),
+  status: reviewStatus("status").notNull().default("pending"),
+  /** Sinov saytidagi namuna. Saytda "Namuna" deb belgilanadi */
+  isSample: boolean("is_sample").notNull().default(false),
+  handledBy: integer("handled_by").references(() => staff.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("reviews_product_idx").on(t.productId, t.status),
+  check("reviews_rating", sql`${t.rating} between 1 and 5`),
+  check("reviews_author", sql`${t.isSample} or ${t.orderItemId} is not null`),
+]);
+
+/** "Birga olsangiz": tovar yonida taklif qilinadigan boshqa tovarlar */
+export const productCompanions = pgTable("product_companions", {
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  companionId: integer("companion_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+  sort: integer("sort").notNull().default(0),
+}, (t) => [
+  primaryKey({ columns: [t.productId, t.companionId] }),
+  check("product_companions_other", sql`${t.productId} <> ${t.companionId}`),
+]);
+
+/** Suratdagi nuqta: chapdan va tepadan foizda. valueId - tovarning rangi */
+export type LookPoint = { x: number; y: number; productId: number; valueId: number | null };
+
+export const looks = pgTable("looks", {
+  id: id(),
+  title: text("title").notNull(),
+  subtitle: text("subtitle").notNull().default(""),
+  image: text("image").notNull(),
+  points: jsonb("points").$type<LookPoint[]>().notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+});
+
+export const inquiryKind = pgEnum("inquiry_kind", ["contact", "job", "restock"]);
+
+/** Saytdan kelgan xabar, ish arizasi yoki "razmerim kelsa xabar bering" so'rovi */
+export const inquiries = pgTable("inquiries", {
+  id: id(),
+  kind: inquiryKind("kind").notNull(),
+  name: text("name").notNull().default(""),
+  phone: text("phone").notNull(),
+  topic: text("topic").notNull().default(""),
+  text: text("text").notNull().default(""),
+  variantId: integer("variant_id").references(() => productVariants.id, { onDelete: "cascade" }),
+  handledBy: integer("handled_by").references(() => staff.id),
+  handledAt: at("handled_at"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("inquiries_open_idx").on(t.kind, t.createdAt).where(sql`${t.handledAt} is null`),
+  // Bir odam bitta razmerni ikki marta so'ramaydi
+  uniqueIndex("inquiries_restock_uq").on(t.variantId, t.phone).where(sql`${t.kind} = 'restock' and ${t.handledAt} is null`),
+  check("inquiries_restock", sql`(${t.kind} = 'restock') = (${t.variantId} is not null)`),
+]);

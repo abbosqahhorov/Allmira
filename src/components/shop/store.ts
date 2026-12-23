@@ -50,6 +50,19 @@ export function setQty(variantId: number, qty: number) {
   cart.write(cart.read().map((i) => (i.variantId === variantId ? { ...i, qty: Math.min(MAX_QTY, Math.max(1, qty)) } : i)));
 }
 
+/** Razmer almashtirilganda qator o'rnida qoladi, savatda shu razmer bo'lsa, soni qo'shiladi */
+export function changeVariant(from: number, to: number) {
+  const items = cart.read();
+  const moved = items.find((i) => i.variantId === from);
+  if (!moved || from === to) return;
+  const same = items.find((i) => i.variantId === to);
+  cart.write(same
+    ? items.filter((i) => i !== moved).map((i) => (i === same ? { ...i, qty: Math.min(MAX_QTY, i.qty + moved.qty) } : i))
+    : items.map((i) => (i === moved ? { ...i, variantId: to } : i)));
+}
+
+export const restoreCart = (items: CartItem[]) => cart.write(items);
+
 export function addToCart(variantId: number) {
   const items = cart.read();
   const existing = items.find((i) => i.variantId === variantId);
@@ -61,4 +74,36 @@ export const useFavorites = favorites.use;
 export function toggleFavorite(key: string) {
   const keys = favorites.read();
   favorites.write(keys.includes(key) ? keys.filter((k) => k !== key) : [key, ...keys].slice(0, 200));
+}
+
+/** Yaqinda ko'rilgan kartochkalar, oxirgisi birinchi */
+const seen = createStore<string>("allmira-korilgan", (v): v is string => typeof v === "string");
+export const useSeen = seen.use;
+export const markSeen = (key: string) => seen.write([key, ...seen.read().filter((k) => k !== key)].slice(0, 12));
+
+/** Shu qurilmadan berilgan buyurtmalarning kuzatish kalitlari */
+const myOrders = createStore<string>("allmira-buyurtma", (v): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/.test(v));
+export const useMyOrders = myOrders.use;
+export function rememberOrder(token: string) {
+  if (!myOrders.read().includes(token)) myOrders.write([token, ...myOrders.read()].slice(0, 30));
+}
+
+export type Profile = { name: string; phone: string };
+const isText = (v: unknown): v is string => typeof v === "string";
+const profile = createStore<Profile>("allmira-profil", (v): v is Profile =>
+  typeof v === "object" && v !== null && "name" in v && "phone" in v && isText(v.name) && isText(v.phone));
+export const useProfile = () => profile.use()[0] ?? null;
+export const saveProfile = (value: Profile) => profile.write([value]);
+
+/** Birinchisi asosiy: buyurtma berishda o'zi yoziladi */
+export type SavedAddress = { title: string; zoneId: number; address: string; landmark: string };
+const addresses = createStore<SavedAddress>("allmira-manzil", (v): v is SavedAddress =>
+  typeof v === "object" && v !== null && "title" in v && "zoneId" in v && "address" in v && "landmark" in v &&
+  isText(v.title) && Number.isSafeInteger(v.zoneId) && isText(v.address) && isText(v.landmark));
+export const useAddresses = addresses.use;
+export const saveAddresses = (list: SavedAddress[]) => addresses.write(list.slice(0, 10));
+
+/** Umumiy kompyuterda: ism, manzil, buyurtma va sevimlilar shu qurilmadan o'chadi */
+export function forgetMe() {
+  for (const list of [cart, favorites, seen, myOrders, profile, addresses]) list.write([]);
 }

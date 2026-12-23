@@ -14,6 +14,9 @@ export const TIME_ZONE = "Asia/Tashkent";
 export const formatNumber = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
 export const formatSom = (n: number) => `${formatNumber(n)} so'm`;
 
+/** Tovar sahifasida va qidiruvda ko'rinadigan kod */
+export const productCode = (id: number) => `AL-${1000 + id}`;
+
 /** Toshkent vaqti bo'yicha YYYY-MM-DD */
 export const tashkentDay = (date = new Date()) => date.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
 
@@ -28,6 +31,10 @@ export function formatDay(day: string) {
   const [, month, date] = day.split("-").map(Number);
   return `${date}-${MONTHS[month! - 1]}`;
 }
+
+/** "1–3 kun" */
+export const formatDays = ({ daysMin, daysMax }: { daysMin: number; daysMax: number }) =>
+  `${daysMin === daysMax ? daysMin : `${daysMin}–${daysMax}`} kun`;
 
 export function formatDateTime(date: Date) {
   const time = date.toLocaleTimeString("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
@@ -44,12 +51,12 @@ export function normalizePhone(input: string) {
 export const formatPhone = (phone: string) =>
   phone.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, "+998 $1 $2 $3 $4");
 
-/** Qidiruv uchun: kichik harf, tutuq belgisining barcha ko'rinishi bir xil */
+/** Qidiruv uchun: kichik harf, tutuq belgisiz. Xaridor ko'pincha "koylak" deb yozadi */
 export const normalizeSearch = (text: string) =>
-  text.trim().toLowerCase().replace(/[’‘`ʻʼ´]/g, "'").replace(/\s+/g, " ");
+  text.trim().toLowerCase().replace(/['’‘`ʻʼ´]/g, "").replace(/\s+/g, " ");
 
 export const slugify = (text: string) =>
-  normalizeSearch(text).replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  normalizeSearch(text).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Narx necha birlik uchun yozilgani: 1 dona, 1000 gramm, 100 santimetr */
 export const UNIT_SCALE: Record<ProductUnit, number> = { piece: 1, gram: 1000, cm: 100 };

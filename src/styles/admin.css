@@ -121,3 +121,11 @@ form:has(> .plain) { display: grid; gap: 12px; }
   .receipt-line, .receipt-line.short { grid-template-columns: 1fr 1fr 44px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
   .receipt-line > :first-child { grid-column: 1 / -1; }
 }
+
+/* Murojaatlar */
+.subcategories { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 18px; }
+.subcategories a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--radius-s); background: #fff; font-weight: 500; }
+.subcategories [aria-current] { background: var(--ink); color: #fff; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.stars { color: #b86e0c; letter-spacing: 1px; }
+.stars s { color: #cfc9dc; text-decoration: none; }
