@@ -1,38 +1,62 @@
 import type { ReactNode } from "react";
-import { NavLink } from "@/components/admin/nav-link";
-import { STAFF_ROLE } from "@/lib/format";
+import { Shell, type NavGroup } from "@/components/admin/shell";
+import type { IconName } from "@/components/icon";
+import { STAFF_ROLE, type StaffRole } from "@/lib/format";
 import { isManager } from "@/server/actor";
 import { countByStatus } from "@/server/admin-orders";
+import { getAttention } from "@/server/attention";
 import { countRequested } from "@/server/exchanges";
 import { countInquiries, totalInquiries } from "@/server/inquiries";
 import { requireStaff } from "@/server/session";
-import { logout } from "../actions";
+
+const ALL: StaffRole[] = ["owner", "operator", "seller", "courier"];
+const WORKS: StaffRole[] = ["owner", "operator", "seller"];
+const MANAGERS: StaffRole[] = ["owner", "operator"];
+const OWNER: StaffRole[] = ["owner"];
+
+const NAV: [string, [string, IconName, string, StaffRole[]][]][] = [
+  ["Kunlik ish", [
+    ["", "home", "Kunlik holat", ALL], ["/buyurtmalar", "bag", "Buyurtmalar", ALL], ["/yetkazish", "truck", "Yetkazish", MANAGERS],
+    ["/kassa", "wallet", "Kuryerlardagi pul", WORKS], ["/almashtirish", "exchange", "Almashtirish", WORKS],
+  ]],
+  ["Tovar va qoldiq", [
+    ["/tovarlar", "tag", "Tovarlar", OWNER], ["/kirim", "receive", "Kirimlar", OWNER], ["/qoldiq", "box", "Qoldiq", WORKS],
+    ["/kochirish", "list", "Ko'chirish", WORKS], ["/sanoq", "check", "Inventarizatsiya", WORKS], ["/kategoriyalar", "grid", "Kategoriyalar", OWNER],
+  ]],
+  ["Mijozlar", [["/mijozlar", "users", "Mijozlar", MANAGERS], ["/murojaatlar", "message", "Murojaatlar", MANAGERS]]],
+  ["Savdo", [
+    ["/bannerlar", "image", "Bosh sahifa", OWNER], ["/toplamlar", "grid", "To'plamlar", OWNER], ["/chegirmalar", "tag", "Chegirmalar", OWNER],
+    ["/reklama", "megaphone", "Reklama", OWNER], ["/hisobot", "chart", "Hisobot", OWNER],
+  ]],
+  ["Sozlamalar", [
+    ["/dokonlar", "store", "Do'konlar", OWNER], ["/xodimlar", "user", "Xodimlar", OWNER], ["/hududlar", "truck", "Yetkazish hududlari", OWNER],
+    ["/tarix", "clock", "O'zgarishlar tarixi", OWNER], ["/sozlamalar", "sliders", "Sozlamalar", OWNER], ["/profil", "user", "Profil", ALL],
+  ]],
+];
+/** Telefonda pastda turadigan bo'limlar */
+const DOCK: Record<StaffRole, string[]> = {
+  owner: ["", "/buyurtmalar", "/tovarlar", "/hisobot"],
+  operator: ["", "/buyurtmalar", "/yetkazish", "/murojaatlar"],
+  seller: ["", "/buyurtmalar", "/qoldiq", "/almashtirish"],
+  courier: ["", "/buyurtmalar", "/profil"],
+};
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const actor = await requireStaff();
   const works = actor.role !== "courier";
-  const manages = isManager(actor);
-  const [counts, requested, waiting] = await Promise.all([
-    countByStatus(actor), works ? countRequested(actor) : 0, manages ? countInquiries().then(totalInquiries) : 0,
+  const [counts, requested, waiting, attention] = await Promise.all([
+    countByStatus(actor), works ? countRequested(actor) : 0, isManager(actor) ? countInquiries().then(totalInquiries) : 0, getAttention(actor),
   ]);
+  const badges: Record<string, number | undefined> = { "/buyurtmalar": counts.new, "/almashtirish": requested, "/murojaatlar": waiting };
+  const groups: NavGroup[] = NAV
+    .map(([title, links]) => ({
+      title,
+      links: links.filter(([, , , roles]) => roles.includes(actor.role)).map(([href, icon, name]) => ({ href: `/boshqaruv${href}`, icon, name, badge: badges[href] })),
+    }))
+    .filter((g) => g.links.length);
   return (
-    <div className="admin">
-      <nav className="side" aria-label="Boshqaruv">
-        <span className="brand">Allmira</span>
-        <NavLink href="/boshqaruv">Bugun</NavLink>
-        <NavLink href="/boshqaruv/buyurtmalar">Buyurtmalar{counts.new ? <em>{counts.new}</em> : null}</NavLink>
-        {works && <NavLink href="/boshqaruv/almashtirish">Almashtirish{requested ? <em>{requested}</em> : null}</NavLink>}
-        {manages && <NavLink href="/boshqaruv/murojaatlar">Murojaatlar{waiting ? <em>{waiting}</em> : null}</NavLink>}
-        {works && <NavLink href="/boshqaruv/kochirish">Ko'chirish</NavLink>}
-        {works && <NavLink href="/boshqaruv/sanoq">Inventarizatsiya</NavLink>}
-        {actor.role === "owner" && <NavLink href="/boshqaruv/tovarlar">Tovarlar</NavLink>}
-        {actor.role === "owner" && <NavLink href="/boshqaruv/kirim">Kirim</NavLink>}
-        {actor.role === "owner" && <NavLink href="/boshqaruv/sozlamalar">Sozlamalar</NavLink>}
-        <NavLink href="/boshqaruv/profil">Profil</NavLink>
-        <div className="side-user"><b>{actor.fullName}</b>{STAFF_ROLE[actor.role]}</div>
-        <form action={logout}><button>Chiqish</button></form>
-      </nav>
-      <main>{children}</main>
-    </div>
+    <Shell groups={groups} bottom={DOCK[actor.role].map((h) => `/boshqaruv${h}`)} user={{ name: actor.fullName, role: STAFF_ROLE[actor.role] }} alerts={attention.length} search={isManager(actor)}>
+      {children}
+    </Shell>
   );
 }

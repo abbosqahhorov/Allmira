@@ -1,0 +1,268 @@
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, max, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import {
+  adLinks, adVisits, attributes, banners, categories, categoryAttributes, collectionProducts, collections, deliveryZones, orders, products, productVariants,
+} from "@/db/schema";
+import { UserError } from "@/lib/errors";
+import { addDays, slugify, tashkentDay } from "@/lib/format";
+import type { Actor } from "./actor";
+import { isUniqueViolation, requireOwner, setActor } from "./products";
+import { audit } from "./staff-auth";
+
+const name = z.string().trim().min(2, "Nomini yozing").max(120);
+const day = z.union([z.literal(""), z.iso.date("Sanani tanlang")]);
+/** Kun boshi va kun oxiri Toshkent vaqti bilan. "31-dekabrgacha" degani 31-dekabr ham kiradi */
+const startOf = (d: string) => (d ? new Date(`${d}T00:00:00+05:00`) : null);
+const endOf = (d: string) => startOf(d && addDays(d, 1));
+export const lastDay = (end: Date) => tashkentDay(new Date(end.getTime() - 1000));
+const sitePath = z.string().trim().max(200).regex(/^\/(?!\/)[^\s\\]*$/, "Sahifani tanlang");
+
+// ---------------------------------------------------------------- Chegirma
+
+const discountSchema = z.object({
+  productIds: z.array(z.number().int()).min(1, "Kamida bitta tovarni belgilang").max(500),
+  percent: z.number({ error: "Foizni yozing" }).int().min(1, "Foiz 1 dan 90 gacha bo'lsin").max(90, "Foiz 1 dan 90 gacha bo'lsin"),
+  from: day,
+  until: day,
+}).refine((v) => !v.until || v.until >= (v.from || tashkentDay()), "Tugash kuni boshlanishidan oldin bo'lmasin");
+
+/** Yangi narx mingga yaxlitlanadi. Muddat tugagach, asosiy narx o'zi qaytadi */
+export async function applyDiscount(actor: Actor, raw: z.input<typeof discountSchema>) {
+  requireOwner(actor);
+  const input = discountSchema.parse(raw);
+  const cut = sql`${productVariants.price} * ${100 - input.percent} / 100`;
+  return db.transaction(async (tx) => {
+    await setActor(tx, actor);
+    const changed = await tx
+      .update(productVariants)
+      .set({
+        salePrice: sql`case when ${productVariants.price} >= 10000 then (${cut}) / 1000 * 1000 else ${cut} end`,
+        saleFrom: startOf(input.from),
+        saleUntil: endOf(input.until),
+      })
+      .where(and(inArray(productVariants.productId, input.productIds), gt(productVariants.price, 100)))
+      .returning({ productId: productVariants.productId });
+    const n = new Set(changed.map((c) => c.productId)).size;
+    if (!n) throw new UserError("Tovar topilmadi");
+    await audit(tx, actor.id, "discount_set", "discount", input.percent, { products: n, percent: input.percent, until: input.until });
+    return n;
+  });
+}
+
+export async function removeDiscount(actor: Actor, productId: number) {
+  requireOwner(actor);
+  await db.transaction(async (tx) => {
+    await setActor(tx, actor);
+    await tx.update(productVariants).set({ salePrice: null, saleFrom: null, saleUntil: null })
+      .where(and(eq(productVariants.productId, productId), isNotNull(productVariants.salePrice)));
+    await audit(tx, actor.id, "discount_removed", "product", productId);
+  });
+}
+
+const productImage = sql<string | null>`(select m.path from product_media m where m.product_id = products.id and m.kind = 'photo' order by m.sort, m.id limit 1)`;
+
+export const listDiscounts = () =>
+  db
+    .select({
+      id: products.id, name: products.name, image: productImage,
+      price: sql<number>`min(${productVariants.price})`.mapWith(Number),
+      salePrice: sql<number>`min(${productVariants.salePrice})`.mapWith(Number),
+      percent: sql<number>`max(round(100 - ${productVariants.salePrice} * 100.0 / ${productVariants.price}))`.mapWith(Number),
+      from: max(productVariants.saleFrom), until: max(productVariants.saleUntil),
+    })
+    .from(products)
+    .innerJoin(productVariants, eq(productVariants.productId, products.id))
+    .where(and(isNotNull(productVariants.salePrice), or(isNull(productVariants.saleUntil), gt(productVariants.saleUntil, sql`now()`))))
+    .groupBy(products.id)
+    .orderBy(desc(products.id));
+
+// ---------------------------------------------------------------- Bannerlar
+
+export const BANNER_THEMES = { violet: "Och binafsha", deep: "To'q binafsha", green: "Yashil" };
+const bannerSchema = z.object({
+  title: name, subtitle: z.string().trim().max(160), buttonText: z.string().trim().min(2, "Tugma yozuvini kiriting").max(40),
+  href: sitePath, theme: z.enum(["violet", "deep", "green"]), sort: z.number({ error: "Tartib raqamini yozing" }).int().min(0).max(999), until: day,
+});
+export const listBanners = () => db.select().from(banners).orderBy(asc(banners.sort), asc(banners.id));
+
+export async function saveBanner(actor: Actor, id: number | null, raw: z.input<typeof bannerSchema>, images: string[]) {
+  requireOwner(actor);
+  const { until, ...input } = bannerSchema.parse(raw);
+  const values = { ...input, endsAt: endOf(until), ...(images.length && { images }) };
+  if (!id && !images.length) throw new UserError("Banner uchun surat tanlang");
+  const [row] = id
+    ? await db.update(banners).set(values).where(eq(banners.id, id)).returning({ id: banners.id })
+    : await db.insert(banners).values(values).returning({ id: banners.id });
+  if (!row) throw new UserError("Banner topilmadi");
+  await audit(db, actor.id, "banner_saved", "banner", row.id, { name: input.title });
+}
+
+export async function toggleBanner(actor: Actor, id: number, isActive: boolean) {
+  requireOwner(actor);
+  await db.update(banners).set({ isActive }).where(eq(banners.id, id));
+  await audit(db, actor.id, isActive ? "banner_shown" : "banner_hidden", "banner", id);
+}
+
+// ---------------------------------------------------------------- To'plamlar
+
+const collectionSchema = z.object({ name, subtitle: z.string().trim().max(200), isActive: z.boolean() });
+
+export const listCollections = () =>
+  db
+    .select({
+      c: collections,
+      products: sql<number>`(select count(*) from ${collectionProducts} cp where cp.collection_id = collections.id)`.mapWith(Number),
+    })
+    .from(collections)
+    .orderBy(asc(collections.sort), asc(collections.id));
+
+export async function getCollectionForAdmin(id: number) {
+  const [collection] = await db.select().from(collections).where(eq(collections.id, id));
+  if (!collection) return null;
+  const inside = await db
+    .select({ id: products.id, name: products.name, image: productImage, status: products.status })
+    .from(collectionProducts)
+    .innerJoin(products, eq(products.id, collectionProducts.productId))
+    .where(eq(collectionProducts.collectionId, id))
+    .orderBy(asc(collectionProducts.sort), asc(products.id));
+  return { ...collection, products: inside };
+}
+
+export async function saveCollection(actor: Actor, id: number | null, raw: z.input<typeof collectionSchema>, image: string | null) {
+  requireOwner(actor);
+  const input = collectionSchema.parse(raw);
+  const values = { ...input, ...(image && { image }) };
+  let saved = id;
+  if (id) {
+    const changed = await db.update(collections).set(values).where(eq(collections.id, id)).returning({ id: collections.id });
+    if (!changed.length) throw new UserError("To'plam topilmadi");
+  } else {
+    const [last] = await db.select({ sort: max(collections.sort) }).from(collections);
+    const [row] = await db
+      .insert(collections)
+      .values({ ...values, slug: `${slugify(input.name) || "toplam"}-${Date.now().toString(36)}`, sort: (last?.sort ?? 0) + 1 })
+      .returning({ id: collections.id });
+    saved = row!.id;
+  }
+  await audit(db, actor.id, "collection_saved", "collection", saved!, { name: input.name });
+  return saved!;
+}
+
+export async function changeCollectionProduct(actor: Actor, collectionId: number, productId: number, add: boolean) {
+  requireOwner(actor);
+  const pair = and(eq(collectionProducts.collectionId, collectionId), eq(collectionProducts.productId, productId));
+  if (!add) return void await db.delete(collectionProducts).where(pair);
+  const [found] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId));
+  if (!found) throw new UserError("Tovarni tanlang");
+  const [last] = await db.select({ sort: max(collectionProducts.sort) }).from(collectionProducts).where(eq(collectionProducts.collectionId, collectionId));
+  await db.insert(collectionProducts).values({ collectionId, productId, sort: (last?.sort ?? 0) + 1 }).onConflictDoNothing();
+}
+
+// ---------------------------------------------------------------- Reklama havolalari
+
+const spend = z.number({ error: "Sarfni raqam bilan yozing" }).int().min(0).max(10_000_000_000);
+const adSchema = z.object({ name, channel: z.string().trim().min(2).max(40), spend });
+
+export const listAds = () =>
+  db
+    .select({
+      ad: adLinks,
+      visits: sql<number>`(select count(*) from ${adVisits} x where x.ad_link_id = ad_links.id)`.mapWith(Number),
+      orders: sql<number>`(select count(*) from ${orders} o where o.ad_link_id = ad_links.id and o.status <> 'cancelled')`.mapWith(Number),
+      revenue: sql<number>`(select coalesce(sum(o.items_total), 0) from ${orders} o where o.ad_link_id = ad_links.id and o.status = 'delivered')`.mapWith(Number),
+    })
+    .from(adLinks)
+    .orderBy(desc(adLinks.isActive), desc(adLinks.id));
+
+export async function createAd(actor: Actor, raw: z.input<typeof adSchema>) {
+  requireOwner(actor);
+  const input = adSchema.parse(raw);
+  const code = `${slugify(input.name).slice(0, 20).replace(/-$/, "") || "havola"}-${Math.random().toString(36).slice(2, 6)}`;
+  const [row] = await db.insert(adLinks).values({ ...input, code }).returning({ id: adLinks.id });
+  await audit(db, actor.id, "ad_created", "ad", row!.id, { name: input.name });
+}
+
+export async function updateAd(actor: Actor, id: number, raw: { spend: number; isActive: boolean }) {
+  requireOwner(actor);
+  const changed = await db.update(adLinks).set({ spend: spend.parse(raw.spend), isActive: raw.isActive }).where(eq(adLinks.id, id)).returning({ id: adLinks.id });
+  if (!changed.length) throw new UserError("Havola topilmadi");
+}
+
+// ---------------------------------------------------------------- Yetkazish hududlari
+
+const zoneSchema = z.object({
+  name,
+  price: z.number({ error: "Narxni yozing. Bepul bo'lsa, 0" }).int().min(0).max(10_000_000),
+  freeFrom: z.number({ error: "Bepul chegarasini raqam bilan yozing" }).int().positive().nullable(),
+  daysMin: z.number({ error: "Kunni yozing" }).int().min(0).max(60),
+  daysMax: z.number({ error: "Kunni yozing" }).int().min(0).max(60),
+  isActive: z.boolean(),
+}).refine((v) => v.daysMax >= v.daysMin, "Eng ko'p kun eng kamidan kichik bo'lmasin");
+
+export const listZones = () => db.select().from(deliveryZones).orderBy(desc(deliveryZones.isActive), asc(deliveryZones.sort), asc(deliveryZones.id));
+
+export async function saveZone(actor: Actor, id: number | null, raw: z.input<typeof zoneSchema>) {
+  requireOwner(actor);
+  const values = zoneSchema.parse(raw);
+  try {
+    if (id) await db.update(deliveryZones).set(values).where(eq(deliveryZones.id, id));
+    else {
+      const [last] = await db.select({ sort: max(deliveryZones.sort) }).from(deliveryZones);
+      await db.insert(deliveryZones).values({ ...values, sort: (last?.sort ?? 0) + 1 });
+    }
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new UserError("Bu hudud ro'yxatda bor");
+    throw error;
+  }
+  await audit(db, actor.id, "zone_saved", "zone", id ?? "yangi", { name: values.name, price: values.price });
+}
+
+// ---------------------------------------------------------------- Kategoriyalar
+
+const categorySchema = z.object({
+  name,
+  returnPolicy: z.enum(["exchange_and_refund", "exchange_only", "defect_only"]),
+  returnDays: z.number({ error: "Necha kunligini yozing" }).int().min(0).max(365),
+  isActive: z.boolean(),
+});
+
+export const listCategoriesForAdmin = () =>
+  db
+    .select({
+      c: categories,
+      products: sql<number>`(select count(*) from ${products} p where p.category_id = categories.id)`.mapWith(Number),
+      axes: sql<string | null>`(select string_agg(a.name, ', ' order by ca.sort) from ${categoryAttributes} ca join ${attributes} a on a.id = ca.attribute_id where ca.category_id = categories.id and ca.is_variant)`,
+    })
+    .from(categories)
+    .orderBy(asc(categories.sort), asc(categories.id));
+
+export async function saveCategory(actor: Actor, id: number, raw: z.input<typeof categorySchema>) {
+  requireOwner(actor);
+  const values = categorySchema.parse(raw);
+  await db.update(categories).set(values).where(eq(categories.id, id));
+  await audit(db, actor.id, "category_saved", "category", id, { name: values.name });
+}
+
+/** Yangi tur. Razmer, rang va filtrlari namuna qilib olingan turdan ko'chiriladi */
+export async function createCategory(actor: Actor, raw: { name: string; parentId: number; likeId: number }) {
+  requireOwner(actor);
+  const title = name.parse(raw.name);
+  await db.transaction(async (tx) => {
+    const [parent] = await tx.select().from(categories).where(and(eq(categories.id, raw.parentId), isNull(categories.parentId)));
+    const [like] = await tx.select().from(categories).where(eq(categories.id, raw.likeId));
+    if (!parent) throw new UserError("Bo'limni tanlang");
+    if (!like) throw new UserError("Qaysi turga o'xshashini tanlang");
+    const [last] = await tx.select({ sort: max(categories.sort) }).from(categories).where(eq(categories.parentId, parent.id));
+    const [row] = await tx
+      .insert(categories)
+      .values({
+        name: title, parentId: parent.id, slug: `${parent.slug}-${slugify(title) || "tur"}-${Date.now().toString(36)}`, sort: (last?.sort ?? 0) + 1,
+        returnPolicy: like.returnPolicy, returnDays: like.returnDays, tracksExpiry: like.tracksExpiry,
+      })
+      .returning({ id: categories.id });
+    const own = await tx.select().from(categoryAttributes).where(eq(categoryAttributes.categoryId, like.id));
+    if (own.length) await tx.insert(categoryAttributes).values(own.map((a) => ({ ...a, categoryId: row!.id })));
+    await audit(tx, actor.id, "category_created", "category", row!.id, { name: title });
+  });
+}

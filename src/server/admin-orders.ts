@@ -3,13 +3,13 @@ import { db } from "@/db";
 import {
   categories, deliveryZones, orderEvents, orderItems, orders, payments, products, productVariants, staff, stores,
 } from "@/db/schema";
-import { normalizePhone, tashkentDay, type OrderStatus } from "@/lib/format";
+import { normalizePhone, type OrderStatus } from "@/lib/format";
 import type { Actor } from "./actor";
 import { ownItems } from "./exchanges";
 import { variantLabel, variantName } from "./variants";
 
 /** Xodim ko'ra oladigan buyurtmalar: canSeeOrder bilan bir xil qoida, so'rov ko'rinishida */
-function visibleTo(actor: Actor): SQL | undefined {
+export function visibleTo(actor: Actor): SQL | undefined {
   if (actor.role === "seller") return eq(orders.storeId, actor.storeId!);
   if (actor.role === "courier") return eq(orders.courierId, actor.id);
   return undefined;
@@ -18,12 +18,14 @@ function visibleTo(actor: Actor): SQL | undefined {
 export const OPEN_STATUSES: OrderStatus[] = ["new", "confirmed", "picked", "in_transit", "ready", "failed"];
 /** Yangi buyurtma shu vaqtdan ortiq kutsa, kechikkan hisoblanadi */
 const LATE_MINUTES = 60;
-const isLate = and(eq(orders.status, "new"), lt(orders.statusAt, sql`now() - make_interval(mins => ${LATE_MINUTES})`))!;
+export const isLate = and(eq(orders.status, "new"), lt(orders.statusAt, sql`now() - make_interval(mins => ${LATE_MINUTES})`))!;
 
 /** "Ko'ylak (Qizil, M) × 2, Shim (L)". So'rovda orders jadvali qatnashishi kerak */
 export const listItems = sql<string>`(select string_agg(i.product_name || case when i.variant_label <> '' then ' (' || i.variant_label || ')' else '' end || case when i.qty > 1 then ' × ' || i.qty else '' end, ', ' order by i.id) from order_items i where i.order_id = ${orders.id} and i.exchange_id is null)`;
 
-export async function listOrders(actor: Actor, filter: { status?: OrderStatus; query?: string }) {
+export type OrderFilter = { status?: OrderStatus; statuses?: OrderStatus[]; query?: string; storeId?: number; from?: string; customerId?: number; deliveryOnly?: boolean };
+
+export async function listOrders(actor: Actor, filter: OrderFilter, limit = 200) {
   const query = filter.query?.trim();
   const phone = query ? normalizePhone(query) : null;
   const number = query && /^\d{1,9}$/.test(query) ? Number(query) : null;
@@ -33,22 +35,31 @@ export async function listOrders(actor: Actor, filter: { status?: OrderStatus; q
       deliveryType: orders.deliveryType, total: orders.total, store: stores.name, returnPending: orders.returnPending,
       late: sql<boolean>`${isLate}`,
       items: listItems,
+      images: sql<string[]>`array(select i.image from order_items i where i.order_id = ${orders.id} and i.exchange_id is null and i.image is not null order by i.id limit 3)`,
+      address: orders.address, statusAt: orders.statusAt, courier: staff.fullName, paymentMethod: orders.paymentMethod,
     })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))
+    .leftJoin(staff, eq(staff.id, orders.courierId))
     .where(and(
       visibleTo(actor),
       filter.status ? eq(orders.status, filter.status) : undefined,
+      filter.statuses ? inArray(orders.status, filter.statuses) : undefined,
+      filter.storeId ? eq(orders.storeId, filter.storeId) : undefined,
+      filter.customerId ? eq(orders.customerId, filter.customerId) : undefined,
+      filter.deliveryOnly ? eq(orders.deliveryType, "delivery") : undefined,
+      filter.from ? sql`${orders.createdAt} >= ${`${filter.from}T00:00:00+05:00`}` : undefined,
       query
         ? or(
             sql`strpos(lower(${orders.customerName}), lower(${query})) > 0`,
             phone ? eq(orders.customerPhone, phone) : undefined,
             number ? eq(orders.id, number) : undefined,
+            sql`exists(select 1 from order_items i where i.order_id = ${orders.id} and strpos(lower(i.product_name), lower(${query})) > 0)`,
           )
         : undefined,
     ))
     .orderBy(desc(orders.id))
-    .limit(200);
+    .limit(limit);
 }
 
 export async function countByStatus(actor: Actor) {
@@ -94,23 +105,6 @@ export const listCouriers = () =>
     .from(staff)
     .where(and(eq(staff.role, "courier"), eq(staff.isActive, true)))
     .orderBy(asc(staff.fullName));
-
-export async function getDashboard(actor: Actor) {
-  const dayStart = new Date(`${tashkentDay()}T00:00:00+05:00`).toISOString();
-  const today = sql`${orders.createdAt} >= ${dayStart}`;
-  const [row] = await db
-    .select({
-      newOrders: sql<number>`count(*) filter (where ${orders.status} = 'new')`.mapWith(Number),
-      late: sql<number>`count(*) filter (where ${isLate})`.mapWith(Number),
-      open: sql<number>`count(*) filter (where ${inArray(orders.status, OPEN_STATUSES)})`.mapWith(Number),
-      failed: sql<number>`count(*) filter (where ${orders.status} = 'failed' or ${orders.returnPending})`.mapWith(Number),
-      todayOrders: sql<number>`count(*) filter (where ${today} and ${orders.status} <> 'cancelled')`.mapWith(Number),
-      todayTotal: sql<number>`coalesce(sum(${orders.total}) filter (where ${today} and ${orders.status} <> 'cancelled'), 0)`.mapWith(Number),
-    })
-    .from(orders)
-    .where(visibleTo(actor));
-  return row!;
-}
 
 /** Kirim oynasi uchun barcha variantlar */
 export async function listVariants() {

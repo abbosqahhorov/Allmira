@@ -1,35 +1,40 @@
-import Image from "next/image";
 import Link from "next/link";
-import { formatSom } from "@/lib/format";
+import { ProductList } from "@/components/admin/product-list";
+import { normalizeSearch, productCode, tashkentDay } from "@/lib/format";
 import { listProductsForAdmin } from "@/server/products";
 import { requireStaff } from "@/server/session";
 
 export const metadata = { title: "Tovarlar" };
-const STATUS = { draft: "Qoralama", active: "Saytda", hidden: "Yashirin" };
 
-export default async function ProductsPage() {
+type Product = Awaited<ReturnType<typeof listProductsForAdmin>>[number];
+const TABS: [string, string, (p: Product) => boolean][] = [
+  ["", "Hammasi", () => true],
+  ["saytda", "Saytda", (p) => p.status === "active"],
+  ["qoralama", "Qoralama", (p) => p.status === "draft"],
+  ["yashirin", "Yashirin", (p) => p.status === "hidden"],
+  ["chegirma", "Chegirmada", (p) => p.salePrice !== null],
+  ["tugagan", "Razmeri tugagan", (p) => p.soldOut > 0],
+];
+
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ tur?: string; q?: string }> }) {
   await requireStaff("owner");
-  const products = await listProductsForAdmin();
+  const { tur, q } = await searchParams;
+  const query = typeof q === "string" ? q.trim().slice(0, 80) : "";
+  const all = await listProductsForAdmin();
+  const [tab, , matches] = TABS.find((t) => t[0] === tur) ?? TABS[0]!;
+  const words = normalizeSearch(query);
+  const products = all.filter((p) => matches(p) && (!words || normalizeSearch(`${p.name} ${p.category} ${productCode(p.id)}`).includes(words)));
   return (
     <>
       <div className="page-head"><h1>Tovarlar</h1><Link className="button" href="/boshqaruv/tovarlar/yangi">Tovar qo'shish</Link></div>
-      {products.length ? (
-        <table className="table cards">
-          <thead><tr><th>Tovar</th><th>Kategoriya</th><th>Holat</th><th className="number">Variant</th><th className="number">Sotuvda</th><th className="number">Narxi</th></tr></thead>
-          <tbody>
-            {products.map((p) => (
-              <tr key={p.id}>
-                <td><div className="product-cell">{p.image ? <Image className="thumb" src={p.image} alt="" width={88} height={108} /> : <span className="thumb" />}<Link href={`/boshqaruv/tovarlar/${p.id}`}>{p.name}</Link></div></td>
-                <td data-label="Kategoriya">{p.category}</td>
-                <td data-label="Holat"><span className={`status ${p.status}`}>{STATUS[p.status]}</span></td>
-                <td data-label="Variant" className="number">{p.variants}</td>
-                <td data-label="Sotuvda" className="number">{p.free} ta</td>
-                <td data-label="Narxi" className="number">{formatSom(p.minPrice)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : <div className="empty"><b>Hali tovar yo'q</b><p>Birinchi tovarni qo'shing.</p></div>}
+      <nav className="tabs" aria-label="Holat">
+        {TABS.map(([id, name, match]) => <Link key={id} href={`?${new URLSearchParams({ ...(id && { tur: id }), ...(query && { q: query }) })}`} aria-current={id === tab ? "page" : undefined}>{name} <span>{all.filter(match).length}</span></Link>)}
+      </nav>
+      <form className="search-form wide" role="search">{tab && <input type="hidden" name="tur" value={tab} />}<input name="q" type="search" defaultValue={query} placeholder="Nomi, kategoriyasi yoki kodi" aria-label="Tovar qidirish" /><button className="button">Topish</button></form>
+      {products.length
+        // key: filtr almashsa, belgilar ham tozalanadi
+        ? <ProductList key={`${tab}|${query}`} products={products} today={tashkentDay()} />
+        : <div className="empty"><b>{all.length ? "Bunday tovar yo'q" : "Hali tovar yo'q"}</b><p>{all.length ? "Boshqa so'z yoki bo'limni tanlang." : "Birinchi tovarni qo'shing."}</p></div>}
     </>
   );
 }

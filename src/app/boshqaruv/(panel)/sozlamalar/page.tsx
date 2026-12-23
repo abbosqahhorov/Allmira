@@ -1,21 +1,21 @@
 import { ActionForm } from "@/components/admin/form";
 import { formatPhone } from "@/lib/format";
-import { getStores } from "@/server/catalog";
 import { getContacts } from "@/server/contacts";
 import { requireStaff } from "@/server/session";
 import { telegramStatus } from "@/server/telegram";
-import { updateContacts, updateStore } from "../../inquiry-actions";
+import { updateContacts } from "../../inquiry-actions";
 import { updateTelegram } from "../../stock-actions";
 
 export const metadata = { title: "Sozlamalar" };
 
 export default async function SettingsPage() {
   await requireStaff("owner");
-  const [telegram, contacts, stores] = await Promise.all([telegramStatus(), getContacts(), getStores()]);
+  const [telegram, contacts] = await Promise.all([telegramStatus(), getContacts()]);
   return (
     <>
       <h1>Sozlamalar</h1>
-      <section className="panel stack narrow">
+      <div className="halves">
+      <section className="panel stack">
         <div className="page-head"><h2>Telegram xabarlari</h2>{telegram?.chatTitle && <span className="status active">Ulangan</span>}</div>
         <p>Yangi buyurtma, almashtirish so'rovi, ko'chirishdagi farq va tugagan sanoq haqida xodimlar guruhiga xabar keladi.</p>
         {!telegram && (
@@ -47,7 +47,7 @@ export default async function SettingsPage() {
           </>
         )}
       </section>
-      <section className="panel stack narrow">
+      <section className="panel stack">
         <h2>Saytdagi aloqa</h2>
         <p>Bo'sh qoldirilgan maydon saytda ko'rinmaydi.</p>
         <ActionForm action={updateContacts}>
@@ -58,23 +58,7 @@ export default async function SettingsPage() {
           <button className="button">Saqlash</button>
         </ActionForm>
       </section>
-      <section className="panel stack narrow">
-        <h2>Do'konlar</h2>
-        {stores.map((s) => (
-          <details key={s.id}>
-            <summary className="link">{s.name}</summary>
-            <ActionForm action={updateStore.bind(null, s.id)}>
-              <label className="field"><span>Nomi</span><input name="name" required maxLength={80} defaultValue={s.name} /></label>
-              <label className="field"><span>Manzil</span><input name="address" maxLength={200} defaultValue={s.address} /></label>
-              <label className="field"><span>Mo'ljal</span><input name="landmark" maxLength={200} defaultValue={s.landmark} /></label>
-              <label className="field"><span>Ish vaqti</span><input name="hours" maxLength={80} defaultValue={s.hours} placeholder="Har kuni 9:00 dan 21:00 gacha" /></label>
-              <label className="field"><span>Telefon</span><input name="phone" type="tel" maxLength={30} defaultValue={s.phone} /></label>
-              <label className="field"><span>Xaritadagi havola</span><input name="mapUrl" type="url" defaultValue={s.mapUrl} placeholder="https://yandex.uz/maps/..." /></label>
-              <button className="button">Saqlash</button>
-            </ActionForm>
-          </details>
-        ))}
-      </section>
+      </div>
     </>
   );
 }

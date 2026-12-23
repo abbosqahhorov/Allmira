@@ -160,7 +160,7 @@ function allocate(cart: CartLine[], storeIds: number[]) {
 
 export async function placeOrder(
   raw: z.input<typeof checkoutSchema>,
-  context: { ip: string; adCode?: string | null; source?: "site" | "app" | "phone" },
+  context: { ip: string; adCode?: string | null; source?: "site" | "app" | "phone"; /** Telefonda buyurtma olgan operator */ staffId?: number },
 ) {
   const input = checkoutSchema.parse(raw);
   if (!input.items.length) throw new UserError("Savat bo'sh");
@@ -177,7 +177,8 @@ export async function placeOrder(
 
   const phoneKey = `order:phone:${input.phone}`;
   const ipKey = `order:ip:${context.ip}`;
-  const allowed = await Promise.all([
+  // Operator ketma-ket ko'p buyurtma yozadi, unga chegara yo'q
+  const allowed: boolean[] = context.staffId ? [] : await Promise.all([
     withinLimit({ key: phoneKey, max: 5, minutes: 60 }),
     // Bitta mobil tarmoqda ko'p mijoz bitta IP bilan chiqadi, shuning uchun chegara kengroq
     withinLimit({ key: ipKey, max: 30, minutes: 60 }),
@@ -271,7 +272,7 @@ export async function placeOrder(
       })),
     );
     await reserveItems(tx, allocated.map(({ line, storeId }) => ({ variantId: line.variantId, qty: line.qty, storeId })));
-    await tx.insert(orderEvents).values({ orderId: order!.id, status: "new" });
+    await tx.insert(orderEvents).values({ orderId: order!.id, status: "new", staffId: context.staffId ?? null });
     await tx.insert(payments).values({ orderId: order!.id, method: input.paymentMethod, amount: total });
     return { ...order!, isNew: true };
   }).catch(async (error: unknown) => {
@@ -281,7 +282,7 @@ export async function placeOrder(
     throw error;
   });
 
-  if (created.isNew) await recordEvent(phoneKey, ipKey);
+  if (created.isNew && !context.staffId) await recordEvent(phoneKey, ipKey);
   return created;
 }
 
@@ -368,7 +369,8 @@ export async function changeStatus(
       }
       await tx
         .update(payments)
-        .set({ status: "paid", paidAt: new Date(), receivedBy: actor.id, ...(extra.paidWith && { method: extra.paidWith }) })
+        // Operator belgilagan bo'lsa ham, naqd pul buyurtmani olib borgan kuryerda
+        .set({ status: "paid", paidAt: new Date(), receivedBy: (order.deliveryType === "delivery" && order.courierId) || actor.id, ...(extra.paidWith && { method: extra.paidWith }) })
         .where(and(eq(payments.orderId, orderId), eq(payments.status, "pending")));
       if (extra.paidWith) patch.paymentMethod = extra.paidWith;
     }

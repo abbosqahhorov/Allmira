@@ -121,7 +121,7 @@ export async function updateProduct(actor: Actor, productId: number, raw: z.inpu
   }
 }
 
-function isUniqueViolation(error: unknown): boolean {
+export function isUniqueViolation(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   if ("code" in error && error.code === "23505") return true;
   return "cause" in error && isUniqueViolation(error.cause);
@@ -152,6 +152,9 @@ export async function listProductsForAdmin() {
       image: sql<string | null>`(select path from product_media m where m.product_id = ${products.id} and m.kind = 'photo' order by m.sort, m.id limit 1)`,
       minPrice: sql<number>`(select min(price) from product_variants v where v.product_id = ${products.id})`.mapWith(Number),
       variants: sql<number>`(select count(*) from product_variants v where v.product_id = ${products.id})`.mapWith(Number),
+      salePrice: sql<number | null>`(select min(sale_price) from product_variants v where v.product_id = ${products.id} and (v.sale_until is null or v.sale_until > now()))`.mapWith((v) => (v === null ? null : Number(v))),
+      soldOut: sql<number>`(select count(*) from product_variants v where v.product_id = ${products.id} and v.is_active
+        and not exists(select 1 from ${stock} s where s.variant_id = v.id and s.on_hand > s.reserved))`.mapWith(Number),
       free: sql<number>`(select coalesce(sum(s.on_hand - s.reserved), 0) from ${stock} s join product_variants v on v.id = s.variant_id where v.product_id = ${products.id})`.mapWith(Number),
     })
     .from(products)

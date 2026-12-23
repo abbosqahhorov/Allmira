@@ -1,24 +1,26 @@
+import Image from "next/image";
 import Link from "next/link";
-import { formatDateTime, formatPhone, formatSom, ORDER_STATUS } from "@/lib/format";
+import { formatAgo, formatPhone, formatSom, ORDER_STATUS } from "@/lib/format";
 import type { listOrders } from "@/server/admin-orders";
 
-export function OrderTable({ orders }: { orders: Awaited<ReturnType<typeof listOrders>> }) {
-  if (!orders.length) return <div className="empty"><b>Buyurtma yo'q</b></div>;
+export function OrderTable({ orders, empty = "Buyurtma yo'q" }: { orders: Awaited<ReturnType<typeof listOrders>>; empty?: string }) {
+  if (!orders.length) return <div className="empty"><b>{empty}</b></div>;
   return (
-    <table className="table cards">
-      <thead><tr><th>Buyurtma</th><th>Mijoz</th><th>Tovar</th><th>Olish</th><th>Holat</th><th className="number">Jami</th></tr></thead>
+    <table className="table cards orders">
+      <thead><tr><th>Raqam</th><th>Mijoz</th><th>Tovar</th><th>Olish</th><th>Holat</th><th>Vaqt</th><th className="number">Jami</th></tr></thead>
       <tbody>
         {orders.map((o) => (
-          <tr key={o.id}>
-            <td><Link href={`/boshqaruv/buyurtmalar/${o.id}`}>№ {o.id}</Link><div className="muted">{formatDateTime(o.createdAt)}</div></td>
-            <td data-label="Mijoz"><div>{o.name}<div className="muted">{formatPhone(o.phone)}</div></div></td>
-            <td data-label="Tovar" className="items">{o.items}</td>
-            <td data-label="Olish">{o.deliveryType === "pickup" ? o.store : "Yetkazish"}</td>
+          <tr key={o.id} className="row-link">
+            <td><Link href={`/boshqaruv/buyurtmalar/${o.id}`}>№ {o.id}</Link></td>
+            <td data-label="Mijoz"><div>{o.name}<div className="muted nowrap">{formatPhone(o.phone)}</div></div></td>
+            <td className="wide"><div className="product-cell">{o.images.map((src, i) => <Image key={i} className="thumb" src={src} alt="" width={88} height={108} />)}<span>{o.items}</span></div></td>
+            <td data-label="Olish">{o.deliveryType === "pickup" ? o.store : o.courier ?? "Yetkazish"}</td>
             <td data-label="Holat">
-              <span className={`status ${o.late ? "late" : o.status}`}>{ORDER_STATUS[o.status]}{o.late && ", kechikdi"}</span>
+              <span className={`status ${o.status}`}>{ORDER_STATUS[o.status]}</span>
               {o.returnPending && <span className="status late">Tovar qaytmagan</span>}
             </td>
-            <td data-label="Jami" className="number">{formatSom(o.total)}</td>
+            <td data-label="Vaqt" className={o.late ? "minus" : undefined}>{formatAgo(o.createdAt)}{o.late && ", kechikdi"}</td>
+            <td data-label="Jami" className="number"><b>{formatSom(o.total)}</b></td>
           </tr>
         ))}
       </tbody>

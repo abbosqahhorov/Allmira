@@ -21,6 +21,20 @@ const PATHS = {
   ruler: "M4 8h16v8H4zM8 8v3M12 8v4M16 8v3",
   phone: "M6 4h4l1.5 4.5-2 1.5a11 11 0 004.5 4.5l1.5-2 4.5 1.5v4c0 1-1 2-2 2C11 20 4 13 4 6c0-1 1-2 2-2z",
   gift: "M4 9h16v4H4zM5 13h14v7H5zM12 9v11M12 9C9 9 7 7.5 8 5.5S12 6 12 9c0-3 3-5.5 4-3.5S15 9 12 9z",
+  tag: "M4 4h8l8 8-8 8-8-8zM8 8h.01",
+  users: "M9 5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM3 20c.5-4 3-5.5 6-5.5s5.5 1.5 6 5.5M16 5.5a3.2 3.2 0 010 6.2M18 15c1.8.7 2.8 2.3 3 5",
+  box: "M4 9l1.5-5h13L20 9M5 9v11h14V9M4 9h16M10 20v-6h4v6",
+  megaphone: "M4 10v4h3l8 4V6l-8 4zM18.5 9.5c1 1.5 1 3.5 0 5",
+  sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
+  receive: "M12 4v10M8 10l4 4 4-4M4 16v4h16v-4",
+  list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  message: "M4 5h16v11H10l-4 4v-4H4z",
+  chart: "M4 20h16M7 20v-7M12 20V6M17 20v-10",
+  clock: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2",
+  bell: "M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20.5h4",
+  download: "M12 4v10M8 10l4 4 4-4M4 18h16",
+  plus: "M12 5v14M5 12h14",
 } as const;
 
 export type IconName = keyof typeof PATHS;

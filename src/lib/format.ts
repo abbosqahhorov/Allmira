@@ -41,6 +41,24 @@ export function formatDateTime(date: Date) {
   return `${formatDay(tashkentDay(date))}, ${time}`;
 }
 
+/** "42 daqiqa oldin". Bir kundan oshsa, sana */
+export function formatAgo(date: Date, now = Date.now()) {
+  const minutes = Math.floor((now - date.getTime()) / 60_000);
+  if (minutes < 1) return "Hozir";
+  if (minutes < 60) return `${minutes} daqiqa oldin`;
+  return minutes < 24 * 60 ? `${Math.floor(minutes / 60)} soat oldin` : formatDateTime(date);
+}
+
+/** 200 -> "3 soat 20 daqiqa" */
+export const formatDuration = (minutes: number | null) =>
+  minutes === null ? "Hali yo'q" : minutes < 60 ? `${minutes} daqiqa` : `${Math.floor(minutes / 60)} soat${minutes % 60 ? ` ${minutes % 60} daqiqa` : ""}`;
+
+const WEEKDAYS = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"];
+export const weekday = (day: string) => WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]!;
+
+/** 2 900 000 -> "2,9" */
+export const formatMillion = (n: number) => (Math.round(n / 100_000) / 10).toString().replace(".", ",");
+
 /** +998XXXXXXXXX yoki null */
 export function normalizePhone(input: string) {
   const digits = input.replace(/\D/g, "");
