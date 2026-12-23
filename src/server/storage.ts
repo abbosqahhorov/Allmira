@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { get, put } from "@vercel/blob";
 import sharp from "sharp";
 import { UserError } from "@/lib/errors";
 
 /**
- * Suratlar hozircha server diskida (STORAGE_DIR). Diski doimiy bo'lmagan hostingda
- * (masalan Vercel) shu ikki funksiya bulutdagi omborga ulanadi, boshqa joy o'zgarmaydi.
+ * Vercel'da diskda fayl saqlanib qolmaydi, u yerda suratlar Vercel Blob omborida.
+ * Boshqa serverda STORAGE_DIR papkasida. Manzil ikkalasida ham bir xil: /rasm/<nom>.
  */
+const cloud = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
 const root = () => path.resolve(/* turbopackIgnore: true */ process.env.STORAGE_DIR ?? "./storage");
 const NAME = /^[0-9a-f-]{36}\.webp$/;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -22,12 +24,20 @@ export async function saveImage(file: File) {
     .toBuffer()
     .catch(() => { throw new UserError("Bu fayl surat emas. JPG, PNG yoki WebP yuklang"); });
   const name = `${randomUUID()}.webp`;
-  await mkdir(root(), { recursive: true });
-  await writeFile(path.join(root(), name), image);
+  if (cloud()) {
+    await put(name, image, { access: "private", contentType: "image/webp", addRandomSuffix: false });
+  } else {
+    await mkdir(root(), { recursive: true });
+    await writeFile(path.join(root(), name), image);
+  }
   return `/rasm/${name}`;
 }
 
 export async function readImage(name: string) {
   if (!NAME.test(name)) return null;
+  if (cloud()) {
+    const found = await get(name, { access: "private" });
+    return found?.stream ? new Uint8Array(await new Response(found.stream).arrayBuffer()) : null;
+  }
   return readFile(path.join(root(), name)).catch(() => null);
 }

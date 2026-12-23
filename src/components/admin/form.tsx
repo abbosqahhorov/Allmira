@@ -4,10 +4,11 @@ import { startTransition, useActionState, useEffect, useRef, type ReactNode } fr
 import type { FormResult } from "@/app/boshqaruv/actions";
 
 /** Server amaliga ulangan forma: natija yoki xatoni o'zi ko'rsatadi */
-export function ActionForm({ action, className, resetOnOk, children }: {
+export function ActionForm({ action, className, resetOnOk, prepare, children }: {
   action: (previous: FormResult, form: FormData) => Promise<FormResult>;
   className?: string;
   resetOnOk?: boolean;
+  prepare?: (form: FormData) => Promise<FormData>;
   children: ReactNode;
 }) {
   const [result, run, pending] = useActionState(action, null);
@@ -22,7 +23,7 @@ export function ActionForm({ action, className, resetOnOk, children }: {
         e.preventDefault();
         const submitter = (e.nativeEvent as SubmitEvent).submitter;
         const data = new FormData(e.currentTarget, submitter);
-        startTransition(() => run(data));
+        startTransition(async () => { const ready = prepare ? await prepare(data) : data; startTransition(() => run(ready)); });
       }}
     >
       <fieldset disabled={pending} className="plain">{children}</fieldset>

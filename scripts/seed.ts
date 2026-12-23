@@ -11,8 +11,13 @@ import { slugify } from "../src/lib/format";
 import { hashPassword } from "../src/server/staff-auth";
 import { receiveStock } from "../src/server/stock";
 
+// Vercel yig'ayotganda (--sinov): faqat NAMUNA=1 qo'yilgan sinov saytida, bir marta, parollar jurnalga chiqmaydi
+const build = process.argv.includes("--sinov");
+if (build && process.env.NAMUNA !== "1") process.exit(0);
+
 const [existing] = await db.select({ n: count() }).from(t.products);
 if (existing!.n) {
+  if (build) process.exit(0);
   console.error("Bazada tovar bor. Namuna faqat bo'sh bazaga yoziladi.");
   process.exit(1);
 }
@@ -177,5 +182,6 @@ await db.transaction(async (tx) => {
   }
 });
 
-console.log(`Namuna ma'lumotlar yozildi. Boshqaruvga kirish (/boshqaruv):\n${passwords.join("\n")}`);
+if (build) console.log("Namuna ma'lumotlar yozildi");
+else console.log(`Namuna ma'lumotlar yozildi. Boshqaruvga kirish (/boshqaruv):\n${passwords.join("\n")}`);
 process.exit(0);

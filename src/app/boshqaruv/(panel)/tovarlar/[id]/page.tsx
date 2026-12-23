@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/form";
+import { PhotoForm } from "@/components/admin/photo-form";
 import { db } from "@/db";
 import { priceHistory, productVariants, staff } from "@/db/schema";
 import { formatDateTime, formatNumber, formatSom } from "@/lib/format";
@@ -56,13 +57,13 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
             ))}
           </div>
         )}
-        <ActionForm action={uploadPhotos.bind(null, id)} resetOnOk>
+        <PhotoForm action={uploadPhotos.bind(null, id)}>
           <div className="inline">
             {product.colors.length > 0 && <label className="field"><span>Rangi</span><select name="colorId">{product.colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
             <label className="field"><span>Suratlar (JPG, PNG, WebP)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required style={{ paddingBlock: 12 }} /></label>
             <button className="button soft">Yuklash</button>
           </div>
-        </ActionForm>
+        </PhotoForm>
       </section>
 
       <section className="panel">

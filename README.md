@@ -16,6 +16,8 @@ npm run dev
 
 Sayt: `/`, boshqaruv: `/boshqaruv`. Haqiqiy bazada namuna o'rniga `npm run staff:create -- login "Ism Familiya"` bilan egasi ochiladi.
 
+Vercel'ga qo'yish: `vercel.json` yig'ishdan oldin bazani yangilaydi. `DATABASE_URL`, `SITE_URL` va Blob ombori kerak. `NAMUNA=1` qo'yilsa, bo'sh bazaga namuna tovarlar yoziladi (faqat sinov sayti uchun).
+
 Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasini har safar tozalaydi.
 
 ## Kod qayerda
