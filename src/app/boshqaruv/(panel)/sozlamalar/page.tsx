@@ -1,11 +1,12 @@
 import { ActionForm } from "@/components/admin/form";
 import { formatPhone } from "@/lib/format";
+import { getClosing } from "@/server/closed";
 import { getContacts } from "@/server/contacts";
 import { getLateMinutes } from "@/server/lateness";
 import { requireStaff } from "@/server/session";
 import { telegramStatus } from "@/server/telegram";
 import { updateContacts } from "../../inquiry-actions";
-import { changeLateMinutes } from "../../setup-actions";
+import { changeClosing, changeLateMinutes } from "../../setup-actions";
 import { updateTelegram } from "../../stock-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -14,7 +15,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Sozlamalar
 export default async function SettingsPage() {
   const t = await getT();
   await requireStaff("owner");
-  const [telegram, contacts, late] = await Promise.all([telegramStatus(), getContacts(), getLateMinutes()]);
+  const [telegram, contacts, late, closing] = await Promise.all([telegramStatus(), getContacts(), getLateMinutes(), getClosing()]);
   return (
     <>
       <h1>{t("Sozlamalar")}</h1>
@@ -75,6 +76,17 @@ export default async function SettingsPage() {
           <label className="field"><span>Instagram</span><input name="instagram" defaultValue={contacts.instagram} placeholder="instagram.com/sahifa_nomi" /></label>
           <label className="field"><span>{t("Telefon")}</span><input name="phone" type="tel" defaultValue={contacts.phone && formatPhone(contacts.phone)} placeholder="+998 90 123 45 67" /></label>
           <button className="button">{t("Saqlash")}</button>
+        </ActionForm>
+      </section>
+      <section className="panel stack">
+        <div className="page-head"><h2>{t("Texnik ishlar")}</h2>{closing && <span className="status failed">{t("Sayt yopiq")}</span>}</div>
+        <p>{closing
+          ? closing.until ? t("Sayt {time}da o'zi ochiladi. Xaridor hozir buyurtma bera olmaydi, siz shu brauzerda saytni ko'raverasiz.", { time: t.dateTime(new Date(closing.until)) }) : t("Sayt siz ochmaguningizcha yopiq turadi. Xaridor hozir buyurtma bera olmaydi, siz shu brauzerda saytni ko'raverasiz.")
+          : t("Saytni vaqtincha yopsangiz, xaridorga qachon ochilishi va aloqa ko'rinadi. Boshqaruv ishlayveradi.")}</p>
+        <ActionForm action={changeClosing}>
+          <input type="hidden" name="action" value={closing ? "open" : "close"} />
+          {!closing && <label className="field"><span>{t("Qachongacha (Toshkent vaqti, shart emas)")}</span><input name="until" type="datetime-local" /></label>}
+          <button className={closing ? "button" : "button danger"}>{closing ? t("Saytni qayta ochish") : t("Saytni yopish")}</button>
         </ActionForm>
       </section>
       <section className="panel stack">

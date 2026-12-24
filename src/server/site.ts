@@ -125,7 +125,7 @@ export const getShownText = cache(async (id: PageTextId, zone?: { daysMin: numbe
     yetkazish: zone ? t("{days}da, {som}", { days: t.days(zone), som: t.som(zone.price) }) : t("Operator bilan kelishiladi"),
   };
   const fill = (text: string) => plural(t.lang, text, days).replace(/\{(kun|narx|yetkazish)\}/g, (_, k: string) => values[k]!);
-  return { approved, parts: parts.map((p): TextPart => ({ ...p, ...(p.group && { group: tr(p.group) }), title: fill(tr(p.title)), text: fill(tr(p.text)) })) };
+  return { approved, parts: parts.map((p): TextPart & { topic?: string } => ({ ...p, ...(p.group && { group: tr(p.group), topic: p.group }), title: fill(tr(p.title)), text: fill(tr(p.text)) })) };
 });
 
 const partsSchema = z.array(z.object({

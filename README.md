@@ -72,6 +72,13 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 
 `src/server/analytics.ts` har bo'lim uchun ko'rsatkich va jadvallarni tayyorlaydi, `/boshqaruv/hisobot` va Excel fayli (`report-file.ts`) aynan shuni ko'rsatadi. Yangi jadval qo'shilsa, ikkalasida ham chiqadi. Oldingi davr: bevosita undan oldingi shuncha kun.
 
+## Filtr, savol-javob va xabarlar
+
+- Filtrlar manzilda turadi (`src/lib/filters.ts`), ro'yxat serverda chiziladi. Razmer va do'kon bitta o'lchamda uchrashishi kerak: 38 razmer aynan tanlangan do'konda bo'lsa chiqadi. Hech narsani ajratmaydigan filtr (hamma tovar sotuvda) ko'rsatilmaydi.
+- Tovar va bo'lim ostidagi savollar bazadagi hozirgi ma'lumotdan yig'iladi (`src/server/faq.ts`). Bilinmagan narsa haqida savol chiqmaydi: yuvish yozilmagan bo'lsa, "Qanday yuviladi?" ham yo'q.
+- `/kabinet/xabarlar`: oxirgi 30 kundagi buyurtma holati, sevimlilar narxi tushishi va tugagan razmerning qayta kelishi. Alohida jadval yo'q, tayyor tarixdan o'qiladi (`src/server/notices.ts`).
+- Texnik ishlar (`src/server/closed.ts`): egasi Sozlamalarda saytni yopadi, vaqti o'tsa sayt o'zi ochiladi.
+
 ## Surat bo'yicha qidiruv
 
 Tashqi xizmatsiz ishlaydi: suratdagi kiyimning rangi va umumiy shakli solishtiriladi (`src/lib/photo-features.ts`). Kiyim turini tanimaydi, shuning uchun xaridor bo'limni o'zi tanlay oladi. Yangi suratlar yuklanganda hisoblanadi, eskilari uchun `npm run photos:index`. Xaridor surati saqlanmaydi.

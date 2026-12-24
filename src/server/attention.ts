@@ -8,6 +8,7 @@ import { countFailedSignIns } from "./activity";
 import { isManager, type Actor } from "./actor";
 import { isLate, visibleTo } from "./admin-orders";
 import { listCourierCash } from "./cash";
+import { getClosing } from "./closed";
 import { countRequested } from "./exchanges";
 import { variantImage, variantLabel } from "./variants";
 
@@ -44,6 +45,7 @@ export const getAttention = cache(async (actor: Actor): Promise<Attention[]> => 
 
   const failed = await n(db.select({ n: count() }).from(orders).where(and(visibleTo(actor), eq(orders.status, "failed"))));
   if (failed) list.push({ icon: "truck", href: "/boshqaruv/buyurtmalar?holat=failed", title: `${failed} ta buyurtma topshirilmagan`, text: "Qayta yuborish yoki bekor qilish kerak", urgent: true });
+  if (actor.role === "owner" && await getClosing()) list.push({ icon: "clock", href: "/boshqaruv/sozlamalar", title: "Sayt xaridorlarga yopiq", text: "Texnik ishlar yoqilgan, buyurtma tushmaydi", urgent: true });
   if (actor.role === "courier") return list;
 
   const back = await n(db.select({ n: count() }).from(orders).where(and(visibleTo(actor), eq(orders.returnPending, true))));

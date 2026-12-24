@@ -1,13 +1,15 @@
 import { and, asc, eq } from "drizzle-orm";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { RememberOrder } from "@/components/shop/account";
+import { OrderAgain, RememberOrder } from "@/components/shop/account";
 import { CancelExchange } from "@/components/shop/exchange-status";
 import { db } from "@/db";
 import { orderEvents, orderItems, orders, staff, stores } from "@/db/schema";
-import { ORDER_STATUS, PAYMENT_METHOD, type ExchangeStatus, type OrderStatus } from "@/lib/format";
+import { ORDER_STATUS, PAYMENT_METHOD, type OrderStatus } from "@/lib/format";
 import { getReturnable, orderExchanges, ownItems } from "@/server/exchanges";
 import type { PageKey } from "@/lib/i18n/pages";
+import { getAllCards } from "@/server/catalog";
+import { EXCHANGE_TITLE } from "@/server/notices";
 import { reviewableItems } from "@/server/reviews";
 import { cancelExchange } from "../../actions";
 import { Link } from "@/components/shop/i18n";
@@ -21,14 +23,6 @@ const STEP_TEXT: Partial<Record<OrderStatus, PageKey>> = {
   new: "Operator tez orada qo'ng'iroq qiladi",
   confirmed: "Do'kon tovarni yig'moqda",
   in_transit: "Kuryer siz tomonga yo'lga chiqdi",
-};
-
-const EXCHANGE_TITLE: Record<ExchangeStatus, PageKey> = {
-  requested: "So'rovingiz ko'rib chiqilmoqda",
-  approved: "So'rov tasdiqlandi",
-  received: "Tovaringiz qabul qilindi",
-  completed: "Almashtirish tugadi",
-  rejected: "So'rov yopildi",
 };
 
 export default async function OrderPage({ params, searchParams }: Props) {
@@ -50,6 +44,9 @@ export default async function OrderPage({ params, searchParams }: Props) {
     getReturnable(order),
     reviewableItems(token),
   ]);
+  const finished = ["delivered", "cancelled"].includes(order.status);
+  const free = new Map(finished ? (await getAllCards()).flatMap((c) => c.variants.map((v) => [v.id, v.available])) : []);
+  const again = items.flatMap((i) => (i.variantId !== null && (free.get(i.variantId) ?? 0) > 0 ? [{ variantId: i.variantId, qty: Math.min(i.qty, free.get(i.variantId)!) }] : []));
   const canExchange = returnable.some((r) => r.inTime);
 
   const reached = new Map<OrderStatus, Date>();
@@ -122,6 +119,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </section>
       ))}
       {canExchange && <Link className="button" href={`/buyurtma/${token}/almashtirish`}>{t("Almashtirish yoki qaytarish")}</Link>}
+      {again.length > 0 && <OrderAgain items={again} missing={items.length - again.length} />}
       <Link className="button soft" href="/">{t("Bosh sahifaga")}</Link>
     </div>
   );

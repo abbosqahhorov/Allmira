@@ -21,6 +21,8 @@ import { cancelOwnExchange, requestExchange } from "@/server/exchanges";
 import { applyForJob, askQuestion, askRestock, sendContact } from "@/server/inquiries";
 import { recordEvent, withinLimit } from "@/server/limits";
 import { checkoutSchema, placeOrder, quoteCart, type CartLine } from "@/server/orders";
+import { getClosedFor } from "@/server/closed";
+import { listNotices } from "@/server/notices";
 import { listMyOrders } from "@/server/my-orders";
 import { findByPhoto, indexPhotos } from "@/server/photo-search";
 import { clientIp } from "@/server/request";
@@ -90,6 +92,10 @@ export async function getMyOrders(tokens: string[]) {
   const [list, tr] = await Promise.all([listMyOrders(tokens.map(String).filter((t) => TOKEN.test(t)).slice(0, 30), (await currentCustomer())?.id ?? null), getTr()]);
   return list.map((o) => ({ ...o, items: o.items.map((i) => ({ ...i, name: tr(i.name) })) }));
 }
+/** Kabinetdagi xabarlar: buyurtma holati, sevimlilar narxi va qayta kelgan razmerlar */
+export async function getMyNotices(tokens: string[], favorites: string[]) {
+  return listNotices(tokens.map(String).filter((t) => TOKEN.test(t)).slice(0, 30), (await currentCustomer())?.id ?? null, favorites.map(String).slice(0, 200));
+}
 export type MyOrder = Awaited<ReturnType<typeof getMyOrders>>[number];
 
 export type FormState = { ok?: string; error?: string } | null;
@@ -151,6 +157,8 @@ export type CheckoutResult = { token: string } | { error: string; fields?: Recor
 
 export async function submitOrder(input: z.input<typeof checkoutSchema>): Promise<CheckoutResult> {
   try {
+    const closed = await getClosedFor();
+    if (closed && !closed.passed) return { error: await sayError("Saytni yangilayapmiz. Birozdan keyin buyurtma bering, savatingiz saqlanib turibdi") };
     const { token, isNew } = await placeOrder(input, { ip: await clientIp(), adCode: (await cookies()).get(AD_COOKIE)?.value });
     // Mijoz Telegram javobini kutib qolmaydi
     if (isNew) {

@@ -9,13 +9,15 @@ import type { UiKey } from "@/lib/i18n/ui";
 import { mySizes, NO_PREFS, type Prefs } from "@/lib/prefs";
 import { Icon, type IconName } from "../icon";
 import { MySizes, storePrefs } from "./filters";
-import { forgetMe, rememberOrder, saveAddresses, saveProfile, useAddresses, useFavorites, useMyOrders, useProfile } from "./store";
+import { useUnread } from "./notices";
+import { addToCart, forgetMe, rememberOrder, saveAddresses, saveProfile, setQty, useAddresses, useFavorites, useMyOrders, useProfile } from "./store";
 import { toast } from "./toast";
 import { Link, usePath, useRouter, useT } from "./i18n";
 
 const MENU: [string, IconName, UiKey][] = [
   ["/kabinet", "user", "Kabinet"],
   ["/kabinet/buyurtmalar", "bag", "Buyurtmalarim"],
+  ["/kabinet/xabarlar", "bell", "Xabarlar"],
   ["/sevimlilar", "heart", "Sevimlilar"],
   ["/kabinet/razmerlarim", "ruler", "Razmerlarim"],
   ["/kabinet/manzillar", "store", "Manzillarim"],
@@ -29,14 +31,33 @@ export function AccountMenu({ customer }: { customer: Account | null }) {
   const path = usePath();
   const saved = useProfile();
   const profile = saved ?? customer;
+  const unread = useUnread();
   return (
     <>
       <aside aria-label={t("Kabinet")}>
         <div className="account-user"><i>{profile?.name[0]?.toUpperCase() ?? <Icon name="user" />}</i><span><b>{profile?.name ?? t("Mehmon")}</b>{profile?.phone}</span></div>
-        {MENU.map(([href, icon, name]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}><Icon name={icon} />{t(name)}</Link>)}
+        {MENU.map(([href, icon, name]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}><Icon name={icon} />{t(name)}{href === "/kabinet/xabarlar" && unread > 0 && <em className="count">{unread}</em>}</Link>)}
       </aside>
       {path !== "/kabinet" && <Link className="link account-back" href="/kabinet"><Icon name="left" /> {t("Kabinet")}</Link>}
     </>
+  );
+}
+
+/** Tugagan yoki bekor bo'lgan buyurtmani qaytadan savatga soladi. Sotuvda yo'q o'lcham savatga tushmaydi */
+export function OrderAgain({ items, missing }: { items: { variantId: number; qty: number }[]; missing: number }) {
+  const t = useT();
+  const router = useRouter();
+  return (
+    <button
+      type="button" className="button soft"
+      onClick={() => {
+        for (const { variantId, qty } of items) { addToCart(variantId); setQty(variantId, qty); }
+        if (missing) toast({ text: t("{n} ta tovar hozir sotuvda yo'q", { n: missing }) });
+        router.push("/savat");
+      }}
+    >
+      {t("Yana buyurtma berish")}
+    </button>
   );
 }
 
@@ -67,9 +88,11 @@ export function AccountHome({ prefs, customer, canSignIn }: { prefs: Prefs; cust
   const { orders } = useOrders();
   const favorites = useFavorites().length;
   const addresses = useAddresses().length;
+  const unread = useUnread();
   const active = orders?.find((o) => !FINISHED.includes(o.status));
   const tiles: [string, IconName, string, string][] = [
     ["/kabinet/buyurtmalar", "bag", t("Buyurtmalarim"), orders?.length ? t("{n} ta", { n: orders.length }) : t("Hali yo'q")],
+    ["/kabinet/xabarlar", "bell", t("Xabarlar"), unread ? t("{n} ta yangi", { n: unread }) : t("Buyurtma va narx yangiliklari")],
     ["/sevimlilar", "heart", t("Sevimlilar"), favorites ? t("{n} ta tovar", { n: favorites }) : t("Hali bo'sh")],
     ["/kabinet/razmerlarim", "ruler", t("Razmerlarim"), [prefs.adult && t("Men {adult}", { adult: prefs.adult }), prefs.child && t("bolam {child}", { child: prefs.child })].filter(Boolean).join(", ") || t("Belgilanmagan")],
     ["/kabinet/manzillar", "store", t("Manzillarim"), addresses ? t("{n} ta manzil", { n: addresses }) : t("Hali yo'q")],

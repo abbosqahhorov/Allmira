@@ -2,18 +2,19 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
-import { CardRail, discount } from "@/components/shop/card";
+import { CardRail } from "@/components/shop/card";
+import { Answers } from "@/components/shop/faq-list";
 import { JsonLd } from "@/components/shop/json-ld";
 import { Price } from "@/components/shop/price";
 import { BuyBox, Gallery, Together } from "@/components/shop/product-view";
 import { ReviewList, ReviewSummary } from "@/components/shop/reviews";
 import { MarkSeen, SeenRow } from "@/components/shop/seen";
 import { Rating } from "@/components/shop/stars";
-import { spreadColors } from "@/lib/filters";
+import { discount, spreadColors } from "@/lib/filters";
 import { breadcrumbs, productNode } from "@/lib/seo";
 import { addDays, productCode, tashkentDay } from "@/lib/format";
 import { getAllCards, getCategories, getCompanions, getProductDetails, getStores, inStock, type Card } from "@/server/catalog";
-import { getZones } from "@/server/content";
+import { productFaq } from "@/server/faq";
 import { deliveryPrice } from "@/server/orders";
 import { getMyZone } from "@/server/prefs";
 import { getProductReviews, getPublicQuestions } from "@/server/reviews";
@@ -48,8 +49,8 @@ const SHOWN_REVIEWS = 4;
 export default async function ProductPage(props: Props) {
   const t = await getT();
   const { product, own, card, cards } = await find(props);
-  const [zone, zones, stores, categories, reviews, questions, companions] = await Promise.all([
-    getMyZone(), getZones(), getStores(), getCategories(), getProductReviews(product.id), getPublicQuestions(product.id), getCompanions([product.id]),
+  const [zone, stores, categories, reviews, questions, companions] = await Promise.all([
+    getMyZone(), getStores(), getCategories(), getProductReviews(product.id), getPublicQuestions(product.id), getCompanions([product.id]),
   ]);
   const parent = categories.find((c) => c.id === product.category.parentId);
   const today = tashkentDay();
@@ -59,18 +60,7 @@ export default async function ProductPage(props: Props) {
   const similar = spreadColors(cards.filter((c) => c.productId !== product.id && inStock(c)))
     .sort((a, b) => closeness(b) - closeness(a))
     .slice(0, 10);
-  const sizes = [...new Set(own.flatMap((c) => c.variants.filter((v) => v.available > 0 && v.label).map((v) => v.label)))];
-  const cheapest = Math.min(...own.map((c) => c.price));
-  const varies = own.some((c) => c.priceVaries || c.price !== cheapest);
-  const faq = [
-    {
-      question: t("{name} narxi qancha?", { name: product.name }),
-      answer: `${priceText(t, cheapest, varies)}. ${sizes.length ? t("Hozir bor razmerlar: {join}.", { join: sizes.join(", ") }) : own.some(inStock) ? t("Hozir sotuvda bor.") : t("Hozir tugagan.")}`,
-    },
-    ...(zones.length ? [{ question: t("Yetkazish qancha turadi?"), answer: t("Hududga qarab {som}dan. Do'kondan olib ketish bepul.", { som: t.som(Math.min(...zones.map((z) => z.price))) }) }] : []),
-    { question: t("Buyurtma qilsam, do'konda kiyib ko'rsam bo'ladimi?"), answer: t("Ha. Buyurtmada Do'kondan olamanni tanlang, kiyib ko'rib, keyin to'laysiz.") },
-    ...(exchangeDays ? [{ question: t("Razmeri to'g'ri kelmasa nima qilaman?"), answer: t("{n} kun ichida boshqa razmerga almashtirasiz. Buyurtma sahifasidagi Almashtirish tugmasini bosing.", { n: exchangeDays }) }] : []),
-  ];
+  const faq = await productFaq(t, { product, own, reviews, stores, exchangeDays });
 
   const trail: [string, string][] = [parent, product.category].flatMap((c) => (c ? [[c.name, `/katalog/${c.slug}`]] : []));
   return (
@@ -159,7 +149,7 @@ export default async function ProductPage(props: Props) {
       </section>
       <section className="wrap section">
         <div className="section-head"><h2>{t("Savol va javoblar")}</h2></div>
-        {[...questions, ...faq].map((q) => <details key={q.question} className="qa"><summary>{q.question}</summary><p>{q.answer}</p></details>)}
+        <Answers list={[...questions.map((q) => ({ title: q.question, text: q.answer! })), ...faq]} />
         <Link className="link" href={`/tovar/${product.slug}/savol`}>{t("Savol berish")} <Icon name="right" /></Link>
       </section>
       {similar.length > 0 && (

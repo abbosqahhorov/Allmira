@@ -92,7 +92,7 @@ describe("tovar tuzilishi", () => {
     await expect(saveDetails(f.owner, id, { categoryId: s.category.id, brandId: null, facts: [] })).rejects.toThrow("yozilishi shart");
     await expect(saveDetails(f.owner, id, { categoryId: f.categoryId, brandId: null, facts: [fact(s.fabric, [cotton])] })).rejects.toThrow("ko'chirib bo'lmaydi");
     const [product] = await db.select().from(t.products).where(eq(t.products.id, id));
-    expect((await getProductDetails(product!.slug))!.facts).toEqual([{ name: "Mato", value: "Paxta" }, { name: "Parvarishi", value: "Quruq mato bilan arting" }]);
+    expect((await getProductDetails(product!.slug))!.facts).toMatchObject([{ name: "Mato", value: "Paxta" }, { name: "Parvarishi", value: "Quruq mato bilan arting" }]);
 
     const card = (await getAllCards()).find((c) => c.productId === id && c.color?.name === "Moviy")!;
     for (const v of card.variants) await setVariantActive(f.owner, id, v.id, false);

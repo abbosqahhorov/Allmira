@@ -511,3 +511,24 @@ dialog.catalog-menu { margin: 110px auto auto; width: min(1160px, calc(100% - 40
 .devices { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
 .devices li { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .devices .status { margin-left: 8px; font-style: normal; }
+
+/* Kabinetdagi xabarlar */
+.notices { display: grid; gap: 8px; }
+.notices a { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--radius); background: #fff; }
+.notices a:hover { background: var(--tint); }
+.notices img, .notices a > i { width: 50px; height: 62px; flex: none; border-radius: calc(8px * var(--round)); object-fit: cover; }
+.notices a > i { display: grid; place-items: center; background: var(--bg); color: var(--accent); }
+.notices span { display: grid; min-width: 0; }
+.notices small { color: var(--muted); font-size: 14px; }
+.notices .unread { box-shadow: inset 4px 0 0 var(--accent); }
+.account > aside .count { margin-left: auto; min-width: 24px; padding: 2px 7px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 13px; font-style: normal; font-weight: 700; text-align: center; }
+
+/* Texnik ishlar */
+.closed { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 22px; padding: 24px 14px; }
+.closed .empty { width: min(620px, 100%); }
+.closed h1 { font-size: 30px; }
+.closed .button-row { justify-content: center; }
+
+/* Keyingi sahifa ochilguncha tepadagi chiziq */
+.going { position: fixed; inset: 0 0 auto; z-index: 90; height: 3px; background: var(--accent); transform-origin: left; animation: going 6s cubic-bezier(0.1, 0.7, 0.2, 1) 0.15s both; pointer-events: none; }
+@keyframes going { from { transform: scaleX(0); } to { transform: scaleX(0.92); } }

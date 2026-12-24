@@ -1,5 +1,7 @@
+import { Answers } from "@/components/shop/faq-list";
 import { InfoPage } from "@/components/shop/page";
 import { getZones } from "@/server/content";
+import { faqTopic } from "@/server/faq";
 import { getShownText } from "@/server/site";
 import { pageMeta } from "@/server/seo";
 import { Link } from "@/components/shop/i18n";
@@ -14,6 +16,7 @@ export async function generateMetadata() {
 export default async function DeliveryPage() {
   const t = await getT();
   const [zones, { parts }] = await Promise.all([getZones(), getShownText("yetkazish")]);
+  const questions = [...await faqTopic("Yetkazish"), ...await faqTopic("To'lov")];
   const hasFree = zones.some((z) => z.freeFrom !== null);
   return (
     <InfoPage title={t("Yetkazish va to'lov")}>
@@ -31,6 +34,7 @@ export default async function DeliveryPage() {
       <div className="two">
         {parts.map((p) => <section key={p.title} className="panel"><h2>{p.title}</h2><p className="text">{p.text}</p></section>)}
       </div>
+      {questions.length > 0 && <section><h2>{t("Savol va javoblar")}</h2><Answers list={questions} /></section>}
       <Link className="button soft" href="/shahar">{t("Hududimni tanlash")}</Link>
     </InfoPage>
   );

@@ -5,6 +5,11 @@ import { normalizeSearch } from "@/lib/format";
 import type { TextPart } from "@/lib/page-texts";
 import { useT } from "./i18n";
 
+/** Yopiq turadigan savollar, bosilsa javobi ochiladi */
+export const Answers = ({ list, open = false }: { list: Pick<TextPart, "title" | "text">[]; open?: boolean }) => (
+  <>{list.map((q) => <details key={`${q.title}-${open}`} className="qa" open={open}><summary>{q.title}</summary><p className="text">{q.text}</p></details>)}</>
+);
+
 export function FaqList({ groups }: { groups: { title: string; items: TextPart[] }[] }) {
   const t = useT();
   const [query, setQuery] = useState("");
@@ -18,7 +23,7 @@ export function FaqList({ groups }: { groups: { title: string; items: TextPart[]
       {found.map((g) => (
         <section key={g.title}>
           <h2>{g.title}</h2>
-          {g.items.map((i) => <details key={i.title + Boolean(words)} className="qa" open={Boolean(words)}><summary>{i.title}</summary><p className="text">{i.text}</p></details>)}
+          <Answers list={g.items} open={Boolean(words)} />
         </section>
       ))}
       {!found.length && <p className="muted" role="status">{t("Bunday savol topilmadi. Bizga yozing, javob beramiz.")}</p>}

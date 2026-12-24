@@ -10,9 +10,9 @@ import type { Period } from "./reports";
 
 /** Shu sahifalar sanaladi. Boshqa manzil kelsa, yozilmaydi: ro'yxat begona manzillar bilan to'lib ketmaydi */
 export const PAGES: Record<string, string> = {
-  "/": "Bosh sahifa", "/katalog": "Katalog", "/chegirmalar": "Chegirmalar", "/toplamlar": "To'plamlar", "/qidiruv": "Qidiruv", "/surat": "Surat bilan qidirish", "/savat": "Savat", "/buyurtma": "Buyurtma berish",
+  "/": "Bosh sahifa", "/katalog": "Katalog", "/yangi": "Yangi kelganlar", "/chegirmalar": "Chegirmalar", "/toplamlar": "To'plamlar", "/qidiruv": "Qidiruv", "/surat": "Surat bilan qidirish", "/savat": "Savat", "/buyurtma": "Buyurtma berish",
   "/sevimlilar": "Sevimlilar", "/kuzatish": "Buyurtmani topish", "/kabinet": "Kabinet", "/dokonlar": "Do'konlar", "/yetkazish": "Yetkazish va to'lov", "/almashtirish": "Almashtirish", "/razmerlar": "Razmer jadvali",
-  "/savollar": "Savollar", "/aloqa": "Aloqa", "/haqimizda": "Biz haqimizda", "/ish": "Ish joylari",
+  "/savollar": "Savollar", "/parvarish": "Kiyimni parvarish qilish", "/aloqa": "Aloqa", "/haqimizda": "Biz haqimizda", "/ish": "Ish joylari",
 };
 const SOURCES: [RegExp, string][] = [
   [/(^|\.)instagram\.com$/, "Instagram"], [/(^|\.)(t\.me|telegram\.org)$/, "Telegram"], [/(^|\.)google\./, "Google"], [/(^|\.)(yandex\.|ya\.ru$)/, "Yandex"],

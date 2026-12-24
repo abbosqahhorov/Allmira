@@ -5,11 +5,13 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { AddedDrawer } from "@/components/shop/added";
+import { ClosedPage } from "@/components/shop/closed";
 import { BottomNav, Header, Languages } from "@/components/shop/header";
 import { OfflineNotice } from "@/components/shop/offline";
 import { Toaster } from "@/components/shop/toast";
 import { Visit } from "@/components/shop/visit";
 import { getCategories, getCollections } from "@/server/catalog";
+import { getClosedFor } from "@/server/closed";
 import { getContacts } from "@/server/contacts";
 import { getMyZone } from "@/server/prefs";
 import { getSearchCodes } from "@/server/seo";
@@ -43,11 +45,14 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   const collections = allCollections.map(({ slug, name }) => ({ slug, name }));
   const outside = (href: string, name: string) => href && <a href={href} target="_blank" rel="noreferrer">{name}</a>;
   const { lang } = t;
+  const closed = await getClosedFor();
+  if (closed && !closed.passed) return <><style dangerouslySetInnerHTML={{ __html: themeCss(look) }} /><ClosedPage logo={logo} until={closed.until} contacts={contacts} /></>;
   return (
     <I18nProvider lang={lang} words={clientWords(lang)}>
       {/* Ranglar cleanTheme'dan o'tgan: bu yerga faqat #rrggbb va ro'yxatdagi shrift nomi tushadi */}
       <style dangerouslySetInnerHTML={{ __html: themeCss(look) }} />
       {look.isPreview && <PreviewBar />}
+      {closed && <p className="offline">Sayt xaridorlarga yopiq, uni faqat siz ko'ryapsiz. <a href="/boshqaruv/sozlamalar"><u>Sozlamalar</u></a></p>}
       <Suspense><Header logo={logo} categories={categories} collections={collections} zone={zone?.name ?? null} /></Suspense>
       <OfflineNotice />
       <main>{children}</main>
@@ -72,6 +77,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
             <b>{t("Bo'limlar")}</b>
             {categories.filter((c) => c.parentId === null).map((c) => <Link key={c.id} href={`/katalog/${c.slug}`}>{c.name}</Link>)}
             <Link href="/toplamlar">{t("To'plamlar")}</Link>
+            <Link href="/yangi">{t("Yangi kelganlar")}</Link>
             <Link href="/chegirmalar">{t("Chegirmalar")}</Link>
           </nav>
           <nav aria-label={t("Xaridorga")}>
@@ -80,6 +86,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
             <Link href="/yetkazish">{t("Yetkazish va to'lov")}</Link>
             <Link href="/almashtirish">{t("Almashtirish va qaytarish")}</Link>
             <Link href="/razmerlar">{t("Razmer jadvali")}</Link>
+            <Link href="/parvarish">{t("Kiyimni parvarish qilish")}</Link>
             <Link href="/savollar">{t("Ko'p so'raladigan savollar")}</Link>
           </nav>
           <nav aria-label={t("Kompaniya")}>

@@ -41,7 +41,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   return (
     <>
       <JsonLd data={[breadcrumbs(trail, t("Asosiy")), itemList(title, cards)]} />
-      <Listing title={title} cards={cards} params={await searchParams} tabs={tabs} about={category.description} />
+      <Listing title={title} cards={cards} params={await searchParams} tabs={tabs} about={category.description} faq />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Icon } from "@/components/icon";
 import { CardRail } from "@/components/shop/card";
 import { JsonLd } from "@/components/shop/json-ld";
 import { spreadColors } from "@/lib/filters";
@@ -46,7 +47,7 @@ export default async function StorePage({ params }: Props) {
       </div>
       {cards.length > 0 && (
         <section className="wrap section">
-          <div className="section-head"><div><h2>{t("Shu do'konda bor")}</h2></div></div>
+          <div className="section-head"><div><h2>{t("Shu do'konda bor")}</h2></div><Link className="link" href={`/katalog?dokon=${store.id}`}>{t("Hammasi")} <Icon name="right" /></Link></div>
           <CardRail cards={cards.slice(0, 12)} label={t("{name}da bor tovarlar", { name: store.name })} />
         </section>
       )}

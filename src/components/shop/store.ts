@@ -91,6 +91,11 @@ export function rememberOrder(token: string) {
   if (!myOrders.read().includes(token)) myOrders.write([token, ...myOrders.read()].slice(0, 30));
 }
 
+/** Oxirgi o'qilgan xabarning vaqti */
+const noticesRead = createStore<string>("allmira-oqilgan", (v): v is string => typeof v === "string");
+export const useNoticesRead = () => noticesRead.use()[0] ?? "";
+export const markNoticesRead = (at: string) => { if (at > (noticesRead.read()[0] ?? "")) noticesRead.write([at]); };
+
 export type Profile = { name: string; phone: string };
 const isText = (v: unknown): v is string => typeof v === "string";
 const profile = createStore<Profile>("allmira-profil", (v): v is Profile =>
@@ -108,5 +113,5 @@ export const saveAddresses = (list: SavedAddress[]) => addresses.write(list.slic
 
 /** Umumiy kompyuterda: ism, manzil, buyurtma va sevimlilar shu qurilmadan o'chadi */
 export function forgetMe() {
-  for (const list of [cart, favorites, seen, myOrders, profile, addresses]) list.write([]);
+  for (const list of [cart, favorites, seen, myOrders, noticesRead, profile, addresses]) list.write([]);
 }

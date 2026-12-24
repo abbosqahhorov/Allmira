@@ -52,21 +52,53 @@ export const PAGE_TEXTS = {
         ["Buyurtma necha kunda keladi?", "Muddat hududga bog'liq, u Yetkazish va to'lov sahifasida yozilgan. Kunni buyurtma berishda o'zingiz tanlaysiz."],
         ["Yetkazish qancha turadi?", "Hududga qarab {narx}dan. Do'kondan olib ketish bepul."],
         ["Buyurtmam qayerdaligini qanday bilaman?", "Buyurtmam qayerda sahifasiga buyurtma raqami va telefoningizni yozing. Shu qurilmadan bergan buyurtmalaringiz Kabinetda ham turadi."],
+        ["Kelishilgan kuni uyda bo'lmasam-chi?", "Operator siz bilan bog'lanib, yangi kunni kelishadi."],
+        ["Tovarlar har xil do'konda bo'lsa, bitta buyurtma qilsam bo'ladimi?", "Ha. Buyurtmani do'konlardan o'zimiz yig'amiz, yetkazish narxi bir marta olinadi."],
       ]),
       ...faq("To'lov", [
         ["Pulni qachon to'layman?", "Tovarni olganda, naqd yoki karta bilan."],
         ["Narx o'zgarsa nima bo'ladi?", "Buyurtma bergan paytdagi narx saqlanadi."],
+        ["Karta raqamimni saytga yozishim kerakmi?", "Yo'q. Sayt karta raqamini so'ramaydi. Karta bilan tovarni olganda to'laysiz."],
+        ["Chegirma qachon tugashini qayerdan bilaman?", "Tugash vaqti belgilangan bo'lsa, u tovar sahifasidagi savol-javoblarda yozilgan bo'ladi."],
       ]),
       ...faq("Almashtirish", [
         ["Razmeri to'g'ri kelmasa nima qilaman?", "{kun} kun ichida boshqa razmerga almashtirasiz. Buyurtma sahifasidagi Almashtirish tugmasini bosing, tovarni do'konga olib boring yoki kuryerga bering."],
         ["Tovar qanday holatda bo'lishi kerak?", "Kiyilmagan va yorlig'i olinmagan bo'lsin."],
+        ["Pulni qaytarib olsam bo'ladimi?", "Bu tovar turiga bog'liq. Almashtirish yoki qaytarish sahifasida shu tovar uchun nima mumkinligi ko'rinadi."],
+        ["So'rovim qabul qilinganini qayerdan bilaman?", "Buyurtma sahifasida so'rovning holati ko'rinib turadi."],
       ]),
       ...faq("Buyurtma", [
         ["Ro'yxatdan o'tish shartmi?", "Yo'q. Ism va telefon raqami yetadi."],
         ["Buyurtma qilsam, do'konda kiyib ko'rsam bo'ladimi?", "Ha. Buyurtmada Do'kondan olamanni tanlang, kiyib ko'rib, keyin to'laysiz."],
         ["Buyurtmani bekor qilsam bo'ladimi?", "Ha. Operator buyurtmani tasdiqlash uchun qo'ng'iroq qilganda ayting yoki bizga o'zingiz yozing."],
+        ["Sovg'a qilib o'rab berasizmi?", "Ha. Buyurtma berishda Sovg'a qilib o'rab bering degan joyni belgilang."],
+        ["Kiyimni surat bo'yicha topsa bo'ladimi?", "Ha. Qidiruvdagi surat belgisini bosib, kiyim suratini yuklang. Sayt rangi va shakli o'xshashlarini ko'rsatadi."],
+      ]),
+      ...faq("Razmer", [
+        ["Razmerimni qanday tanlayman?", "Razmer jadvalida ko'krak, bel va son o'lchami bor. Bo'y va o'lchamingizni yozsangiz, sayt mos razmerni o'zi aytadi."],
+        ["Faqat menga mos kiyimlarni ko'rsam bo'ladimi?", "Ha. Katalogda Faqat mening razmerim tugmasini yoqing va razmeringizni bir marta belgilang."],
+        ["Razmerim tugagan bo'lsa-chi?", "Tovar sahifasida tugagan razmerni bosib, telefoningizni qoldiring. Kelsa, operator qo'ng'iroq qiladi."],
+      ]),
+      ...faq("Kabinet", [
+        ["Kabinetga qanday kiraman?", "Telegram orqali, parol kerak emas. Shundan keyin buyurtmalaringiz hamma qurilmangizda ko'rinadi."],
+        ["Savatim boshqa telefonda nega ko'rinmaydi?", "Savat, sevimlilar va manzillar shu qurilmaning o'zida saqlanadi."],
+        ["Ma'lumotlarimni qanday o'chiraman?", "Kabinetdagi Ma'lumotlarim sahifasida shu qurilmadagi ma'lumotni o'chirasiz. Buyurtma ma'lumoti uchun bizga yozing."],
+      ]),
+      ...faq("Do'konlar", [
+        ["Tovar qaysi do'konda borligini qanday bilaman?", "Tovar sahifasida razmerni tanlang, har do'kondagi soni chiqadi. Katalogda do'kon bo'yicha filtr ham bor."],
       ]),
     ],
+  },
+  parvarish: {
+    name: "Kiyimni parvarish qilish", path: "/parvarish", kind: "list", help: "Umumiy maslahatlar. Aniq tovarning yuvilishi tovar sahifasida, ma'lumotlar qatorida yoziladi.",
+    parts: list([
+      ["Avval yorliqqa qarang", "Kiyimning ichidagi yorliqda yuvish harorati va dazmollash belgilari bor. Maslahatlarimiz yorliqdagidan farq qilsa, yorliqqa amal qiling."],
+      ["Ranglarini ajrating", "Oq, rangli va to'q kiyimlarni alohida yuving. To'q rangli yangi kiyimni birinchi marta albatta alohida yuving."],
+      ["Teskarisini ag'daring", "Gulli va to'q rangli kiyimni teskari ag'darib, tugma va zanjirini yopib yuvsangiz, rangi uzoqroq saqlanadi."],
+      ["Trikotaj", "Iliq emas, salqin suvda, burab siqmasdan yuving. Osmang, tekis joyga yozib quriting, aks holda cho'ziladi."],
+      ["Bolalar kiyimi", "Yangi kiyimni birinchi kiydirishdan oldin yuving va yaxshilab chaying."],
+      ["Dog' tushsa", "Dog'ni qurishini kutmasdan salqin suvda yuving. Dog' ketkazuvchini avval ko'rinmaydigan joyida sinab ko'ring."],
+    ]),
   },
   almashtirish: {
     name: "Almashtirish va qaytarish", path: "/almashtirish", kind: "fixed", labels: ["1-qadam", "2-qadam", "3-qadam", "Shartlar", "Pul qaytarish"], help: "Birinchi uchtasi qadamlar, keyingi ikkitasi shartlar. {kun} o'rniga almashtirish muddati chiqadi.",

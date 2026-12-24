@@ -2,6 +2,7 @@ import type { Dictionary } from "./core";
 
 /** Serverdan xaridorga qaytadigan xabarlar. {…} o'rnida har xil son yoki nom keladi */
 export const MESSAGES = {
+  "Saytni yangilayapmiz. Birozdan keyin buyurtma bering, savatingiz saqlanib turibdi": ["Мы обновляем сайт. Оформите заказ чуть позже, корзина сохранена", "We are updating the site. Please order a little later, your cart is saved"],
   "Surat tanlang": ["Выберите фото", "Choose a photo"],
   "Surat juda katta. Boshqasini tanlang": ["Фото слишком большое. Выберите другое", "The photo is too large. Choose another one"],
   "Juda ko'p qidirdingiz. Birozdan keyin urining": ["Слишком много запросов. Попробуйте чуть позже", "Too many searches. Try again a little later"],

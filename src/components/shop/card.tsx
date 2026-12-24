@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { discount, isNew } from "@/lib/filters";
 import type { Card } from "@/server/catalog";
 import { CardPhotos } from "./card-photos";
 import { AddButton, LikeButton, QuickSizes } from "./buttons";
@@ -7,17 +8,12 @@ import { Price } from "./price";
 import { Rail } from "./rail";
 import { Rating } from "./stars";
 
-export const discount = (c: { price: number; regularPrice: number }) => Math.round((1 - c.price / c.regularPrice) * 100);
-
 export const swatchStyle = (swatch: string | null | undefined) => ({ "--swatch": swatch ?? "#ccc" }) as CSSProperties;
-
-const NEW_FOR_MS = 30 * 86_400_000;
 
 const leftInStores = (card: Card) => card.variants.reduce((sum, v) => sum + Object.values(v.stores).reduce((a, b) => a + b, 0), 0);
 
 export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean }) {
   const alt = [card.name, card.color?.name.toLowerCase()].filter(Boolean).join(", ");
-  const isNew = Date.now() - card.publishedAt < NEW_FOR_MS;
   const options = card.variants.map(({ id, label, available }) => ({ id, label, available }));
   const left = showLeft ? leftInStores(card) : 0;
   return (
@@ -26,7 +22,7 @@ export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean
         <Link href={card.href} tabIndex={-1} aria-hidden="true">
           <CardPhotos photos={card.photos.slice(0, 3)} cutout={card.cutout} alt={alt} />
         </Link>
-        {card.onSale ? <span className="badge">−{discount(card)}%</span> : isNew && <span className="badge new"><Say k="Yangi#tovar" /></span>}
+        {card.onSale ? <span className="badge">−{discount(card)}%</span> : isNew(card) && <span className="badge new"><Say k="Yangi#tovar" /></span>}
         <LikeButton cardKey={card.key} name={card.name} />
         <QuickSizes name={card.name} variants={options} />
       </div>

@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
 import { activeCount, applyFilters, buildFacets, parseFilters, type SearchParams } from "@/lib/filters";
+import { faqPage } from "@/lib/seo";
 import { mySizes } from "@/lib/prefs";
-import { getAllCards, popular, type Card } from "@/server/catalog";
+import { getAllCards, getStores, popular, type Card } from "@/server/catalog";
+import { listingFaq } from "@/server/faq";
 import { getPrefs } from "@/server/prefs";
 import { Icon } from "../icon";
 import { CardGrid, CardRail } from "./card";
 import { ActiveFilters, ClearFilters, FilterButton, FilterPanel, SortSelect } from "./filters";
+import { Answers } from "./faq-list";
+import { JsonLd } from "./json-ld";
 import { SeenRow } from "./seen";
 import { Link } from "./i18n";
 import { getT } from "@/server/i18n";
@@ -27,7 +31,7 @@ export async function PopularRail({ title, except = [] }: { title?: string; exce
 }
 
 /** Katalog, chegirmalar, to'plam va qidiruv natijasi uchun umumiy sahifa */
-export async function Listing({ title, cards, params, tabs = [], emptyText, about, intro }: {
+export async function Listing({ title, cards, params, tabs = [], emptyText, about, intro, faq = false }: {
   title: string;
   cards: Card[];
   params: SearchParams;
@@ -37,14 +41,17 @@ export async function Listing({ title, cards, params, tabs = [], emptyText, abou
   about?: string;
   /** Sarlavha o'rniga chiqadigan katta qism */
   intro?: ReactNode;
+  /** Bo'lim ostida narx, razmer va do'konlar haqida savol-javob */
+  faq?: boolean;
 }) {
   const t = await getT();
-  const prefs = await getPrefs();
+  const [prefs, stores] = await Promise.all([getPrefs(), getStores()]);
   const filters = parseFilters(params, mySizes(prefs));
   const shown = applyFilters(cards, filters);
   const count = activeCount(filters);
-  const found = buildFacets(cards, filters);
+  const found = buildFacets(cards, filters, stores);
   const facets = { ...found, prices: found.prices.map((p) => ({ ...p, name: t(p.name) })) };
+  const questions = faq ? await listingFaq(t, title, cards, stores) : [];
   const panel = { facets, filters, prefs };
   return (
     <>
@@ -82,6 +89,13 @@ export async function Listing({ title, cards, params, tabs = [], emptyText, abou
         )}
       </div>
       {about && <section className="wrap section about"><div><h2>{title}</h2><p className="text">{about}</p></div></section>}
+      {questions.length > 0 && (
+        <section className="wrap section">
+          <JsonLd data={faqPage(questions)} />
+          <div className="section-head"><h2>{t("Savol va javoblar")}</h2><Link className="link" href="/savollar">{t("Hammasi")} <Icon name="right" /></Link></div>
+          <Answers list={questions} />
+        </section>
+      )}
       {shown.length < FEW && <PopularRail except={shown.map((c) => c.productId)} />}
       <SeenRow />
     </>

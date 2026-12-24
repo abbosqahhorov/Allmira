@@ -1,6 +1,8 @@
+import { Answers } from "@/components/shop/faq-list";
 import { InfoPage } from "@/components/shop/page";
 import { SizeFinder } from "@/components/shop/size-finder";
 import { ageText, BABY_SIZES, CHILD_SIZES, WOMEN_SIZES } from "@/lib/sizes";
+import { faqTopic } from "@/server/faq";
 import { pageMeta } from "@/server/seo";
 import { getT } from "@/server/i18n";
 
@@ -27,6 +29,7 @@ const HOW = [
 
 export default async function SizesPage() {
   const t = await getT();
+  const questions = await faqTopic("Razmer");
   return (
     <InfoPage title={t("Razmer jadvali")}>
       <div className="info-columns">
@@ -44,6 +47,7 @@ export default async function SizesPage() {
           <SizeFinder group="child" options={[...BABY_SIZES, ...CHILD_SIZES].map((s, id) => ({ id, label: s.size, available: 1 }))} />
         </section>
       </div>
+      {questions.length > 0 && <section><h2>{t("Savol va javoblar")}</h2><Answers list={questions} /></section>}
     </InfoPage>
   );
 }

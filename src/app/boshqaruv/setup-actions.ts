@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { UserError } from "@/lib/errors";
 import { OTHER_LANGS } from "@/lib/i18n/core";
 import type { Actor } from "@/server/actor";
 import { createAttribute, deleteBrand, deleteValue, moveValue, saveBrand, saveValue, setCategoryAttributes, type AttributeRole } from "@/server/attributes";
+import { closeSite, openSite, PASS_COOKIE } from "@/server/closed";
 import { saveLateMinutes } from "@/server/lateness";
 import { addVariants, changeCompanion, saveDetails, setVariantActive } from "@/server/product-setup";
 import { saveSearchCodes } from "@/server/seo";
@@ -117,6 +119,17 @@ export async function changeTranslations(_: FormResult, form: FormData) {
     });
     await saveTranslations(actor, rows);
     return "Saqlandi";
+  });
+}
+
+/** Saytni texnik ishlar uchun yopish va ochish. Yopgan brauzer saytni ko'raveradi */
+export async function changeClosing(_: FormResult, form: FormData) {
+  return run(async (actor) => {
+    const jar = await cookies();
+    if (text(form, "action") === "open") { await openSite(actor); jar.delete(PASS_COOKIE); return "Sayt ochildi"; }
+    const pass = await closeSite(actor, text(form, "until"));
+    jar.set(PASS_COOKIE, pass, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && process.env.SITE_URL?.startsWith("https:"), path: "/", maxAge: 30 * 86_400 });
+    return "Sayt yopildi";
   });
 }
 
