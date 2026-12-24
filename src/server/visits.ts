@@ -155,7 +155,7 @@ export async function visitReport({ from, to }: Period) {
     days: list, visitors: list.reduce((a, d) => a + d.visitors, 0), pages: list.reduce((a, d) => a + d.pages, 0), orders: Number(orders!.n),
     devices: device as { name: Device; value: number; ordered: number }[], languages: lang, sources: source,
     steps: { product: Number(steps!.saw), cart: Number(steps!.cart), checkout: Number(steps!.checkout), ordered: Number(steps!.ordered) },
-    searches: queries.slice(0, 15), missed: queries.filter((q) => q.missed > 0).sort((a, b) => b.missed - a.missed).slice(0, 15),
+    words: queries, searches: queries.slice(0, 15), missed: queries.filter((q) => q.missed > 0).sort((a, b) => b.missed - a.missed).slice(0, 15),
     top: pages.rows.map((p) => ({ name: PAGES[p.page] ?? p.page, value: Number(p.n) })),
     products: viewed.rows.map((p) => ({ id: p.id, name: p.name, views: Number(p.n ?? 0), carts: Number(p.carts), likes: Number(p.likes), orders: Number(p.orders) })),
   };

@@ -68,6 +68,10 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Boshqaruvdagi har bir o'zgarish `audit_log`ga yoziladi, eski va yangi qiymat bilan (`src/server/changes.ts`). Kirishlar qurilma nomi va IP bilan yoziladi, xato urinishlar ham. Ko'rish: `/boshqaruv/tarix`.
 - Tashriflar `visits` va `page_views`da, qidiruvlar `searches`da faqat son bo'lib turadi. Odam kunlik maxfiy son bilan yasalgan iz orqali bir marta sanaladi, IP, ism va telefon yozilmaydi, 400 kundan keyin o'chadi. Ko'rish: `/boshqaruv/tashriflar`.
 
+## Hisobot
+
+`src/server/analytics.ts` har bo'lim uchun ko'rsatkich va jadvallarni tayyorlaydi, `/boshqaruv/hisobot` va Excel fayli (`report-file.ts`) aynan shuni ko'rsatadi. Yangi jadval qo'shilsa, ikkalasida ham chiqadi. Oldingi davr: bevosita undan oldingi shuncha kun.
+
 ## Surat bo'yicha qidiruv
 
 Tashqi xizmatsiz ishlaydi: suratdagi kiyimning rangi va umumiy shakli solishtiriladi (`src/lib/photo-features.ts`). Kiyim turini tanimaydi, shuning uchun xaridor bo'limni o'zi tanlay oladi. Yangi suratlar yuklanganda hisoblanadi, eskilari uchun `npm run photos:index`. Xaridor surati saqlanmaydi.

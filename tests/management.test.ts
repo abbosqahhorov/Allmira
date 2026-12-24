@@ -7,7 +7,8 @@ import { acceptCash, courierOwes } from "@/server/cash";
 import { createCategory, listDiscounts, removeDiscount, reprice, saveZone } from "@/server/marketing";
 import { assignCourier, changeStatus, quoteCart } from "@/server/orders";
 import { createStaff, resetPassword, setStaffActive, updateStaff } from "@/server/people";
-import { lastDays, salesByDay, salesByStore, sumSales, topProducts } from "@/server/reports";
+import { buildSection } from "@/server/analytics";
+import { lastDays, salesByDay, sumSales } from "@/server/reports";
 import { deliver, fixture, order, receive, type Fixture } from "./helpers";
 
 let f: Fixture;
@@ -103,8 +104,8 @@ describe("hisobot", () => {
     expect(days).toHaveLength(7);
     expect(days.at(-1)).toMatchObject({ day: tashkentDay(), revenue: 240_000, cost: 160_000, orders: 1 });
     expect(sumSales(days)).toEqual({ revenue: 240_000, cost: 160_000, orders: 1 });
-    expect(await salesByStore(week)).toEqual([{ name: "A", revenue: 240_000 }, { name: "B", revenue: 0 }]);
-    expect((await topProducts(week))[0]).toMatchObject({ name: "Ko'ylak", qty: 2 });
+    expect((await buildSection("savdo", week)).tables[0]!.rows.map((r) => r.slice(0, 2))).toEqual([["A", 240_000], ["B", 0]]);
+    expect((await buildSection("tovarlar", week)).tables[0]!.rows[0]!.slice(0, 2)).toEqual(["Ko'ylak", 2]);
   });
 });
 

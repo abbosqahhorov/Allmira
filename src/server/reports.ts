@@ -6,7 +6,7 @@ import { addDays, tashkentDay } from "@/lib/format";
  * Savdo: topshirilgan tovarlar puli, topshirilgan kuni bo'yicha. Yetkazish puli kirmaydi.
  * Almashtirishdagi farq va qaytgan pul almashtirish tugagan kuni yoziladi (orderProfit bilan bir xil qoida).
  */
-const ledger = sql`(
+export const ledger = sql`(
   select o.status_at as at, i.store_id, o.id as order_id, i.line_total as revenue, coalesce(i.cost_total, 0) as cost
   from order_items i join orders o on o.id = i.order_id
   where o.status = 'delivered' and i.exchange_id is null
@@ -20,10 +20,10 @@ const ledger = sql`(
 export type Period = { from: string; to: string };
 export const lastDays = (n: number): Period => { const to = tashkentDay(); return { from: addDays(to, 1 - n), to }; };
 
-const between = (column: SQL, { from, to }: Period) =>
+export const between = (column: SQL, { from, to }: Period) =>
   sql`${column} >= ${`${from}T00:00:00+05:00`}::timestamptz and ${column} < ${`${addDays(to, 1)}T00:00:00+05:00`}::timestamptz`;
 
-const rows = async <T extends Record<string, unknown>>(query: SQL) => (await db.execute<T>(query)).rows;
+export const rows = async <T extends Record<string, unknown>>(query: SQL) => (await db.execute<T>(query)).rows;
 
 export type DaySales = { day: string; revenue: number; cost: number; orders: number };
 
@@ -44,21 +44,6 @@ export const sumSales = (days: DaySales[]) => days.reduce(
   (a, d) => ({ revenue: a.revenue + d.revenue, cost: a.cost + d.cost, orders: a.orders + d.orders }),
   { revenue: 0, cost: 0, orders: 0 },
 );
-
-export const salesByStore = async (period: Period) =>
-  (await rows<{ name: string; revenue: string }>(sql`
-    select s.name, coalesce(sum(l.revenue), 0) as revenue
-    from stores s left join ${ledger} l on l.store_id = s.id and ${between(sql`l.at`, period)}
-    group by s.id order by revenue desc, s.sort`)).map((r) => ({ name: r.name, revenue: Number(r.revenue) }));
-
-export const topProducts = async (period: Period, limit = 8) =>
-  (await rows<{ id: number; name: string; qty: string; revenue: string }>(sql`
-    select p.id, p.name, sum(i.qty) as qty, sum(i.line_total) as revenue
-    from order_items i join orders o on o.id = i.order_id
-    join product_variants v on v.id = i.variant_id join products p on p.id = v.product_id
-    where o.status = 'delivered' and i.exchange_id is null and ${between(sql`o.status_at`, period)}
-    group by p.id order by sum(i.qty) desc, sum(i.line_total) desc limit ${limit}`))
-    .map((r) => ({ id: r.id, name: r.name, qty: Number(r.qty), revenue: Number(r.revenue) }));
 
 export const courierResults = async (period: Period) =>
   (await rows<{ name: string; delivered: string; failed: string; minutes: string | null }>(sql`
@@ -90,8 +75,8 @@ export const slowProducts = async (limit = 8) =>
     .sort((a, b) => b.days - a.days)
     .slice(0, limit);
 
-export const failReasons = async (period: Period) =>
+export const failReasons = async (period: Period, limit = 6) =>
   (await rows<{ reason: string; n: string }>(sql`
     select e.note as reason, count(*) as n from order_events e
     where e.status = 'failed' and e.note <> '' and e.note not like 'Qaytgan tovar%' and e.note not like 'Kuryer: %' and ${between(sql`e.created_at`, period)}
-    group by 1 order by 2 desc limit 6`)).map((r) => ({ reason: r.reason, n: Number(r.n) }));
+    group by 1 order by 2 desc limit ${limit}`)).map((r) => ({ reason: r.reason, n: Number(r.n) }));

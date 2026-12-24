@@ -195,6 +195,18 @@ form:has(> .plain) { display: grid; gap: 12px; }
 .kpis b { display: block; font-size: 27px; line-height: 1.35; letter-spacing: -0.02em; }
 .kpis small { font-size: 14px; color: var(--muted); }
 .kpis .bad b { color: var(--sale); }
+.kpis.wrap { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.change em { font-style: normal; font-weight: 600; }
+.change .good { color: var(--ok); }
+.change .bad, .table .minus { color: var(--sale); }
+.period { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--gap); }
+.period form { align-items: end; }
+.period label span { display: block; font-size: 14px; color: var(--muted); padding-bottom: 4px; }
+.period input[type="date"] { min-height: 50px; padding: 0 14px; border-radius: 11px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--field-line); }
+.halves > .whole { grid-column: 1 / -1; }
+.halves:has(.report) { grid-auto-flow: dense; }
+.scroll { overflow-x: auto; }
+.share { display: block; height: 5px; margin-top: 6px; border-radius: 3px; background: #a797dc; }
 .bars { display: flex; gap: 8px; height: 230px; }
 .bars > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .bars i { width: min(54px, 74%); border-radius: 4px 4px 0 0; background: #a797dc; }
@@ -350,6 +362,7 @@ details[open] > summary { margin-bottom: 12px; }
   .person-head > div { flex: 1 0 calc(100% - 52px); }
   .person-head > .status { margin-left: 52px; }
   .panel form .inline:has([type="file"]) { flex-wrap: wrap; }
+  .report.cards td:first-child { display: block; text-align: left; }
   .panel form .inline:has([type="file"]) > :last-child:is(.button) { width: 100%; }
   .panel form .inline .field:has([type="file"]) { flex: 1 0 100%; }
   .cards .wide { justify-content: flex-start; text-align: left; }

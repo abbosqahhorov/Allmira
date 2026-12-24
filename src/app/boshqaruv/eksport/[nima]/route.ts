@@ -2,7 +2,8 @@ import { formatPhone, ORDER_STATUS, PAYMENT_METHOD, tashkentDay } from "@/lib/fo
 import { listOrders } from "@/server/admin-orders";
 import { sampleFile } from "@/server/import";
 import { listCustomers } from "@/server/people";
-import { lastDays, salesByDay } from "@/server/reports";
+import { buildSection, readPeriod, SECTIONS, type SectionId } from "@/server/analytics";
+import { reportFile } from "@/server/report-file";
 import { currentStaff } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
@@ -14,6 +15,11 @@ const cell = (value: Cell) => (typeof value === "number" ? String(value) : `"${(
 /** Excel o'zbek va rus tilida ustunni nuqtali vergul bilan ajratadi */
 const csv = (rows: Cell[][]) => `\uFEFF${rows.map((r) => r.map(cell).join(";")).join("\r\n")}\r\n`;
 
+const xlsx = (name: string) => ({
+  "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "content-disposition": `attachment; filename="${name}.xlsx"`, "cache-control": "no-store",
+});
+
 export async function GET(request: Request, { params }: { params: Promise<{ nima: string }> }) {
   const actor = await currentStaff();
   if (!actor) return Response.redirect(new URL("/boshqaruv/kirish", request.url));
@@ -21,11 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ nima
   const owner = actor.role === "owner";
   if (nima === "namuna" && owner) {
     return new Response(await sampleFile(), {
-      headers: {
-        "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "content-disposition": 'attachment; filename="allmira-tovarlar-namuna.xlsx"',
-        "cache-control": "no-store",
-      },
+      headers: xlsx("allmira-tovarlar-namuna"),
     });
   }
   const t = await getT(), head = (...names: string[]) => names.map(t.say);
@@ -43,8 +45,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ nima
     const customers = await listCustomers("", 50_000);
     rows = [head("Mijoz", "Telefon", "Buyurtmalar", "Olgan tovarlari, so'm", "Izoh"), ...customers.map((c) => [c.name, formatPhone(c.phone).slice(1), c.orders, c.spent, c.note])];
   } else if (nima === "hisobot" && owner) {
-    const days = await salesByDay(lastDays(new URL(request.url).searchParams.get("kun") === "30" ? 30 : 7));
-    rows = [head("Kun", "Buyurtmalar", "Savdo, so'm", "Olingan narxi, so'm", "Foyda, so'm"), ...days.map((d) => [d.day, d.orders, d.revenue, d.cost, d.revenue - d.cost])];
+    const query = Object.fromEntries(new URL(request.url).searchParams), { period } = readPeriod(query);
+    const all = Object.keys(SECTIONS) as SectionId[], one = all.find((id) => id === query.bolim);
+    const picked = one ? [one] : all, sections = [];
+    // Navbat bilan: bazaga bir paytda o'nlab so'rov yuborilmaydi
+    for (const id of picked) sections.push({ name: SECTIONS[id], ...(await buildSection(id, period)) });
+    return new Response(await reportFile(t, period, sections), { headers: xlsx(`allmira-hisobot-${one ?? "hammasi"}-${period.from}-${period.to}`) });
   } else {
     return new Response(t("Topilmadi"), { status: 404 });
   }

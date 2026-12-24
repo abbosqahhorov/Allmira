@@ -1,59 +1,61 @@
-import Image from "next/image";
 import Link from "next/link";
-import { DayBars, Kpis, Meter } from "@/components/admin/charts";
-import { formatDuration, formatMillion } from "@/lib/format";
-import { listAds } from "@/server/marketing";
-import { courierResults, lastDays, salesByDay, salesByStore, slowProducts, sumSales, topProducts } from "@/server/reports";
+import { Bars, Compared, DayBars, ReportTable } from "@/components/admin/charts";
+import { formatMillion, tashkentDay } from "@/lib/format";
+import { buildSection, daysIn, PRESETS, previous, readPeriod, SECTIONS, type SectionId } from "@/server/analytics";
+import type { DaySales } from "@/server/reports";
 import { requireStaff } from "@/server/session";
-import { getT } from "@/server/staff-i18n";
+import { getT, type StaffT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Hisobot") });
 
-export default async function ReportPage({ searchParams }: { searchParams: Promise<{ kun?: string }> }) {
+type Query = { bolim?: string; kun?: string; dan?: string; gacha?: string };
+/** Shundan uzun davr oylab ko'rsatiladi, kunlik ustunlar juda ingichka bo'lib qoladi */
+const DAILY = 62;
+
+export default async function ReportPage({ searchParams }: { searchParams: Promise<Query> }) {
   const t = await getT();
   await requireStaff("owner");
-  const n = (await searchParams).kun === "30" ? 30 : 7;
-  const period = lastDays(n);
-  const [days, stores, top, couriers, slow, ads] = await Promise.all([
-    salesByDay(period), salesByStore(period), topProducts(period), courierResults(period), slowProducts(), listAds(),
-  ]);
-  const total = sumSales(days);
-  const profit = total.revenue - total.cost;
+  const query = await searchParams;
+  const { period, preset } = readPeriod(query);
+  const section: SectionId = query.bolim && Object.hasOwn(SECTIONS, query.bolim) ? (query.bolim as SectionId) : "savdo";
+  const { kpis, days, tables } = await buildSection(section, period);
+  const when: Record<string, string> = preset ? { kun: String(preset) } : { dan: period.from, gacha: period.to };
+  const to = (over: Record<string, string>) => `?${new URLSearchParams({ ...when, bolim: section, ...over })}`;
+  const before = previous(period);
   return (
     <>
       <div className="page-head">
         <h1>{t("Hisobot")}</h1>
         <div className="buttons">
-          <nav className="segments" aria-label={t("Davr")}>{[7, 30].map((d) => <Link key={d} href={`?kun=${d}`} aria-current={d === n ? "page" : undefined}>{t("{n} kun", { n: d })}</Link>)}</nav>
-          <a className="button soft" href={`/boshqaruv/eksport/hisobot?kun=${n}`} download>{t("Excel'ga olish")}</a>
+          <a className="button soft" href={`/boshqaruv/eksport/hisobot${to({})}`} download>{t("Excel'ga olish")}</a>
+          <a className="button soft" href={`/boshqaruv/eksport/hisobot${to({ bolim: "hammasi" })}`} download>{t("Hammasini Excel'ga olish")}</a>
         </div>
       </div>
-      <Kpis items={[
-        { name: t("Savdo"), value: t.som(total.revenue), note: t("{n} ta topshirilgan buyurtma, yetkazish puli kirmaydi", { n: total.orders }) },
-        { name: t("Olingan narxi"), value: t.som(total.cost), note: t("Sotilgan tovarlarniki") },
-        { name: t("Foyda"), value: t.som(profit), note: total.revenue > 0 ? t("Savdoning {share}%, faqat egasiga ko'rinadi", { share: Math.round((profit / total.revenue) * 100) }) : t("Faqat egasiga ko'rinadi") },
-      ]} />
-      <section className="panel"><h2>{t("Kunlik savdo, million so'm")}</h2><DayBars days={days} /></section>
-      <div className="halves">
-        <section className="panel"><h2>{t("Eng ko'p sotilgan")}</h2><Meter rows={top.map((p) => ({ name: p.name, value: p.qty, href: `/boshqaruv/tovarlar/${p.id}` }))} format={(n) => t("{n} ta", { n })} empty={t("Bu davrda savdo bo'lmagan.")} /></section>
-        <section className="panel"><h2>{t("Do'konlar, million so'm")}</h2><Meter rows={stores.map((s) => ({ name: s.name, value: s.revenue }))} format={formatMillion} empty={t("Bu davrda savdo bo'lmagan.")} /></section>
-        <section className="panel">
-          <h2>{t("Kuryerlar")}</h2>
-          {couriers.length ? (
-            <table className="table flat">
-              <thead><tr><th>{t("Kuryer")}</th><th className="number">{t("Topshirdi")}</th><th className="number">{t("Bo'lmadi")}</th><th className="number">{t("O'rtacha vaqt")}</th></tr></thead>
-              <tbody>{couriers.map((c) => <tr key={c.name}><td><b>{c.name}</b></td><td className="number">{t("{n} ta", { n: c.delivered })}</td><td className="number">{t("{n} ta", { n: c.failed })}</td><td className="number">{t.say(formatDuration(c.minutes))}</td></tr>)}</tbody>
-            </table>
-          ) : <p className="muted">{t("Bu davrda yetkazish bo'lmagan.")}</p>}
-        </section>
-        <section className="panel">
-          <h2>{t("Turib qolgan tovar")}</h2>
-          {slow.length ? (
-            <ul className="lines">{slow.map((p) => <li key={p.id}>{p.image ? <Image className="thumb" src={p.image} alt="" width={112} height={136} /> : <span className="thumb" />}<Link href={`/boshqaruv/tovarlar/${p.id}`}><b>{p.name}</b><div className="muted">{t("{n} kundan beri sotilmagan", { n: p.days })}</div></Link><span>{t("{n} ta", { n: p.qty })}</span></li>)}</ul>
-          ) : <p className="muted">{t("30 kundan ortiq sotilmay turgan tovar yo'q.")}</p>}
-        </section>
+      <nav className="segments wrap-row" aria-label={t("Bo'lim")}>{Object.entries(SECTIONS).map(([id, name]) => <Link key={id} href={to({ bolim: id })} aria-current={id === section ? "page" : undefined}>{t.say(name)}</Link>)}</nav>
+      <div className="period">
+        <nav className="segments" aria-label={t("Davr")}>{PRESETS.map((d) => <Link key={d} href={`?${new URLSearchParams({ kun: String(d), bolim: section })}`} aria-current={d === preset ? "page" : undefined}>{d === 365 ? t("1 yil") : t("{n} kun", { n: d })}</Link>)}</nav>
+        <form className="buttons">
+          <input type="hidden" name="bolim" value={section} />
+          <label><span>{t("Boshlanishi")}</span><input type="date" name="dan" required max={tashkentDay()} defaultValue={period.from} /></label>
+          <label><span>{t("Tugashi")}</span><input type="date" name="gacha" required max={tashkentDay()} defaultValue={period.to} /></label>
+          <button className="button soft">{t("Ko'rsatish")}</button>
+        </form>
       </div>
-      {ads.length > 0 && <section className="panel"><div className="panel-head"><h2>{t("Reklamadan savdo, million so'm")}</h2><Link className="link" href="/boshqaruv/reklama">{t("Reklama")}</Link></div><Meter rows={ads.map((a) => ({ name: a.ad.name, value: a.revenue }))} format={formatMillion} empty={t("Reklamadan hali savdo bo'lmagan.")} /></section>}
+      <p className="muted">{t("{from} – {to}. Oldingi {n} kun bilan solishtirilgan: {before} – {until}.", { from: t.day(period.from), to: t.day(period.to), n: daysIn(period), before: t.day(before.from), until: t.day(before.to) })}</p>
+      <Compared t={t} items={kpis} />
+      {days && (days.length <= DAILY
+        ? <section className="panel"><h2>{t("Kunlik savdo, million so'm")}</h2><DayBars days={days} /></section>
+        : <section className="panel"><h2>{t("Oylik savdo, million so'm")}</h2><Months t={t} days={days} /></section>)}
+      <div className="halves">{tables.map((table) => <ReportTable key={table.title} t={t} table={table} wide={table.columns.length > 5} />)}</div>
     </>
   );
+}
+
+function Months({ t, days }: { t: StaffT; days: DaySales[] }) {
+  const months = [...Map.groupBy(days, (d) => d.day.slice(0, 7))].map(([month, list]) => ({ month, revenue: list.reduce((sum, d) => sum + d.revenue, 0), orders: list.reduce((sum, d) => sum + d.orders, 0) }));
+  return <Bars days={months.map((m) => {
+    // "1-dekabr" dan faqat oy nomi olinadi
+    const name = t.day(`${m.month}-01`).replace(/[\d-]+|^\s+|\s+$/g, "").trim();
+    return { day: m.month, value: m.revenue, text: formatMillion(m.revenue), tick: name.slice(0, 3), label: t("{day}: {sum} million so'm", { day: name, sum: formatMillion(m.revenue) }), title: t("{day}: {som}, {n} ta buyurtma", { day: name, som: t.som(m.revenue), n: m.orders }) };
+  })} />;
 }
