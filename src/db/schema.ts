@@ -377,6 +377,27 @@ export const customers = pgTable("customers", {
   createdAt: createdAt(),
 });
 
+/** Xaridorning kabinetga kirishi. Cookie'dagi tokenning izi saqlanadi */
+export const customerSessions = pgTable("customer_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+  expiresAt: at("expires_at").notNull(),
+}, (t) => [index("customer_sessions_customer_idx").on(t.customerId)]);
+
+/** Boshlangan kirish: havola ochilgan brauzer, uni botda ochgan odam va unga yuborilgan kod */
+export const customerLogins = pgTable("customer_logins", {
+  id: id(),
+  browserHash: text("browser_hash").notNull().unique(),
+  startCode: text("start_code").notNull().unique(),
+  telegramId: text("telegram_id"),
+  customerId: integer("customer_id").references(() => customers.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash"),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt: createdAt(),
+  expiresAt: at("expires_at").notNull(),
+}, (t) => [index("customer_logins_telegram_idx").on(t.telegramId)]);
+
 export const customerAddresses = pgTable("customer_addresses", {
   id: id(),
   customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),

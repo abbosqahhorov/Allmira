@@ -4,20 +4,22 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ZodError, type z } from "zod";
 import { db } from "@/db";
-import { orderItems, orders } from "@/db/schema";
+import { orders } from "@/db/schema";
 import { AD_COOKIE } from "@/lib/ads";
 import { UserError } from "@/lib/errors";
 import type { ExchangeRequest } from "@/lib/exchange";
 import { normalizePhone, normalizeSearch } from "@/lib/format";
 import { alertExchange, alertNewOrder } from "@/server/alerts";
 import { getAllCards, getCategories, getCompanions, oneEach, popular, searchCards } from "@/server/catalog";
+import { currentCustomer } from "@/server/customer-session";
 import { cancelOwnExchange, requestExchange } from "@/server/exchanges";
 import { applyForJob, askQuestion, askRestock, sendContact } from "@/server/inquiries";
 import { recordEvent, withinLimit } from "@/server/limits";
 import { checkoutSchema, placeOrder, quoteCart, type CartLine } from "@/server/orders";
+import { listMyOrders } from "@/server/my-orders";
 import { findByPhoto, indexPhotos } from "@/server/photo-search";
 import { clientIp } from "@/server/request";
 import { writeReview } from "@/server/reviews";
@@ -82,19 +84,7 @@ export async function getAdded(variantId: number) {
 }
 
 export async function getMyOrders(tokens: string[]) {
-  const own = tokens.map(String).filter((t) => TOKEN.test(t)).slice(0, 30);
-  if (!own.length) return [];
-  return db
-    .select({
-      token: orders.token, id: orders.id, status: orders.status, total: orders.total, createdAt: orders.createdAt, pickup: sql<boolean>`${orders.deliveryType} = 'pickup'`,
-      items: sql<{ name: string; image: string | null }[]>`(
-        select coalesce(json_agg(json_build_object('name', i.product_name, 'image', i.image) order by i.id), '[]'::json)
-        from ${orderItems} i where i.order_id = orders.id and i.exchange_id is null
-      )`,
-    })
-    .from(orders)
-    .where(inArray(orders.token, own))
-    .orderBy(desc(orders.id));
+  return listMyOrders(tokens.map(String).filter((t) => TOKEN.test(t)).slice(0, 30), (await currentCustomer())?.id ?? null);
 }
 export type MyOrder = Awaited<ReturnType<typeof getMyOrders>>[number];
 

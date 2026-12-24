@@ -9,7 +9,7 @@ import { alertCount, alertMissing } from "@/server/alerts";
 import { addCountItem, approveCount, cancelCount, recount, saveCount, startCount } from "@/server/counts";
 import { approveExchange, completeExchange, rejectExchange, requestExchange } from "@/server/exchanges";
 import { requireStaff } from "@/server/session";
-import { connectBot, disconnectBot, findGroup } from "@/server/telegram";
+import { connectBot, disconnectBot, linkGroup } from "@/server/telegram";
 import { acceptTransfer, cancelTransfer, createTransfer } from "@/server/transfers";
 import { attempt, text, wholeNumber, type FormResult } from "./form-tools";
 
@@ -147,9 +147,9 @@ export async function updateTelegram(_: FormResult, form: FormData): Promise<For
   const result = await attempt(async () => {
     switch (text(form, "action")) {
       case "connect":
-        return `@${await connectBot(actor, text(form, "token"))} ulandi. Endi uni guruhga qo'shing`;
+        return `@${await connectBot(actor, text(form, "token"))} ulandi`;
       case "group":
-        return `“${await findGroup(actor)}” guruhi ulandi, sinov xabari yuborildi`;
+        return `“${await linkGroup(actor, text(form, "chatId"))}” guruhi ulandi, sinov xabari yuborildi`;
       case "disconnect":
         await disconnectBot(actor);
         return "Telegram uzildi";

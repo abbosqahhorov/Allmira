@@ -325,6 +325,16 @@ dialog.catalog-menu { margin: 110px auto auto; width: min(1160px, calc(100% - 40
 .account > aside > a:hover { background: var(--bg); }
 .account > aside > [aria-current] { background: var(--tint); color: var(--accent-dark); }
 .account > aside .icon { width: 20px; }
+.sign-in-card { display: flex; align-items: center; gap: 16px; }
+.sign-in-card > .icon { width: 28px; height: 28px; flex: none; color: var(--accent); }
+.sign-in-card span { flex: 1; font-size: 15px; color: var(--muted); }
+.sign-in-card b { display: block; font-size: 17px; color: var(--ink); }
+.sign-in { display: grid; gap: 26px; margin: 0 0 18px; padding: 0; list-style: none; counter-reset: step; }
+.sign-in li { position: relative; display: grid; gap: 8px; justify-items: start; padding-left: 48px; counter-increment: step; }
+.sign-in li::before { content: counter(step); position: absolute; left: 0; top: -4px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--tint); color: var(--accent-dark); font-weight: 700; }
+.sign-in li > b { font-size: 17px; }
+.sign-in-code { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.sign-in-code input { width: 220px; font-size: 20px; letter-spacing: .15em; }
 .account-back { display: none; }
 .account .panel h2 { font-size: 21px; padding-bottom: 8px; }
 .active-order { display: flex; align-items: center; gap: 16px; padding: 20px 24px; border-radius: var(--radius); background: var(--deep); color: #fff; }
@@ -381,6 +391,9 @@ dialog.catalog-menu { margin: 110px auto auto; width: min(1160px, calc(100% - 40
 @media (max-width: 1000px) {
   .account { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .account > aside { display: none; }
+  .sign-in-card { flex-wrap: wrap; }
+  .sign-in-card span { flex-basis: 60%; }
+  .sign-in-card .button { width: 100%; }
   .account-back { display: inline-flex; justify-self: start; }
 }
 @media (max-width: 820px) {

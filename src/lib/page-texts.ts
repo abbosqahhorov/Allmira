@@ -107,7 +107,7 @@ export const PAGE_TEXTS = {
   maxfiylik: {
     name: "Shaxsiy ma'lumotlar", path: "/maxfiylik", kind: "list", legal: true, help: "Rasmiy hujjat. Sayt haqiqatda nima yig'sa, shu yozilsin.",
     parts: list([
-      ["Nimalarni yig'amiz", "Buyurtma uchun ism, telefon, yetkazish manzili va buyurtmalar tarixi. Savol, sharh yoki xabar yozsangiz, uning matni."],
+      ["Nimalarni yig'amiz", "Buyurtma uchun ism, telefon, yetkazish manzili va buyurtmalar tarixi. Savol, sharh yoki xabar yozsangiz, uning matni. Telegram orqali kirsangiz, Telegram'dagi ismingiz, raqamingiz va hisob raqami."],
       ["Nima uchun", "Buyurtmani yetkazish, almashtirish va savolingizga javob berish uchun."],
       ["Kim ko'radi", "Do'kon xodimlari va shu buyurtmani olib boradigan kuryer. Kuryer faqat o'ziga berilgan buyurtmalarni ko'radi."],
       ["Qurilmangizda turadigani", "Savat, sevimlilar, ko'rilgan tovarlar, razmerlar, saqlangan manzil va buyurtmalaringiz havolasi shu brauzerda saqlanadi. Reklama havolasidan kirsangiz, qaysi reklama ekani ham yoziladi."],

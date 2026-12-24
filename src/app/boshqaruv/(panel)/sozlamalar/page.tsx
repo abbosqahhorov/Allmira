@@ -19,7 +19,7 @@ export default async function SettingsPage() {
       <div className="halves">
       <section className="panel stack">
         <div className="page-head"><h2>Telegram xabarlari</h2>{telegram?.chatTitle && <span className="status active">Ulangan</span>}</div>
-        <p>Yangi buyurtma, almashtirish so'rovi, ko'chirishdagi farq va tugagan sanoq haqida xodimlar guruhiga xabar keladi.</p>
+        <p>Yangi buyurtma, almashtirish so'rovi, ko'chirishdagi farq va tugagan sanoq haqida xodimlar guruhiga xabar keladi. Xaridor ham shu bot orqali kabinetiga kiradi.</p>
         {!telegram && (
           <>
             <ol className="guide">
@@ -36,12 +36,27 @@ export default async function SettingsPage() {
         )}
         {telegram && (
           <>
-            <p>Bot: <b>@{telegram.bot}</b><br />Guruh: <b>{telegram.chatTitle ?? "hali tanlanmagan"}</b></p>
+            <p>
+              Bot: <a className="link" href={`https://t.me/${telegram.bot}`} target="_blank" rel="noreferrer">@{telegram.bot}</a><br />
+              Guruh: <b>{telegram.chatTitle ?? "hali tanlanmagan"}</b><br />
+              Xaridorning Telegram orqali kirishi: <b>{telegram.login ? "ishlaydi" : "o'chiq"}</b>
+            </p>
             <ActionForm action={updateTelegram}>
               <input type="hidden" name="action" value="group" />
-              <p>Botni xodimlar guruhiga qo'shing, guruhda /start deb yozing, keyin tugmani bosing.</p>
-              <button className={`button ${telegram.chatTitle ? "soft" : ""}`}>{telegram.chatTitle ? "Boshqa guruhga ulash" : "Guruhni topish"}</button>
+              <input type="hidden" name="chatId" value={telegram.seen?.id ?? ""} />
+              <p>{telegram.seen
+                ? <>Bot “{telegram.seen.title}” guruhiga qo'shildi. Bu xodimlar guruhi bo'lsa, tugmani bosing.</>
+                : <>{telegram.chatTitle ? "Boshqa guruhga o'tkazish uchun" : "Xabar kelishi uchun"} @{telegram.bot} botini xodimlar guruhiga qo'shing, keyin tugmani bosing.</>}</p>
+              <button className={`button ${telegram.chatTitle && !telegram.seen ? "soft" : ""}`}>{telegram.seen ? "Shu guruhni ulash" : "Guruhni topish"}</button>
             </ActionForm>
+            <details>
+              <summary className="link">Kalitni almashtirish</summary>
+              <ActionForm action={updateTelegram} resetOnOk>
+                <input type="hidden" name="action" value="connect" />
+                <label className="field"><span>Yangi bot kaliti</span><input name="token" type="password" autoComplete="off" required /></label>
+                <button className="button">Almashtirish</button>
+              </ActionForm>
+            </details>
             <details>
               <summary className="link">Telegram'ni uzish</summary>
               <ActionForm action={updateTelegram}><input type="hidden" name="action" value="disconnect" /><button className="button danger">Uzish</button></ActionForm>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getMyOrders, type MyOrder } from "@/app/(shop)/actions";
+import { signOut } from "@/app/(shop)/kabinet/kirish/actions";
 import { formatDateTime, formatPhone, formatSom, normalizePhone, ORDER_STATUS } from "@/lib/format";
 import { mySizes, NO_PREFS, type Prefs } from "@/lib/prefs";
 import { Icon, type IconName } from "../icon";
@@ -21,9 +22,12 @@ const MENU: [string, IconName, string][] = [
   ["/kabinet/profil", "filter", "Ma'lumotlarim"],
 ];
 
-export function AccountMenu() {
+export type Account = { name: string; phone: string };
+
+export function AccountMenu({ customer }: { customer: Account | null }) {
   const path = usePathname();
-  const profile = useProfile();
+  const saved = useProfile();
+  const profile = saved ?? customer;
   return (
     <>
       <aside aria-label="Kabinet">
@@ -56,8 +60,8 @@ function useOrders() {
 }
 const FINISHED = ["delivered", "cancelled"];
 
-export function AccountHome({ prefs }: { prefs: Prefs }) {
-  const profile = useProfile();
+export function AccountHome({ prefs, customer, canSignIn }: { prefs: Prefs; customer: Account | null; canSignIn: boolean }) {
+  const profile = useProfile() ?? customer;
   const { orders } = useOrders();
   const favorites = useFavorites().length;
   const addresses = useAddresses().length;
@@ -75,6 +79,13 @@ export function AccountHome({ prefs }: { prefs: Prefs }) {
   return (
     <>
       <h1>{profile ? `Salom, ${profile.name}` : "Kabinet"}</h1>
+      {!customer && canSignIn && (
+        <div className="panel sign-in-card">
+          <Icon name="send" />
+          <span><b>Buyurtmalaringiz hamma qurilmada ko'rinsin</b>Telegram orqali kiring, parol kerak emas.</span>
+          <Link className="button" href="/kabinet/kirish">Kirish</Link>
+        </div>
+      )}
       {active && (
         <Link className="active-order" href={`/buyurtma/${active.token}`}>
           <Icon name="truck" /><span><b>Buyurtma № {active.id}</b>{ORDER_STATUS[active.status]}</span>
@@ -82,7 +93,9 @@ export function AccountHome({ prefs }: { prefs: Prefs }) {
         </Link>
       )}
       <div className="account-tiles">{tiles.map(([href, icon, name, note]) => <Link key={href} href={href}><Icon name={icon} /><b>{name}</b><span>{note}</span></Link>)}</div>
-      <p className="hint"><Icon name="info" /><span>Kabinet shu qurilmada ishlaydi, parol kerak emas. Boshqa qurilmada berilgan buyurtmani raqami va telefoningiz bilan topasiz.</span></p>
+      <p className="hint"><Icon name="info" /><span>{customer
+        ? `${customer.phone} raqamiga yozilgan buyurtmalar kirgan hamma qurilmangizda ko'rinadi. Savat, sevimlilar va manzillar shu qurilmada saqlanadi.`
+        : "Kabinet shu qurilmada ishlaydi, parol kerak emas. Boshqa qurilmada berilgan buyurtmani raqami va telefoningiz bilan topasiz."}</span></p>
     </>
   );
 }
@@ -200,7 +213,7 @@ export function ProfileForm() {
         <h2>Shu qurilmadan chiqish</h2>
         <p className="muted">Ism, manzil, razmerlar, savat, sevimlilar va buyurtmalar ro'yxati shu brauzerdan o'chadi. Berilgan buyurtmalar bekor bo'lmaydi.</p>
         <div className="button-row">
-          {asking && <button type="button" className="button danger" onClick={() => { forgetMe(); storePrefs(NO_PREFS); router.push("/kabinet"); router.refresh(); }}>Ha, o'chirilsin</button>}
+          {asking && <button type="button" className="button danger" onClick={async () => { await signOut(); forgetMe(); storePrefs(NO_PREFS); router.push("/kabinet"); router.refresh(); }}>Ha, o'chirilsin</button>}
           <button type="button" className="button soft" onClick={() => setAsking(!asking)}>{asking ? "Yo'q, qolsin" : "Ma'lumotlarni o'chirish"}</button>
         </div>
       </section>

@@ -2,10 +2,10 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import * as t from "@/db/schema";
-import { getMyOrders } from "@/app/(shop)/actions";
 import { normalizeSearch } from "@/lib/format";
 import { mySizes, readPrefs, writePrefs } from "@/lib/prefs";
 import { askQuestion, askRestock, countInquiries, listRestock, markHandled, sendContact } from "@/server/inquiries";
+import { listMyOrders } from "@/server/my-orders";
 import { answerQuestion, getProductReviews, getPublicQuestions, moderateReview, reviewableItems, writeReview } from "@/server/reviews";
 import { deliver, fixture, order, receive, type Fixture } from "./helpers";
 
@@ -91,5 +91,10 @@ it("qidiruv tutuq belgisini farqlamaydi", () => {
 it("kabinetda buyurtma tovarlari bilan chiqadi", async () => {
   await receive(f.storeA, f.v1, 3, 80_000);
   const { token } = await order(f);
-  expect(await getMyOrders([token, "boshqa"])).toMatchObject([{ token, items: [{ name: "Ko'ylak" }] }]);
+  const mine = [{ token, items: [{ name: "Ko'ylak" }] }];
+  expect(await listMyOrders([token], null)).toMatchObject(mine);
+  // Kirgan xaridor boshqa qurilmada ham ko'radi
+  const [customer] = await db.select().from(t.customers);
+  expect(await listMyOrders([], customer!.id)).toMatchObject(mine);
+  expect(await listMyOrders([], customer!.id + 1)).toEqual([]);
 });

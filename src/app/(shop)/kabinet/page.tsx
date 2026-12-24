@@ -3,14 +3,16 @@ import { CardRail } from "@/components/shop/card";
 import { applyFilters, parseFilters } from "@/lib/filters";
 import { mySizes } from "@/lib/prefs";
 import { getAllCards, inStock } from "@/server/catalog";
+import { getAccount } from "@/server/customer-session";
 import { getPrefs } from "@/server/prefs";
+import { loginBot } from "@/server/telegram";
 
 export default async function AccountPage() {
-  const [prefs, cards] = await Promise.all([getPrefs(), getAllCards()]);
+  const [prefs, cards, customer, bot] = await Promise.all([getPrefs(), getAllCards(), getAccount(), loginBot()]);
   const fit = mySizes(prefs).length ? applyFilters(cards.filter(inStock), parseFilters({ mening: "1" }, mySizes(prefs))).slice(0, 10) : [];
   return (
     <>
-      <AccountHome prefs={prefs} />
+      <AccountHome prefs={prefs} customer={customer} canSignIn={bot !== null} />
       {fit.length > 0 && <section><div className="section-head"><div><h2>Sizga mos razmerda</h2></div></div><CardRail cards={fit} label="Sizga mos tovarlar" /></section>}
     </>
   );

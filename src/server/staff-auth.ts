@@ -30,7 +30,7 @@ async function verifyPassword(password: string, stored: string) {
 
 // Login topilmaganda ham bir xil vaqt ketadi, shunda qaysi loginlar borligini bilib bo'lmaydi
 const dummyHash = `${Buffer.alloc(16).toString("base64")}:${Buffer.alloc(32).toString("base64")}`;
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function signIn(login: string, password: string, context: { ip: string; userAgent: string }) {
   const name = login.trim().toLowerCase();

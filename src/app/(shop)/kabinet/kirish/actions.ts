@@ -1,0 +1,44 @@
+"use server";
+
+import { UserError } from "@/lib/errors";
+import { formatPhone } from "@/lib/format";
+import { finishLogin, findCustomer, startLogin } from "@/server/customer-auth";
+import { closeCustomerSession, openCustomerSession, pendingLogin, savePendingLogin } from "@/server/customer-session";
+import { clientIp } from "@/server/request";
+import type { Account } from "@/components/shop/account";
+
+export type LoginResult = { error: string } | { account: Account } | null;
+
+async function attempt(run: () => Promise<LoginResult>): Promise<LoginResult> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    console.error("Xaridor kirolmadi", error);
+    return { error: "Hozir kirib bo'lmadi. Birozdan keyin qayta urining" };
+  }
+}
+
+export async function begin(): Promise<LoginResult> {
+  return attempt(async () => {
+    await savePendingLogin(await startLogin(await clientIp()));
+    return null;
+  });
+}
+
+export async function confirm(_: LoginResult, form: FormData): Promise<LoginResult> {
+  return attempt(async () => {
+    const code = String(form.get("code") ?? "").replace(/\s/g, "");
+    if (!/^\d{6}$/.test(code)) throw new UserError("Botdan kelgan 6 ta raqamni yozing");
+    const secret = await pendingLogin();
+    if (!secret) throw new UserError("Kod eskirgan. Kirishni qaytadan boshlang");
+    const token = await finishLogin(secret, code);
+    await openCustomerSession(token);
+    const customer = (await findCustomer(token))!;
+    return { account: { name: customer.name, phone: formatPhone(customer.phone) } };
+  });
+}
+
+export async function signOut() {
+  await closeCustomerSession();
+}

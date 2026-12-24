@@ -33,6 +33,7 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 | `src/server/exchanges.ts` | Almashtirish va pul qaytarish: muddat, narx farqi, foyda |
 | `src/server/transfers.ts`, `counts.ts` | Do'konlar orasida ko'chirish, inventarizatsiya |
 | `src/server/telegram.ts`, `alerts.ts` | Xodimlar guruhiga xabar |
+| `src/server/telegram-updates.ts`, `customer-auth.ts` | Botga kelgan xabarlar, xaridorning kirishi |
 | `src/server/reviews.ts`, `inquiries.ts` | Sharh, savol-javob, xabarlar, tugagan razmer so'rovi |
 | `src/server/reports.ts`, `attention.ts` | Hisobot, bosh oynadagi eslatmalar |
 | `src/server/cash.ts` | Kuryerlardagi naqd pul va uni topshirish |
@@ -51,8 +52,9 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Sanoqda bazadagi son sanalgan paytda olinadi, tasdiqlanganda faqat farq qo'shiladi. Kuryerdagi tovar sanoqda kutilmaydi.
 - Almashtirishda mijoz to'lagan narxga ikki variantning bugungi narx farqi qo'shiladi.
 - Sharhni faqat tovarni olgan mijoz yozadi, har xaridga bitta, `/boshqaruv/murojaatlar`da ko'rib chiqilgach chiqadi. Namuna sharhlar saytda "Namuna" deb belgilanadi.
-- Kabinet shu qurilmada ishlaydi: buyurtma havolalari, manzil va ism brauzerda, razmer va hudud cookie'da.
-- Telegram boti kaliti `/boshqaruv/sozlamalar`da kiritiladi, koddan va muhit sozlamalaridan emas.
+- Kabinet kirmasdan ham shu qurilmada ishlaydi: buyurtma havolalari, manzil va ism brauzerda, razmer va hudud cookie'da. Telegram orqali kirgan xaridor o'z raqamiga yozilgan hamma buyurtmani ko'radi.
+- Telegram boti kaliti `/boshqaruv/sozlamalar`da kiritiladi, koddan va muhit sozlamalaridan emas. Kalit kiritilganda bot `SITE_URL/telegram` manziliga ulanadi (faqat https). `SITE_URL` o'zgarsa, kalitni qayta kiriting.
+- Xaridor kirishi: sayt havola beradi, xaridor botda o'z raqamini yuboradi, bot 6 xonali kod beradi, kod faqat kirishni boshlagan brauzerda ishlaydi (10 daqiqa, 5 urinish).
 - Hisobotda savdo tovar topshirilgan kuni yoziladi, yetkazish puli kirmaydi. Almashtirish farqi almashtirish tugagan kuni qo'shiladi.
 - Naqd pul buyurtmani olib borgan kuryerning hisobiga tushadi. Kam topshirsa, farqi qarz bo'lib qoladi.
 - Excel'dan yuklashda bitta qatori xato tovar butunlay kutadi, bazada shu nomli tovar bor bo'lsa qayta ochilmaydi. Yuklangani qoralama bo'ladi.
@@ -67,6 +69,6 @@ Tashqi xizmatsiz ishlaydi: suratdagi kiyimning rangi va umumiy shakli solishtiri
 
 ## Hali yo'q
 
-Ikkinchi tasdiq kodi, xaridorning kod bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalar.
+Ikkinchi tasdiq kodi, xaridorning SMS bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalar.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.

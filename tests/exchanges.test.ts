@@ -6,7 +6,7 @@ import { replacementPrice } from "@/lib/exchange";
 import { alertNewOrder } from "@/server/alerts";
 import { getOrderForStaff } from "@/server/admin-orders";
 import { approveExchange, cancelOwnExchange, completeExchange, getReturnable, rejectExchange, requestExchange } from "@/server/exchanges";
-import { connectBot, findGroup, notifyStaff, telegramStatus } from "@/server/telegram";
+import { connectBot, linkGroup, notifyStaff, rememberGroup, telegramStatus } from "@/server/telegram";
 import { deliver, expectStockConsistent, fixture, order, receive, stockOf, type Fixture } from "./helpers";
 
 let f: Fixture;
@@ -146,14 +146,16 @@ describe("Telegram", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it("ulanadi va yangi buyurtmani telefon va manzilsiz yuboradi", async () => {
-    answer({ getMe: { username: "allmira_bot" }, sendMessage: {}, getUpdates: [
-      { message: { chat: { id: 5, type: "private" } } },
-      { my_chat_member: { chat: { id: -100, type: "supergroup", title: "Allmira" }, new_chat_member: { status: "member" } } },
-    ] });
+    answer({ getMe: { username: "allmira_bot" }, sendMessage: {} });
     await expect(connectBot(f.sellerA, TOKEN)).rejects.toThrow();
     await connectBot(f.owner, TOKEN);
-    expect(await findGroup(f.owner)).toBe("Allmira");
-    expect(await telegramStatus()).toEqual({ bot: "allmira_bot", chatTitle: "Allmira" });
+    await expect(linkGroup(f.owner, "")).rejects.toThrow("topilmadi");
+    await rememberGroup({ id: -100, title: "Allmira" }, true);
+    await expect(linkGroup(f.owner, "-7")).rejects.toThrow("Allmira");
+    expect(await linkGroup(f.owner, "-100")).toBe("Allmira");
+    // Shu botning yangi kaliti guruhni uzmaydi
+    await connectBot(f.owner, TOKEN);
+    expect(await telegramStatus()).toMatchObject({ bot: "allmira_bot", chatTitle: "Allmira", seen: null });
     await receive(f.storeA, f.v1, 3, 80_000);
     const { token } = await order(f);
     await alertNewOrder(token);
