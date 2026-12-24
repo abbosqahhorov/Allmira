@@ -75,7 +75,7 @@ export const priceText = (t: T<"{som}dan">, price: number, from?: boolean) => (f
 /** Tarjimasi yo'q yozuv o'zbekcha chiqadi */
 export function makeT<K extends string = string>(lang: Lang, find: (key: string) => string | undefined): T<K> {
   // "Asosiy#manzil": bir xil o'zbekcha so'zning ikkinchi ma'nosi. # dan keyingisi ko'rinmaydi
-  const pick = (key: string, n: unknown) => plural(lang, find(key) ?? key.replace(/#\w+$/, ""), Number(n ?? 0));
+  const pick = (key: string, n: unknown) => plural(lang, find(key) ?? key.replace(/#\w+$/, ""), Number(String(n ?? 0).replace(/\s/g, "")));
   const day = (value: string) => {
     const [, month, date] = value.split("-").map(Number);
     return lang === "uz" ? `${date}-${MONTHS.uz[month! - 1]}` : `${date} ${MONTHS[lang][month! - 1]}`;

@@ -63,6 +63,11 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Narx va jami har doim serverda bazadan hisoblanadi.
 - Har boshqaruv sahifasi va amali `requireStaff` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
 
+## Tarix va tashriflar
+
+- Boshqaruvdagi har bir o'zgarish `audit_log`ga yoziladi, eski va yangi qiymat bilan (`src/server/changes.ts`). Kirishlar qurilma nomi va IP bilan yoziladi, xato urinishlar ham. Ko'rish: `/boshqaruv/tarix`.
+- Tashriflar `visits` va `page_views`da, qidiruvlar `searches`da faqat son bo'lib turadi. Odam kunlik maxfiy son bilan yasalgan iz orqali bir marta sanaladi, IP, ism va telefon yozilmaydi, 400 kundan keyin o'chadi. Ko'rish: `/boshqaruv/tashriflar`.
+
 ## Surat bo'yicha qidiruv
 
 Tashqi xizmatsiz ishlaydi: suratdagi kiyimning rangi va umumiy shakli solishtiriladi (`src/lib/photo-features.ts`). Kiyim turini tanimaydi, shuning uchun xaridor bo'limni o'zi tanlay oladi. Yangi suratlar yuklanganda hisoblanadi, eskilari uchun `npm run photos:index`. Xaridor surati saqlanmaydi.
@@ -73,10 +78,11 @@ Tashqi xizmatsiz ishlaydi: suratdagi kiyimning rangi va umumiy shakli solishtiri
 
 ## Tillar
 
-O'zbekcha manzil old qo'shimchasiz, ruscha `/ru/...`, inglizcha `/en/...`. Boshqaruv faqat o'zbekcha.
+O'zbekcha manzil old qo'shimchasiz, ruscha `/ru/...`, inglizcha `/en/...`. Boshqaruv tili alohida: har xodim Profil yoki kirish sahifasida o'zi tanlaydi (`staff.lang`).
 
 - Koddagi yozuvlar o'zbekcha turadi: `t("Savatga")`. Tarjimasi `src/lib/i18n/` lug'atlarida, tarjimasi yo'q yozuv qo'shilsa, tip tekshiruvi to'xtatadi.
 - Egasi yozgan matnlar (tovar, bo'lim, banner) tarjimasi `translations` jadvalida, `/boshqaruv/tarjimalar`da yoziladi. Tarjima bo'lmasa, o'zbekchasi chiqadi.
+- Boshqaruv lug'ati: `staff.ts` (server), `staff-ui.ts` (brauzer), `staff-messages.ts` (xabarlar). `getT()` `src/server/staff-i18n.ts`dan, `t.say()` serverda yig'ilgan o'zbekcha gapni tarjima qiladi. Tarjimasi yo'q yozuvni `tests/staff-i18n.test.ts` topadi.
 - Yangi til: `src/lib/i18n/core.ts` dagi `LANGS` va `LANG_INFO`, keyin lug'atlarga ustun.
 - `npm run db:seed:translations` namuna matnlar tarjimasini yozadi.
 

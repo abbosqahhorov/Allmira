@@ -1,0 +1,1 @@
+ALTER TABLE "staff" ADD COLUMN "lang" text DEFAULT 'uz' NOT NULL;

@@ -111,6 +111,8 @@ export const PAGE_TEXTS = {
       ["Nima uchun", "Buyurtmani yetkazish, almashtirish va savolingizga javob berish uchun."],
       ["Kim ko'radi", "Do'kon xodimlari va shu buyurtmani olib boradigan kuryer. Kuryer faqat o'ziga berilgan buyurtmalarni ko'radi."],
       ["Qurilmangizda turadigani", "Savat, sevimlilar, ko'rilgan tovarlar, razmerlar, saqlangan manzil va buyurtmalaringiz havolasi shu brauzerda saqlanadi. Reklama havolasidan kirsangiz, qaysi reklama ekani ham yoziladi."],
+      ["Tashriflar hisobi", "Sayt qaysi sahifa necha marta ochilgani, qurilma turi (telefon yoki kompyuter), til va qaysi saytdan kelganini sanaydi. Savatga qo'shilgan tovarlar va qidirilgan so'zlar ham sanaladi. Bu hisobga ism, telefon va IP manzil yozilmaydi, odamni undan tanib bo'lmaydi."],
+      ["Kirgan qurilmalar", "Kabinetga kirsangiz, brauzer va qurilma nomi hamda kirgan vaqtingiz yoziladi. Ro'yxatni Kabinetda faqat siz ko'rasiz va boshqa qurilmalardan chiqa olasiz."],
       ["Bolalar ma'lumoti", "Bolaning faqat razmeri belgilanadi, ismi so'ralmaydi."],
       ["Qancha saqlaymiz", "Buyurtma ma'lumotini saqlash muddati yurist bilan kelishib yoziladi."],
       ["O'chirish", "Brauzerdagi ma'lumotni Kabinetdagi tugma bilan o'zingiz o'chirasiz. Buyurtma ma'lumotini o'chirish uchun Aloqa sahifasida yozing."],

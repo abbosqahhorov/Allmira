@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
 import { normalizePhone } from "@/lib/format";
+import { changed, withChanges } from "./changes";
 import type { Actor } from "./actor";
 import { requireOwner } from "./products";
 import { audit } from "./staff-auth";
@@ -41,7 +42,7 @@ export const getContacts = cache(async (): Promise<Contacts> => {
 
 export async function saveContacts(actor: Actor, raw: z.input<typeof schema>) {
   requireOwner(actor);
-  const value = schema.parse(raw);
+  const value = schema.parse(raw), before = await getContacts();
   await db.insert(settings).values({ key: KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
-  await audit(db, actor.id, "contacts_saved", "settings", KEY, value);
+  await audit(db, actor.id, "contacts_saved", "settings", KEY, withChanges(changed(before, value, { telegram: "Telegram kanal", operator: "Operator Telegrami", instagram: "Instagram", phone: "Telefon" })));
 }

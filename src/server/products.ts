@@ -6,8 +6,10 @@ import {
 } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { slugify } from "@/lib/format";
+import { changed, withChanges, type Change } from "./changes";
 import type { Actor } from "./actor";
 import { audit } from "./staff-auth";
+import { variantLabel } from "./variants";
 
 export function requireOwner(actor: Actor) {
   if (actor.role !== "owner") throw new UserError("Buni faqat egasi qila oladi");
@@ -97,12 +99,21 @@ export const productEditSchema = z.object({
   }).refine((v) => v.salePrice === null || v.salePrice < v.price, "Chegirma narxi asosiy narxdan past bo'lsin")),
 });
 
+/** Hamma variantda bir xil o'zgargan narx bitta qatorda yoziladi, aks holda har variant alohida */
+function sameForAll(list: { change: Change; label: string }[], total: number): Change[] {
+  const groups = Map.groupBy(list, ({ change }) => JSON.stringify(change));
+  return [...groups.values()].flatMap((g) => (g.length === total ? [g[0]!.change] : g.map(({ change, label }): Change => [change[0], change[1], change[2], change[3], label])));
+}
+
 export async function updateProduct(actor: Actor, productId: number, raw: z.input<typeof productEditSchema>) {
   requireOwner(actor);
   const input = productEditSchema.parse(raw);
   try {
     await db.transaction(async (tx) => {
       await setActor(tx, actor);
+      const [before] = await tx.select().from(products).where(eq(products.id, productId));
+      const old = await tx.select({ id: productVariants.id, price: productVariants.price, salePrice: productVariants.salePrice, barcode: productVariants.barcode, label: variantLabel })
+        .from(productVariants).where(eq(productVariants.productId, productId));
       await tx.update(products).set({ name: input.name, description: input.description }).where(eq(products.id, productId));
       for (const { id, ...patch } of input.variants) {
         // Yangi chegirma eski chegirma muddatini meros qilib olmaydi
@@ -113,7 +124,13 @@ export async function updateProduct(actor: Actor, productId: number, raw: z.inpu
           saleUntil: sql`case when ${keep} then ${productVariants.saleUntil} end`,
         }).where(and(eq(productVariants.id, id), eq(productVariants.productId, productId)));
       }
-      await audit(tx, actor.id, "product_updated", "product", productId, { name: input.name });
+      await audit(tx, actor.id, "product_updated", "product", productId, { name: input.name, ...withChanges([
+        ...changed(before, input, { name: "Nomi", description: "Tavsif" }),
+        ...sameForAll(input.variants.flatMap((v) => {
+          const own = old.find((o) => o.id === v.id);
+          return changed(own, v, { price: ["Narxi", "som"], salePrice: ["Chegirma narxi", "som"], barcode: "Shtrix-kod" }).map((change) => ({ change, label: own?.label ?? "" }));
+        }), old.length),
+      ]) });
     });
   } catch (error) {
     if (isUniqueViolation(error)) throw new UserError("Bu shtrix-kod boshqa tovarda bor");
@@ -139,11 +156,11 @@ export async function setProductStatus(actor: Actor, productId: number, status: 
         .where(and(eq(products.id, productId), sql`not exists(select 1 from product_attributes pa where pa.product_id = ${products.id} and pa.attribute_id = ${attributes.id})`)).limit(1);
       if (missing) throw new UserError(`Avval “Turi va xususiyatlari” qismida ${missing.name.toLowerCase()}ni yozing`);
     }
-    await tx
+    const [product] = await tx
       .update(products)
       .set({ status, ...(status === "active" && { publishedAt: sql`coalesce(${products.publishedAt}, now())` }) })
-      .where(eq(products.id, productId));
-    await audit(tx, actor.id, `product_${status}`, "product", productId);
+      .where(eq(products.id, productId)).returning({ name: products.name });
+    await audit(tx, actor.id, `product_${status}`, "product", productId, { name: product?.name });
   });
 }
 

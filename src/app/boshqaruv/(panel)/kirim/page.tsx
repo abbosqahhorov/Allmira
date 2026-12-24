@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { formatDay, formatNumber, formatSom } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { requireStaff } from "@/server/session";
 import { listReceipts, listSuppliers, receiptTotals } from "@/server/suppliers";
+import { getT } from "@/server/staff-i18n";
 
-export const metadata = { title: "Kirimlar" };
+export const generateMetadata = async () => ({ title: (await getT())("Kirimlar") });
 
 export default async function ReceiptsPage({ searchParams }: { searchParams: Promise<{ kimdan?: string }> }) {
+  const t = await getT();
   await requireStaff("owner");
   const { kimdan } = await searchParams;
   const suppliers = await listSuppliers();
@@ -14,37 +16,37 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <div className="page-head">
-        <h1>Kirimlar</h1>
-        <div className="buttons"><Link className="button soft" href="/boshqaruv/kirim/yetkazib-beruvchilar">Yetkazib beruvchilar</Link><Link className="button" href="/boshqaruv/kirim/yangi">Yangi kirim</Link></div>
+        <h1>{t("Kirimlar")}</h1>
+        <div className="buttons"><Link className="button soft" href="/boshqaruv/kirim/yetkazib-beruvchilar">{t("Yetkazib beruvchilar")}</Link><Link className="button" href="/boshqaruv/kirim/yangi">{t("Yangi kirim")}</Link></div>
       </div>
       <div className="kpis">
-        <div><span>Shu oy olindi</span><b>{formatNumber(totals.monthQty)} ta</b><small>{formatSom(totals.monthCost)}</small></div>
-        <div><span>Omborda qolgani</span><b>{formatNumber(totals.leftQty)} ta</b><small>{formatSom(totals.leftCost)}, olingan narxida</small></div>
-        <div><span>Eng eski partiya</span><b>{totals.oldest ? `${totals.oldest.days} kun` : "Yo'q"}</b><small>{totals.oldest?.name}</small></div>
+        <div><span>{t("Shu oy olindi")}</span><b>{t("{n} ta", { n: formatNumber(totals.monthQty) })}</b><small>{t.som(totals.monthCost)}</small></div>
+        <div><span>{t("Omborda qolgani")}</span><b>{t("{n} ta", { n: formatNumber(totals.leftQty) })}</b><small>{t("{som}, olingan narxida", { som: t.som(totals.leftCost) })}</small></div>
+        <div><span>{t("Eng eski partiya")}</span><b>{totals.oldest ? t("{n} kun", { n: totals.oldest.days }) : t("Yo'q")}</b><small>{totals.oldest?.name}</small></div>
       </div>
       <section className="panel flush">
         {suppliers.length > 0 && (
           <form className="filters-row">
-            <label className="field"><span>Kimdan</span><select name="kimdan" defaultValue={supplier?.id ?? ""}><option value="">Hammasi</option>{suppliers.map(({ s }) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-            <button className="button soft">Ko'rsatish</button>
+            <label className="field"><span>{t("Kimdan")}</span><select name="kimdan" defaultValue={supplier?.id ?? ""}><option value="">{t("Hammasi")}</option>{suppliers.map(({ s }) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <button className="button soft">{t("Ko'rsatish")}</button>
           </form>
         )}
         {rows.length ? (
           <table className="table cards">
-            <thead><tr><th>Kirim</th><th>Tovar</th><th>Do'kon</th><th>Kimdan</th><th className="number">Soni</th><th className="number">Olingan narxi jami</th><th className="number">Qolgani</th></tr></thead>
+            <thead><tr><th>{t("Kirim")}</th><th>{t("Tovar")}</th><th>{t("Do'kon")}</th><th>{t("Kimdan")}</th><th className="number">{t("Soni")}</th><th className="number">{t("Olingan narxi jami")}</th><th className="number">{t("Qolgani")}</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="nowrap"><Link className="link" href={`/boshqaruv/kirim/${r.id}`}>№ {r.id}, {formatDay(r.receivedOn)}</Link></td>
-                  <td data-label="Tovar" className="items">{r.items}</td><td data-label="Do'kon">{r.store}</td><td data-label="Kimdan">{r.supplier ?? "Yozilmagan"}</td>
-                  <td data-label="Soni" className="number">{formatNumber(r.qty)} ta</td><td data-label="Jami" className="number">{formatSom(r.cost)}</td><td data-label="Qolgani" className="number">{formatNumber(r.left)} ta</td>
+                  <td className="nowrap"><Link className="link" href={`/boshqaruv/kirim/${r.id}`}>№ {r.id}, {t.day(r.receivedOn)}</Link></td>
+                  <td data-label={t("Tovar")} className="items">{r.items}</td><td data-label={t("Do'kon")}>{r.store}</td><td data-label={t("Kimdan")}>{r.supplier ?? t("Yozilmagan")}</td>
+                  <td data-label={t("Soni")} className="number">{t("{n} ta", { n: formatNumber(r.qty) })}</td><td data-label={t("Jami")} className="number">{t.som(r.cost)}</td><td data-label={t("Qolgani")} className="number">{t("{n} ta", { n: formatNumber(r.left) })}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        ) : <div className="empty"><b>Hali kirim yo'q</b></div>}
+        ) : <div className="empty"><b>{t("Hali kirim yo'q")}</b></div>}
       </section>
-      <p className="muted">Avval kelgan partiya avval sotilgan deb hisoblanadi.</p>
+      <p className="muted">{t("Avval kelgan partiya avval sotilgan deb hisoblanadi.")}</p>
     </>
   );
 }

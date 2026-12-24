@@ -5,9 +5,11 @@ import {
   attributes, attributeValues, brands, categories, categoryAttributes, productAttributes, productCompanions, products, productVariants, variantValues,
 } from "@/db/schema";
 import { UserError } from "@/lib/errors";
+import { changed, withChanges } from "./changes";
 import type { Actor } from "./actor";
 import { getVariantAxes, requireOwner, setActor } from "./products";
 import { audit } from "./staff-auth";
+import { variantLabel } from "./variants";
 
 // ---------------------------------------------------------------- Yangi rang va razmer
 
@@ -69,12 +71,13 @@ export async function addVariants(actor: Actor, productId: number, raw: z.input<
 export async function setVariantActive(actor: Actor, productId: number, variantId: number, isActive: boolean) {
   requireOwner(actor);
   await db.transaction(async (tx) => {
-    const own = await tx.select({ id: productVariants.id, isActive: productVariants.isActive }).from(productVariants)
-      .where(eq(productVariants.productId, productId)).for("update");
+    const own = await tx.select({ id: productVariants.id, isActive: productVariants.isActive, name: sql<string>`${products.name} || ', ' || ${variantLabel}` }).from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(eq(productVariants.productId, productId)).for("update", { of: productVariants });
     if (!own.some((v) => v.id === variantId)) throw new UserError("Variant topilmadi");
     if (!isActive && !own.some((v) => v.isActive && v.id !== variantId)) throw new UserError("Bitta variant qolsin. Tovarning o'zini yashirish uchun Yashirish tugmasini bosing");
     await tx.update(productVariants).set({ isActive }).where(eq(productVariants.id, variantId));
-    await audit(tx, actor.id, isActive ? "variant_shown" : "variant_hidden", "product", productId);
+    await audit(tx, actor.id, isActive ? "variant_shown" : "variant_hidden", "product", productId, { name: own.find((v) => v.id === variantId)!.name });
   });
 }
 
@@ -137,11 +140,17 @@ export async function saveDetails(actor: Actor, productId: number, raw: z.input<
     if (fact.isRequired && !mine.length && product.status === "active") throw new UserError(`${fact.name}: bu turda yozilishi shart`);
     return mine.map((m) => ({ productId, attributeId: fact.id, ...m }));
   });
+  const nameOf = (list: { id: number; name: string }[], id: number | null) => list.find((x) => x.id === id)?.name ?? null;
+  const facts = (read: (fact: (typeof setup.facts)[number]) => string[]) => Object.fromEntries(setup.facts.map((f) => [`f${f.id}`, read(f).filter(Boolean).join(", ")]));
   await db.transaction(async (tx) => {
     await tx.update(products).set({ categoryId: input.categoryId, brandId: input.brandId }).where(eq(products.id, productId));
     await tx.delete(productAttributes).where(eq(productAttributes.productId, productId));
     if (rows.length) await tx.insert(productAttributes).values(rows);
-    await audit(tx, actor.id, "product_updated", "product", productId, { name: product.name });
+    await audit(tx, actor.id, "product_updated", "product", productId, { name: product.name, ...withChanges(changed(
+      { category: nameOf(setup.categories, product.categoryId), brand: nameOf(setup.brands, product.brandId), ...facts((f) => [...f.values.filter((v) => f.picked.includes(v.id)).map((v) => v.value), f.text]) },
+      { category: nameOf(setup.categories, input.categoryId), brand: nameOf(setup.brands, input.brandId), ...facts((f) => rows.filter((r) => r.attributeId === f.id).map((r) => f.values.find((v) => v.id === r.valueId)?.value ?? r.valueText ?? "")) },
+      { category: "Turi", brand: "Brendi", ...Object.fromEntries(setup.facts.map((f) => [`f${f.id}`, f.name])) },
+    )) });
   });
 }
 

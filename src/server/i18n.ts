@@ -10,7 +10,7 @@ import { MESSAGES } from "@/lib/i18n/messages";
 import { PAGES, type PageKey } from "@/lib/i18n/pages";
 import { UI, type UiKey } from "@/lib/i18n/ui";
 
-/** Tilni proxy.ts manzildan aniqlaydi. Boshqaruvda, skript va testda har doim o'zbekcha */
+/** Tilni proxy.ts manzildan aniqlaydi. Skript va testda o'zbekcha. Boshqaruv tili alohida: staff-i18n.ts */
 export const getLang = cache(async (): Promise<Lang> => {
   try {
     const value = (await headers()).get(LANG_HEADER);
@@ -21,9 +21,10 @@ export const getLang = cache(async (): Promise<Lang> => {
   }
 });
 
-const ALL: Dictionary = { ...CONTENT, ...MESSAGES, ...PAGES, ...UI };
+/** Saytdagi hamma tayyor tarjima. Boshqaruv ham shulardan foydalanadi */
+export const SHOP_WORDS: Dictionary = { ...CONTENT, ...MESSAGES, ...PAGES, ...UI };
 const column = (lang: OtherLang, from: Dictionary) => new Map(Object.entries(from).map(([key, entry]) => [key, entry[OTHER_LANGS.indexOf(lang)]!]));
-const WORDS = Object.fromEntries(OTHER_LANGS.map((l) => [l, column(l, ALL)])) as Record<OtherLang, Map<string, string>>;
+const WORDS = Object.fromEntries(OTHER_LANGS.map((l) => [l, column(l, SHOP_WORDS)])) as Record<OtherLang, Map<string, string>>;
 const CLIENT = Object.fromEntries(OTHER_LANGS.map((l) => [l, Object.fromEntries(column(l, UI))])) as Record<OtherLang, Record<string, string>>;
 export const clientWords = (lang: Lang) => (lang === "uz" ? {} : CLIENT[lang]);
 

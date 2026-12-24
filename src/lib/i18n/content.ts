@@ -177,6 +177,16 @@ export const CONTENT = {
   "Buyurtmani yetkazish, almashtirish va savolingizga javob berish uchun.": ["Чтобы доставить заказ, сделать обмен и ответить на ваш вопрос.", "To deliver your order, handle exchanges and answer your questions."],
   "Kim ko'radi": ["Кто это видит", "Who sees it"],
   "Do'kon xodimlari va shu buyurtmani olib boradigan kuryer. Kuryer faqat o'ziga berilgan buyurtmalarni ko'radi.": ["Сотрудники магазина и курьер, который везёт этот заказ. Курьер видит только свои заказы.", "Store staff and the courier who delivers the order. A courier sees only their own orders."],
+  "Tashriflar hisobi": ["Учёт посещений", "Visit statistics"],
+  "Sayt qaysi sahifa necha marta ochilgani, qurilma turi (telefon yoki kompyuter), til va qaysi saytdan kelganini sanaydi. Savatga qo'shilgan tovarlar va qidirilgan so'zlar ham sanaladi. Bu hisobga ism, telefon va IP manzil yozilmaydi, odamni undan tanib bo'lmaydi.": [
+    "Сайт считает, сколько раз открыли страницу, тип устройства (телефон или компьютер), язык и сайт, с которого пришли. Считаются также товары, добавленные в корзину, и поисковые запросы. Имя, телефон и IP-адрес в этот учёт не попадают, узнать по нему человека нельзя.",
+    "The site counts how many times each page is opened, the device type (phone or computer), the language and the site you came from. Products added to the cart and search words are counted too. Your name, phone and IP address are not part of these statistics, so nobody can be identified from them.",
+  ],
+  "Kirgan qurilmalar": ["Устройства, с которых вы вошли", "Signed-in devices"],
+  "Kabinetga kirsangiz, brauzer va qurilma nomi hamda kirgan vaqtingiz yoziladi. Ro'yxatni Kabinetda faqat siz ko'rasiz va boshqa qurilmalardan chiqa olasiz.": [
+    "Когда вы входите в личный кабинет, сохраняются название браузера и устройства и время входа. Этот список в кабинете видите только вы, там же можно выйти на других устройствах.",
+    "When you sign in to your account, we store the browser and device name and the sign-in time. Only you see this list in your account, and you can sign out of other devices there.",
+  ],
   "Qurilmangizda turadigani": ["Что хранится на вашем устройстве", "What is kept on your device"],
   "Savat, sevimlilar, ko'rilgan tovarlar, razmerlar, saqlangan manzil va buyurtmalaringiz havolasi shu brauzerda saqlanadi. Reklama havolasidan kirsangiz, qaysi reklama ekani ham yoziladi.": ["Корзина, избранное, просмотренные товары, размеры, сохранённые адреса и ссылки на ваши заказы хранятся в этом браузере. Если вы пришли по рекламной ссылке, запоминается и какая это была реклама.", "Your cart, favourites, viewed items, sizes, saved addresses and links to your orders are kept in this browser. If you came from an ad link, we also record which ad it was."],
   "Bolalar ma'lumoti": ["Данные детей", "Children's data"],

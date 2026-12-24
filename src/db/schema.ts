@@ -9,6 +9,8 @@
  * - Qoldiq faqat src/server/stock.ts orqali o'zgaradi, har o'zgarish stock_movements'ga tushadi.
  */
 import { sql } from "drizzle-orm";
+import type { Device } from "../lib/device";
+import type { Lang } from "../lib/i18n/core";
 import {
   bigint,
   boolean,
@@ -61,6 +63,8 @@ export const staff = pgTable("staff", {
   storeId: integer("store_id").references(() => stores.id),
   passwordHash: text("password_hash").notNull(),
   telegramChatId: text("telegram_chat_id"),
+  /** Boshqaruv shu tilda ochiladi */
+  lang: text("lang").$type<Lang>().notNull().default("uz"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: createdAt(),
 }, (t) => [
@@ -82,6 +86,41 @@ export const rateEvents = pgTable("rate_events", {
   key: text("key").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("rate_events_key_idx").on(t.key, t.createdAt)]);
+
+/**
+ * Saytga tashriflar, kun bo'yicha. visitor har kuni almashadigan maxfiy son bilan olingan iz:
+ * odamni tanib bo'lmaydi, ertasi kungi tashrifi bilan ham bog'lab bo'lmaydi. IP manzil saqlanmaydi.
+ */
+export const visits = pgTable("visits", {
+  day: date("day").notNull(),
+  visitor: text("visitor").notNull(),
+  device: text("device").$type<Device>().notNull(),
+  lang: text("lang").$type<Lang>().notNull(),
+  source: text("source").notNull(),
+  pages: integer("pages").notNull().default(1),
+  /** Ko'rishdan buyurtmagacha: xaridorlar qaysi qadamda ketib qolishini ko'rsatadi */
+  sawProduct: boolean("saw_product").notNull().default(false),
+  carts: integer("carts").notNull().default(0),
+  likes: integer("likes").notNull().default(0),
+  sawCheckout: boolean("saw_checkout").notNull().default(false),
+  orders: integer("orders").notNull().default(0),
+  searches: integer("searches").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.day, t.visitor] })]);
+
+/** Saytda qidirilgan so'zlar. missed: hech narsa topilmagan qidiruvlar */
+export const searches = pgTable("searches", {
+  day: date("day").notNull(),
+  query: text("query").notNull(),
+  times: integer("times").notNull().default(1),
+  missed: integer("missed").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.day, t.query] })]);
+
+/** Sahifalar necha marta ochilgani. page: "/katalog" kabi manzil, "tovar:12", "savatga:12" yoki "sevimli:12" */
+export const pageViews = pgTable("page_views", {
+  day: date("day").notNull(),
+  page: text("page").notNull(),
+  views: integer("views").notNull().default(1),
+}, (t) => [primaryKey({ columns: [t.day, t.page] })]);
 
 export const auditLog = pgTable("audit_log", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
@@ -392,6 +431,8 @@ export const customers = pgTable("customers", {
 export const customerSessions = pgTable("customer_sessions", {
   tokenHash: text("token_hash").primaryKey(),
   customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  /** Xaridor qaysi qurilmalardan kirganini kabinetida ko'radi */
+  userAgent: text("user_agent").notNull().default(""),
   createdAt: createdAt(),
   expiresAt: at("expires_at").notNull(),
 }, (t) => [index("customer_sessions_customer_idx").on(t.customerId)]);

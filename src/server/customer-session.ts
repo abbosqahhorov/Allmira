@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { formatPhone } from "@/lib/format";
-import { CUSTOMER_DAYS, endCustomerSession, findCustomer, LOGIN_MINUTES } from "./customer-auth";
+import { CUSTOMER_DAYS, endCustomerSession, endOtherSessions, findCustomer, listCustomerSessions, LOGIN_MINUTES } from "./customer-auth";
 
 const SESSION = "allmira_xaridor";
 const PENDING = "allmira_kirish";
@@ -30,6 +30,16 @@ export const currentCustomer = cache(async () => {
   const token = (await cookies()).get(SESSION)?.value;
   return token ? findCustomer(token) : null;
 });
+
+/** Kirmagan xaridorda null */
+export async function getDevices() {
+  const customer = await currentCustomer(), token = (await cookies()).get(SESSION)?.value;
+  return customer && token ? listCustomerSessions(customer.id, token) : null;
+}
+export async function closeOtherSessions() {
+  const customer = await currentCustomer(), token = (await cookies()).get(SESSION)?.value;
+  if (customer && token) await endOtherSessions(customer.id, token);
+}
 
 /** Sahifada ko'rsatiladigan qismi */
 export async function getAccount() {

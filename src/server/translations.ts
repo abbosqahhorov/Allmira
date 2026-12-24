@@ -5,6 +5,7 @@ import { attributes, attributeValues, banners, categories, collections, delivery
 import { UserError } from "@/lib/errors";
 import { OTHER_LANGS, type OtherLang } from "@/lib/i18n/core";
 import { PAGE_TEXTS, pageDefinition, type PageTextId } from "@/lib/page-texts";
+import { changed, withChanges, type Change } from "./changes";
 import type { Actor } from "./actor";
 import { builtIn, textKey } from "./i18n";
 import { requireOwner } from "./products";
@@ -90,11 +91,14 @@ export async function saveTranslations(actor: Actor, raw: z.input<typeof inputSc
     if (r.text && marks(r.text) !== marks(r.source)) throw new UserError(`“${r.source.slice(0, 40)}…” tarjimasida ${marks(r.source) || "ortiqcha belgi yo'q"} turishi kerak`);
   }
   await db.transaction(async (tx) => {
+    const changes: Change[] = [];
     for (const { lang, source, text } of rows) {
       const key = textKey(source);
+      const [old] = await tx.select({ text: translations.text }).from(translations).where(and(eq(translations.lang, lang), eq(translations.key, key)));
+      changes.push(...changed({ text: old?.text ?? builtIn(lang, source) }, { text }, { text: `${source.slice(0, 80)} (${lang})` }));
       if (!text || text === builtIn(lang, source)) await tx.delete(translations).where(and(eq(translations.lang, lang), eq(translations.key, key)));
       else await tx.insert(translations).values({ lang, key, source, text }).onConflictDoUpdate({ target: [translations.lang, translations.key], set: { text, updatedAt: new Date() } });
     }
-    await audit(tx, actor.id, "translations_saved", "translations", "matnlar");
+    await audit(tx, actor.id, "translations_saved", "translations", "matnlar", withChanges(changes));
   });
 }

@@ -7,6 +7,7 @@ import { categories, productMedia, products, settings } from "@/db/schema";
 import { LANG_INFO, LANGS, localPath, OTHER_LANGS } from "@/lib/i18n/core";
 import { clip, hasAddress, siteUrl } from "@/lib/seo";
 import { formatDays, formatPhone, formatSom } from "@/lib/format";
+import { changed, withChanges } from "./changes";
 import type { Actor } from "./actor";
 import { getAllCards, getCategories, getCollections, getStores, withDescendants } from "./catalog";
 import { getContacts } from "./contacts";
@@ -47,9 +48,9 @@ export const getSearchCodes = cache(async (): Promise<SearchCodes> => {
 
 export async function saveSearchCodes(actor: Actor, raw: z.input<typeof codesSchema>) {
   requireOwner(actor);
-  const value = codesSchema.parse(raw);
+  const value = codesSchema.parse(raw), before = await getSearchCodes();
   await db.insert(settings).values({ key: KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
-  await audit(db, actor.id, "search_codes_saved", "settings", KEY);
+  await audit(db, actor.id, "search_codes_saved", "settings", KEY, withChanges(changed(before, value, { google: "Google", yandex: "Yandex", bing: "Bing" })));
 }
 
 // ---------------------------------------------------------------- Egasi uchun: nima yetishmaydi

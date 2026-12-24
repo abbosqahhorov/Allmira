@@ -6,10 +6,12 @@ import { getCategoryForAdmin, listAttributes } from "@/server/attributes";
 import { requireStaff } from "@/server/session";
 import { editCategory } from "../../../manage-actions";
 import { editCategoryAttributes } from "../../../setup-actions";
+import { getT } from "@/server/staff-i18n";
 
-export const metadata = { title: "Kategoriya sozlamasi" };
+export const generateMetadata = async () => ({ title: (await getT())("Kategoriya sozlamasi") });
 
 export default async function CategorySettingsPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   await requireStaff("owner");
   const id = Number((await params).id);
   const category = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getCategoryForAdmin(id) : null;
@@ -20,17 +22,17 @@ export default async function CategorySettingsPage({ params }: { params: Promise
   const locked = category.products > 0;
   return (
     <>
-      <nav className="crumbs" aria-label="Yo'l"><Link href="/boshqaruv/kategoriyalar">Kategoriyalar</Link> / {category.parent ? `${category.parent} / ` : ""}{category.name}</nav>
+      <nav className="crumbs" aria-label={t("Yo'l")}><Link href="/boshqaruv/kategoriyalar">{t("Kategoriyalar")}</Link> / {category.parent ? `${category.parent} / ` : ""}{category.name}</nav>
       <h1>{category.name}</h1>
       <div className="columns main-first">
         {category.children ? (
-          <section className="panel"><h2>Xususiyatlari</h2><p>Bu bo'lim. Rang, razmer va xususiyatlar uning ichidagi har turda alohida sozlanadi.</p></section>
+          <section className="panel"><h2>{t("Xususiyatlari")}</h2><p>{t("Bu bo'lim. Rang, razmer va xususiyatlar uning ichidagi har turda alohida sozlanadi.")}</p></section>
         ) : (
           <section className="panel flush">
-            <div className="panel-head"><h2>Xususiyatlari</h2><Link className="link" href="/boshqaruv/kategoriyalar/xususiyatlar">Ro'yxatni o'zgartirish</Link></div>
+            <div className="panel-head"><h2>{t("Xususiyatlari")}</h2><Link className="link" href="/boshqaruv/kategoriyalar/xususiyatlar">{t("Ro'yxatni o'zgartirish")}</Link></div>
             <ActionForm action={editCategoryAttributes.bind(null, id)}>
               <table className="table cards setup">
-                <thead><tr><th>Xususiyat</th><th>Vazifasi</th><th>Filtrda</th><th>Majburiy</th></tr></thead>
+                <thead><tr><th>{t("Xususiyat")}</th><th>{t("Vazifasi")}</th><th>{t("Filtrda")}</th><th>{t("Majburiy")}</th></tr></thead>
                 <tbody>
                   {rows.map((a) => {
                     const mine = own.get(a.id);
@@ -39,37 +41,37 @@ export default async function CategorySettingsPage({ params }: { params: Promise
                     return (
                       <tr key={a.id}>
                         <td><b>{a.name}</b>{a.type === "choice" && a.values.length > 0 && <div className="muted">{a.values.slice(0, 5).map((v) => v.value).join(", ")}{a.values.length > 5 && "…"}</div>}<input type="hidden" name="attributeId" value={a.id} /></td>
-                        <td data-label="Vazifasi">
-                          {fixed ? <><input type="hidden" name={`role-${a.id}`} value="variant" />Xaridor tanlaydi</> : (
-                            <select name={`role-${a.id}`} defaultValue={role} aria-label={`${a.name}, vazifasi`}>
-                              <option value="none">Kerak emas</option>
-                              {a.type === "choice" && (!locked || role === "variant") && <option value="variant">Xaridor tanlaydi</option>}
-                              <option value="fact">Tovar haqida ma'lumot</option>
+                        <td data-label={t("Vazifasi")}>
+                          {fixed ? <><input type="hidden" name={`role-${a.id}`} value="variant" />{t("Xaridor tanlaydi")}</> : (
+                            <select name={`role-${a.id}`} defaultValue={role} aria-label={t("{name}, vazifasi", { name: a.name })}>
+                              <option value="none">{t("Kerak emas")}</option>
+                              {a.type === "choice" && (!locked || role === "variant") && <option value="variant">{t("Xaridor tanlaydi")}</option>}
+                              <option value="fact">{t("Tovar haqida ma'lumot")}</option>
                             </select>
                           )}
                         </td>
-                        <td data-label={a.type === "choice" ? "Filtrda" : undefined}>{a.type === "choice" ? <label className="check"><input type="checkbox" name={`filter-${a.id}`} defaultChecked={mine?.isFilter} aria-label={`${a.name}, filtrda chiqsin`} /></label> : null}</td>
-                        <td data-label="Majburiy">{fixed ? <span className="muted">Doim</span> : <label className="check"><input type="checkbox" name={`required-${a.id}`} defaultChecked={mine?.isRequired} aria-label={`${a.name}, majburiy`} /></label>}</td>
+                        <td data-label={a.type === "choice" ? t("Filtrda") : undefined}>{a.type === "choice" ? <label className="check"><input type="checkbox" name={`filter-${a.id}`} defaultChecked={mine?.isFilter} aria-label={t("{name}, filtrda chiqsin", { name: a.name })} /></label> : null}</td>
+                        <td data-label={t("Majburiy")}>{fixed ? <span className="muted">{t("Doim")}</span> : <label className="check"><input type="checkbox" name={`required-${a.id}`} defaultChecked={mine?.isRequired} aria-label={t("{name}, majburiy", { name: a.name })} /></label>}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-              <div className="panel-foot"><button className="button">Saqlash</button></div>
+              <div className="panel-foot"><button className="button">{t("Saqlash")}</button></div>
             </ActionForm>
           </section>
         )}
         <div className="stack">
           <section className="panel">
-            <h2>Nomi va qaytarish qoidasi</h2>
+            <h2>{t("Nomi va qaytarish qoidasi")}</h2>
             <ActionForm action={editCategory.bind(null, id)}><CategoryFields category={category} /></ActionForm>
           </section>
           <section className="panel">
-            <h2>Qanday ishlaydi</h2>
-            <p><b>Xaridor tanlaydi:</b> razmer yoki rang kabi. Har biriga alohida qoldiq yuritiladi.</p>
-            <p><b>Tovar haqida ma'lumot:</b> mato yoki mavsum kabi. Tovar sahifasida yoziladi.</p>
-            <p><b>Majburiy:</b> yozilmaguncha tovar saytga chiqmaydi.</p>
-            {locked && <p className="muted">Bu turda {category.products} ta tovar bor, shuning uchun xaridor tanlaydigan xususiyatlar o'zgarmaydi.</p>}
+            <h2>{t("Qanday ishlaydi")}</h2>
+            <p><b>{t("Xaridor tanlaydi:")}</b> {t("razmer yoki rang kabi. Har biriga alohida qoldiq yuritiladi.")}</p>
+            <p><b>{t("Tovar haqida ma'lumot:")}</b> {t("mato yoki mavsum kabi. Tovar sahifasida yoziladi.")}</p>
+            <p><b>{t("Majburiy:")}</b> {t("yozilmaguncha tovar saytga chiqmaydi.")}</p>
+            {locked && <p className="muted">{t("Bu turda {n} ta tovar bor, shuning uchun xaridor tanlaydigan xususiyatlar o'zgarmaydi.", { n: category.products })}</p>}
           </section>
         </div>
       </div>

@@ -71,6 +71,27 @@
       "when": 1798109005285,
       "tag": "0009_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798111663284,
+      "tag": "0010_staff_lang",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798111963092,
+      "tag": "0011_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798112502329,
+      "tag": "0012_visit_steps",
+      "breakpoints": true
     }
   ]
 }

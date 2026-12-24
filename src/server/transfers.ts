@@ -56,6 +56,7 @@ export async function createTransfer(
       transferId: transfer!.id, storeId: input.fromStoreId, staffId: actor.id,
       lines: [...merged].map(([variantId, qty]) => ({ variantId, qty })),
     });
+    await audit(tx, actor.id, "transfer_sent", "transfer", transfer!.id, { count: [...merged.values()].reduce((a, n) => a + n, 0) });
     return transfer!.id;
   });
 }
@@ -83,6 +84,7 @@ export async function acceptTransfer(actor: Actor, transferId: number, received:
     await receiveTransfer(tx, { transferId, storeId: transfer.toStoreId, staffId: actor.id, parts });
     await tx.update(transfers).set({ status: "received", receivedBy: actor.id, receivedAt: new Date() }).where(eq(transfers.id, transferId));
     const missing = items.reduce((sum, i) => sum + i.sentQty, 0) - parts.reduce((sum, p) => sum + p.qty, 0);
+    await audit(tx, actor.id, "transfer_received", "transfer", transferId, { count: parts.reduce((sum, p) => sum + p.qty, 0) });
     if (missing) await audit(tx, actor.id, "transfer_missing", "transfer", transferId, { missing });
     return missing;
   });

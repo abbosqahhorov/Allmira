@@ -5,8 +5,9 @@ import {
   adLinks, adVisits, attributes, banners, categories, categoryAttributes, collectionProducts, collections, deliveryZones, orders, products, productVariants,
 } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { addDays, formatSom, slugify, tashkentDay } from "@/lib/format";
+import { addDays, formatSom, RETURN_POLICY, slugify, tashkentDay } from "@/lib/format";
 import { repriced } from "@/lib/repricing";
+import { changed, withChanges } from "./changes";
 import type { Actor } from "./actor";
 import { isUniqueViolation, requireOwner, setActor } from "./products";
 import { audit } from "./staff-auth";
@@ -58,9 +59,9 @@ export async function reprice(actor: Actor, raw: z.input<typeof repriceSchema>) 
       await tx.execute(sql`update product_variants v set price = n.price, sale_price = case when ${keep} then v.sale_price end,
         sale_from = case when ${keep} then v.sale_from end, sale_until = case when ${keep} then v.sale_until end from ${list} where v.id = n.id`);
     }
-    const n = new Set(rows.map((r) => r.productId)).size;
-    if (input.kind === "sale") await audit(tx, actor.id, "discount_set", "discount", input.value, { products: n, [input.unit]: input.value, until: input.until });
-    else await audit(tx, actor.id, "prices_changed", "discount", input.value, { products: n, [input.unit]: input.value, up: input.kind === "up" });
+    const n = new Set(rows.map((r) => r.productId)).size, names = [...new Set(rows.map((r) => r.name))].slice(0, 10).join(", ");
+    if (input.kind === "sale") await audit(tx, actor.id, "discount_set", "discount", input.value, { products: n, names, [input.unit]: input.value, until: input.until });
+    else await audit(tx, actor.id, "prices_changed", "discount", input.value, { products: n, names, [input.unit]: input.value, up: input.kind === "up" });
     return n;
   });
 }
@@ -69,9 +70,10 @@ export async function removeDiscount(actor: Actor, productId: number) {
   requireOwner(actor);
   await db.transaction(async (tx) => {
     await setActor(tx, actor);
+    const [product] = await tx.select({ name: products.name }).from(products).where(eq(products.id, productId));
     await tx.update(productVariants).set({ salePrice: null, saleFrom: null, saleUntil: null })
       .where(and(eq(productVariants.productId, productId), isNotNull(productVariants.salePrice)));
-    await audit(tx, actor.id, "discount_removed", "product", productId);
+    await audit(tx, actor.id, "discount_removed", "product", productId, { ...product });
   });
 }
 
@@ -106,17 +108,20 @@ export async function saveBanner(actor: Actor, id: number | null, raw: z.input<t
   const { until, ...input } = bannerSchema.parse(raw);
   const values = { ...input, endsAt: endOf(until), ...(images.length && { images }) };
   if (!id && !images.length) throw new UserError("Banner uchun surat tanlang");
+  const [before] = id ? await db.select().from(banners).where(eq(banners.id, id)) : [];
   const [row] = id
     ? await db.update(banners).set(values).where(eq(banners.id, id)).returning({ id: banners.id })
     : await db.insert(banners).values(values).returning({ id: banners.id });
   if (!row) throw new UserError("Banner topilmadi");
-  await audit(db, actor.id, "banner_saved", "banner", row.id, { name: input.title });
+  await audit(db, actor.id, "banner_saved", "banner", row.id, { name: input.title, ...withChanges(changed(before, values, {
+    title: "Sarlavha", subtitle: "Qo'shimcha matn", buttonText: "Tugma yozuvi", href: "Ochiladigan sahifa", theme: ["Rangi", "word", BANNER_THEMES], sort: "Tartib raqami", endsAt: "Tugash vaqti", images: ["Suratlar", "image"],
+  })) });
 }
 
 export async function toggleBanner(actor: Actor, id: number, isActive: boolean) {
   requireOwner(actor);
-  await db.update(banners).set({ isActive }).where(eq(banners.id, id));
-  await audit(db, actor.id, isActive ? "banner_shown" : "banner_hidden", "banner", id);
+  const [row] = await db.update(banners).set({ isActive }).where(eq(banners.id, id)).returning({ name: banners.title });
+  await audit(db, actor.id, isActive ? "banner_shown" : "banner_hidden", "banner", id, { ...row });
 }
 
 // ---------------------------------------------------------------- To'plamlar
@@ -148,6 +153,7 @@ export async function saveCollection(actor: Actor, id: number | null, raw: z.inp
   requireOwner(actor);
   const input = collectionSchema.parse(raw);
   const values = { ...input, ...(image && { image }) };
+  const [before] = id ? await db.select().from(collections).where(eq(collections.id, id)) : [];
   let saved = id;
   if (id) {
     const changed = await db.update(collections).set(values).where(eq(collections.id, id)).returning({ id: collections.id });
@@ -160,18 +166,25 @@ export async function saveCollection(actor: Actor, id: number | null, raw: z.inp
       .returning({ id: collections.id });
     saved = row!.id;
   }
-  await audit(db, actor.id, "collection_saved", "collection", saved!, { name: input.name });
+  await audit(db, actor.id, "collection_saved", "collection", saved!, { name: input.name, ...withChanges(changed(before, values, { name: "Nomi", subtitle: "Qo'shimcha matn", isActive: "Saytda", image: ["Surat", "image"] })) });
   return saved!;
 }
 
 export async function changeCollectionProduct(actor: Actor, collectionId: number, productId: number, add: boolean) {
   requireOwner(actor);
   const pair = and(eq(collectionProducts.collectionId, collectionId), eq(collectionProducts.productId, productId));
-  if (!add) return void await db.delete(collectionProducts).where(pair);
-  const [found] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId));
+  const [collection] = await db.select({ name: collections.name }).from(collections).where(eq(collections.id, collectionId));
+  const record = (product = "") => audit(db, actor.id, add ? "collection_product_added" : "collection_product_removed", "collection", collectionId, { name: `${collection?.name ?? ""}: ${product}` });
+  if (!add) {
+    await db.delete(collectionProducts).where(pair);
+    const [gone] = await db.select({ name: products.name }).from(products).where(eq(products.id, productId));
+    return record(gone?.name);
+  }
+  const [found] = await db.select({ name: products.name }).from(products).where(eq(products.id, productId));
   if (!found) throw new UserError("Tovarni tanlang");
   const [last] = await db.select({ sort: max(collectionProducts.sort) }).from(collectionProducts).where(eq(collectionProducts.collectionId, collectionId));
   await db.insert(collectionProducts).values({ collectionId, productId, sort: (last?.sort ?? 0) + 1 }).onConflictDoNothing();
+  await record(found.name);
 }
 
 // ---------------------------------------------------------------- Reklama havolalari
@@ -200,8 +213,11 @@ export async function createAd(actor: Actor, raw: z.input<typeof adSchema>) {
 
 export async function updateAd(actor: Actor, id: number, raw: { spend: number; isActive: boolean }) {
   requireOwner(actor);
-  const changed = await db.update(adLinks).set({ spend: spend.parse(raw.spend), isActive: raw.isActive }).where(eq(adLinks.id, id)).returning({ id: adLinks.id });
-  if (!changed.length) throw new UserError("Havola topilmadi");
+  const values = { spend: spend.parse(raw.spend), isActive: raw.isActive };
+  const [before] = await db.select().from(adLinks).where(eq(adLinks.id, id));
+  if (!before) throw new UserError("Havola topilmadi");
+  await db.update(adLinks).set(values).where(eq(adLinks.id, id));
+  await audit(db, actor.id, "ad_saved", "ad", id, { name: before.name, ...withChanges(changed(before, values, { spend: ["Sarf", "som"], isActive: "Ishlayapti" })) });
 }
 
 // ---------------------------------------------------------------- Yetkazish hududlari
@@ -220,6 +236,7 @@ export const listZones = () => db.select().from(deliveryZones).orderBy(desc(deli
 export async function saveZone(actor: Actor, id: number | null, raw: z.input<typeof zoneSchema>) {
   requireOwner(actor);
   const values = zoneSchema.parse(raw);
+  const [before] = id ? await db.select().from(deliveryZones).where(eq(deliveryZones.id, id)) : [];
   try {
     if (id) await db.update(deliveryZones).set(values).where(eq(deliveryZones.id, id));
     else {
@@ -230,7 +247,9 @@ export async function saveZone(actor: Actor, id: number | null, raw: z.input<typ
     if (isUniqueViolation(error)) throw new UserError("Bu hudud ro'yxatda bor");
     throw error;
   }
-  await audit(db, actor.id, "zone_saved", "zone", id ?? "yangi", { name: values.name, price: values.price });
+  await audit(db, actor.id, "zone_saved", "zone", id ?? "yangi", { name: values.name, ...(before ? withChanges(changed(before, values, {
+    name: "Nomi", price: ["Narxi", "som"], freeFrom: ["Shu summadan bepul", "som"], daysMin: "Eng kam kun", daysMax: "Eng ko'p kun", isActive: "Ishlayapti",
+  })) : { price: values.price }) });
 }
 
 // ---------------------------------------------------------------- Kategoriyalar
@@ -256,8 +275,11 @@ export const listCategoriesForAdmin = () =>
 export async function saveCategory(actor: Actor, id: number, raw: z.input<typeof categorySchema>) {
   requireOwner(actor);
   const values = categorySchema.parse(raw);
+  const [before] = await db.select().from(categories).where(eq(categories.id, id));
   await db.update(categories).set(values).where(eq(categories.id, id));
-  await audit(db, actor.id, "category_saved", "category", id, { name: values.name });
+  await audit(db, actor.id, "category_saved", "category", id, { name: values.name, ...withChanges(changed(before, values, {
+    name: "Nomi", returnPolicy: ["Qaytarish qoidasi", "word", RETURN_POLICY], returnDays: "Qaytarish kuni", description: "Tavsif", isActive: "Saytda",
+  })) });
 }
 
 /** Yangi tur. Razmer, rang va filtrlari namuna qilib olingan turdan ko'chiriladi */

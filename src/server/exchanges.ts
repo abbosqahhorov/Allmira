@@ -166,6 +166,7 @@ export async function approveExchange(actor: Actor, exchangeId: number) {
     if (exchange.status !== "requested") throw new UserError("Bu so'rov allaqachon ko'rib chiqilgan");
     await reserveStock(tx, exchange.storeId, replacements(items));
     await tx.update(exchanges).set({ status: "approved", staffId: actor.id }).where(eq(exchanges.id, exchangeId));
+    await audit(tx, actor.id, "exchange_approved", "exchange", exchangeId, { orderId: exchange.orderId });
   });
 }
 
@@ -177,7 +178,11 @@ async function close(tx: Tx, { exchange, items }: Awaited<ReturnType<typeof lock
 
 export async function rejectExchange(actor: Actor, exchangeId: number, note: string) {
   if (!note.trim()) throw new UserError("Sababini yozing");
-  await db.transaction(async (tx) => close(tx, await lockForStaff(tx, actor, exchangeId), note.trim().slice(0, 300), actor.id));
+  await db.transaction(async (tx) => {
+    const data = await lockForStaff(tx, actor, exchangeId);
+    await close(tx, data, note.trim().slice(0, 300), actor.id);
+    await audit(tx, actor.id, "exchange_rejected", "exchange", exchangeId, { orderId: data.order.id, note: note.trim().slice(0, 300) });
+  });
 }
 
 export async function cancelOwnExchange(token: string, exchangeId: number) {

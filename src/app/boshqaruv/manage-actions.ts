@@ -15,6 +15,7 @@ import {
 import { placeOrder, type checkoutSchema } from "@/server/orders";
 import { createStaff, resetPassword, saveCustomerNote, setStaffActive, updateStaff } from "@/server/people";
 import { requireStaff } from "@/server/session";
+import { endSession } from "@/server/staff-auth";
 import { saveImage } from "@/server/storage";
 import type { z } from "zod";
 import { amount, attempt, text, type FormResult } from "./form-tools";
@@ -83,6 +84,14 @@ export async function changeStaff(id: number, _: FormResult, form: FormData) {
   });
 }
 
+/** Egasi hamma qurilmani, xodim o'zinikini. Tekshiruv endSession ichida */
+export async function closeSession(id: string, _: FormResult) {
+  return run([], async (actor) => {
+    await endSession(actor, id);
+    return "Qurilma chiqarildi";
+  });
+}
+
 // ---------------------------------------------------------------- Savdo
 
 export async function changePrices(_: FormResult, form: FormData) {
@@ -92,7 +101,7 @@ export async function changePrices(_: FormResult, form: FormData) {
       productIds: form.getAll("productId").map(Number), kind, unit: text(form, "unit") as Repricing["unit"], value: amount(form, "value"),
       from: kind === "sale" ? text(form, "from") : "", until: kind === "sale" ? text(form, "until") : "",
     });
-    return `${n} ta tovar${kind === "sale" ? "ga chegirma qo'yildi" : " narxi o'zgardi"}`;
+    return kind === "sale" ? `${n} ta tovarga chegirma qo'yildi` : `${n} ta tovar narxi o'zgardi`;
   });
 }
 

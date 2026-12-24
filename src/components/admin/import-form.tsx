@@ -7,6 +7,7 @@ import type { FormResult } from "@/app/boshqaruv/form-tools";
 import { formatNumber } from "@/lib/format";
 import { IMPORT_COLUMNS, type ImportCheck, type ImportField, type ImportRow } from "@/lib/import";
 import { Icon } from "../icon";
+import { useT } from "./i18n";
 
 type Props = { stores: { id: number; name: string }[]; lists: { category: string[]; color: string[]; size: string[] } };
 const SHOWN = 100;
@@ -15,6 +16,7 @@ const title = (field: ImportField) => IMPORT_COLUMNS.find((c) => c.key === field
 
 /** Fayl tekshiriladi, xatolar shu yerning o'zida tuzatiladi, keyin tayyorlari qoralamaga qo'shiladi */
 export function ImportForm({ stores, lists }: Props) {
+  const t = useT();
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [check, setCheck] = useState<ImportCheck | null>(null);
   const [edited, setEdited] = useState(false);
@@ -27,7 +29,7 @@ export function ImportForm({ stores, lists }: Props) {
     await work().catch((e: unknown) => {
       // Kirish muddati tugagan bo'lsa, Next o'zi kirish sahifasiga o'tkazadi
       if (e instanceof Error && e.message.startsWith("NEXT_")) throw e;
-      setMessage({ error: OFFLINE });
+      setMessage({ error: t(OFFLINE) });
     });
   });
 
@@ -66,7 +68,7 @@ export function ImportForm({ stores, lists }: Props) {
   const notice = (
     <>
       {message?.error && <p className="notice bad" role="alert">{message.error}</p>}
-      {message?.ok && <p className="notice good" role="status">{message.ok}. <Link className="link" href="/boshqaruv/tovarlar?tur=qoralama">Suratini qo'shib, saytga chiqarish</Link></p>}
+      {message?.ok && <p className="notice good" role="status">{message.ok}. <Link className="link" href="/boshqaruv/tovarlar?tur=qoralama">{t("Suratini qo'shib, saytga chiqarish")}</Link></p>}
     </>
   );
 
@@ -76,21 +78,21 @@ export function ImportForm({ stores, lists }: Props) {
         {notice}
         <div className="halves">
           <section className="panel stack">
-            <h2>1. Namuna faylni oling</h2>
-            <p>Ustunlari tayyor: nomi, kategoriya, rang, razmer, shtrix-kod, narx, soni va olingan narxi. Har qatorga bitta razmer yoziladi. Faylning ikkinchi varag'ida misol, uchinchisida kategoriya, rang va razmerlar ro'yxati bor.</p>
-            <p><a className="button soft" href="/boshqaruv/eksport/namuna" download>Namunani yuklab olish</a></p>
+            <h2>{t("1. Namuna faylni oling")}</h2>
+            <p>{t("Ustunlari tayyor: nomi, kategoriya, rang, razmer, shtrix-kod, narx, soni va olingan narxi. Har qatorga bitta razmer yoziladi. Faylning ikkinchi varag'ida misol, uchinchisida kategoriya, rang va razmerlar ro'yxati bor.")}</p>
+            <p><a className="button soft" href="/boshqaruv/eksport/namuna" download>{t("Namunani yuklab olish")}</a></p>
           </section>
           <section className="panel stack">
-            <h2>2. To'ldirilgan faylni tanlang</h2>
+            <h2>{t("2. To'ldirilgan faylni tanlang")}</h2>
             <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!pending) openFile(e.dataTransfer.files[0]); }}>
               <Icon name="receive" />
-              <b>{pending ? "Tekshirilmoqda…" : "Fayl tanlash"}</b>
-              <span>Excel fayli (.xlsx), 1000 qatorgacha</span>
+              <b>{pending ? t("Tekshirilmoqda…") : t("Fayl tanlash")}</b>
+              <span>{t("Excel fayli (.xlsx), 1000 qatorgacha")}</span>
               <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={pending} onChange={(e) => { openFile(e.target.files?.[0]); e.target.value = ""; }} />
             </label>
           </section>
         </div>
-        <p className="muted">Yuklangan tovarlar avval qoralama bo'ladi. Suratini qo'shib, keyin saytga chiqarasiz.</p>
+        <p className="muted">{t("Yuklangan tovarlar avval qoralama bo'ladi. Suratini qo'shib, keyin saytga chiqarasiz.")}</p>
       </>
     );
   }
@@ -100,36 +102,36 @@ export function ImportForm({ stores, lists }: Props) {
   return (
     <>
       <div className="kpis">
-        <div><span>Tayyor</span><b>{formatNumber(check.products)} ta tovar</b><small>{check.variants} ta razmer va rang{check.pieces > 0 && `, ${formatNumber(check.pieces)} dona`}</small></div>
-        <div className={badLines ? "bad" : ""}><span>Xato</span><b>{badLines} qator</b><small>{check.waiting ? `Yana ${check.waiting} ta to'g'ri qator shu tovarlarniki, birga kutadi` : badLines ? "Tuzatish kerak" : "Hammasi to'g'ri"}</small></div>
-        <div><span>Takror</span><b>{check.duplicates.length} qator</b><small>{check.duplicates.length ? "Bu tovarlar bazada bor, qo'shilmaydi" : "Bazada bor tovar uchramadi"}</small></div>
+        <div><span>{t("Tayyor")}</span><b>{t("{n} ta tovar", { n: formatNumber(check.products) })}</b><small>{t("{n} ta razmer va rang", { n: check.variants })}{check.pieces > 0 && `, ${t("{n} dona", { n: formatNumber(check.pieces) })}`}</small></div>
+        <div className={badLines ? "bad" : ""}><span>{t("Xato")}</span><b>{t("{n} qator", { n: badLines })}</b><small>{check.waiting ? t("Yana {n} ta to'g'ri qator shu tovarlarniki, birga kutadi", { n: check.waiting }) : badLines ? t("Tuzatish kerak") : t("Hammasi to'g'ri")}</small></div>
+        <div><span>{t("Takror")}</span><b>{t("{n} qator", { n: check.duplicates.length })}</b><small>{check.duplicates.length ? t("Bu tovarlar bazada bor, qo'shilmaydi") : t("Bazada bor tovar uchramadi")}</small></div>
       </div>
       {notice}
 
       {check.newValues.length > 0 && (
         <section className="panel stack">
-          <h2>Ro'yxatda yo'q rang va razmerlar</h2>
-          {check.newValues.map((n) => <p key={n.name}><b>{n.name}:</b> {n.values.join(", ")}</p>)}
-          <label className="check"><input type="checkbox" checked={acceptNew} disabled={pending} onChange={(e) => recheck(rows, e.target.checked)} />To'g'ri yozilgan, saytga qo'shilsin</label>
+          <h2>{t("Ro'yxatda yo'q rang va razmerlar")}</h2>
+          {check.newValues.map((n) => <p key={n.name}><b>{t.say(n.name)}:</b> {n.values.join(", ")}</p>)}
+          <label className="check"><input type="checkbox" checked={acceptNew} disabled={pending} onChange={(e) => recheck(rows, e.target.checked)} />{t("To'g'ri yozilgan, saytga qo'shilsin")}</label>
         </section>
       )}
 
       {check.problems.length > 0 && (
         <form className="panel flush" onSubmit={(e) => { e.preventDefault(); recheck(rows, acceptNew); }}>
-          <div className="panel-head"><h2>Xato qatorlar</h2></div>
+          <div className="panel-head"><h2>{t("Xato qatorlar")}</h2></div>
           <table className="table cards import-fixes">
-            <thead><tr><th>Qator</th><th>Tovar</th><th>Nima xato</th><th>To'g'rilash</th></tr></thead>
+            <thead><tr><th>{t("Qator")}</th><th>{t("Tovar")}</th><th>{t("Nima xato")}</th><th>{t("To'g'rilash")}</th></tr></thead>
             <tbody>
               {check.problems.slice(0, SHOWN).map((p) => {
                 const row = byLine.get(p.line)!;
                 return (
                   <tr key={`${p.line}-${p.field}-${p.message}`}>
-                    <td data-label="Qator">{p.line}</td>
-                    <td data-label="Tovar"><b>{row.name || "Nomsiz"}</b></td>
-                    <td data-label="Nima xato" className="minus">{p.message}</td>
-                    <td data-label={title(p.field)}>
+                    <td data-label={t("Qator")}>{p.line}</td>
+                    <td data-label={t("Tovar")}><b>{row.name || t("Nomsiz")}</b></td>
+                    <td data-label={t("Nima xato")} className="minus">{p.message}</td>
+                    <td data-label={t.say(title(p.field))}>
                       <input
-                        value={row[p.field]} aria-label={`${p.line}-qator, ${title(p.field)}`}
+                        value={row[p.field]} aria-label={`${t("{line}-qator", { line: p.line })}, ${t.say(title(p.field))}`}
                         list={p.field === "category" || p.field === "color" || p.field === "size" ? `import-${p.field}` : undefined}
                         onChange={(e) => { setEdited(true); setRows(rows.map((r) => (r === row ? { ...r, [p.field]: e.target.value } : r))); }}
                       />
@@ -141,23 +143,23 @@ export function ImportForm({ stores, lists }: Props) {
           </table>
           {(["category", "color", "size"] as const).map((k) => <datalist key={k} id={`import-${k}`}>{lists[k].map((v) => <option key={v} value={v} />)}</datalist>)}
           <div className="panel-foot">
-            {check.problems.length > SHOWN && <p className="muted">Birinchi {SHOWN} ta xato ko'rsatildi. Ko'p bo'lsa, Excel'ning o'zida tuzatib, qayta yuklash osonroq.</p>}
-            <button className={`button ${edited ? "" : "soft"}`} disabled={pending || !edited}>Qayta tekshirish</button>
+            {check.problems.length > SHOWN && <p className="muted">{t("Birinchi {n} ta xato ko'rsatildi. Ko'p bo'lsa, Excel'ning o'zida tuzatib, qayta yuklash osonroq.", { n: SHOWN })}</p>}
+            <button className={`button ${edited ? "" : "soft"}`} disabled={pending || !edited}>{t("Qayta tekshirish")}</button>
           </div>
         </form>
       )}
 
       <section className="panel stack">
         {check.pieces > 0 && (
-          <label className="field narrow"><span>Tovarlar qaysi do'konda turibdi</span>
-            <select value={storeId || ""} onChange={(e) => setStoreId(Number(e.target.value))}><option value="" disabled>Tanlang</option>{stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          <label className="field narrow"><span>{t("Tovarlar qaysi do'konda turibdi")}</span>
+            <select value={storeId || ""} onChange={(e) => setStoreId(Number(e.target.value))}><option value="" disabled>{t("Tanlang")}</option>{stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
           </label>
         )}
         <div className="buttons">
-          <button type="button" className="button" disabled={pending || edited || !check.products || (check.pieces > 0 && !storeId)} onClick={add}>{pending ? "Kuting…" : check.products ? `${check.products} ta tovarni qo'shish` : "Tayyor tovar yo'q"}</button>
-          <button type="button" className="button soft" disabled={pending} onClick={() => { setCheck(null); setRows([]); setMessage(null); }}>Boshqa fayl</button>
+          <button type="button" className="button" disabled={pending || edited || !check.products || (check.pieces > 0 && !storeId)} onClick={add}>{pending ? t("Kuting…") : check.products ? t("{n} ta tovarni qo'shish", { n: check.products }) : t("Tayyor tovar yo'q")}</button>
+          <button type="button" className="button soft" disabled={pending} onClick={() => { setCheck(null); setRows([]); setMessage(null); }}>{t("Boshqa fayl")}</button>
         </div>
-        {edited && <p className="muted">O'zgartirdingiz. Avval "Qayta tekshirish"ni bosing.</p>}
+        {edited && <p className="muted">{t("O'zgartirdingiz. Avval \"Qayta tekshirish\"ni bosing.")}</p>}
       </section>
     </>
   );

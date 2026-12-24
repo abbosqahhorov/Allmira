@@ -1,23 +1,26 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { productMedia, staff, suppliers } from "@/db/schema";
+import { products, productMedia, productVariants, staff, stock, stores, suppliers } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { orderStatus } from "@/db/schema";
 import type { OrderStatus } from "@/lib/format";
+import { cleanLang, STAFF_LANG_COOKIE } from "@/lib/i18n/say";
 import { acceptReturn, assignCourier, changeStatus, moveToStore } from "@/server/orders";
+import { changed, withChanges } from "@/server/changes";
 import { indexPhotos } from "@/server/photo-search";
 import { createProduct, getProductForAdmin, requireOwner, setProductStatus, updateProduct } from "@/server/products";
 import { clientIp } from "@/server/request";
-import { dropSessionCookie, openSession, requireStaff, sessionToken } from "@/server/session";
+import { currentStaff, dropSessionCookie, openSession, requireStaff, sessionToken } from "@/server/session";
 import { audit, setPassword, signIn, signOut } from "@/server/staff-auth";
 import { receiveStock, setOnHand } from "@/server/stock";
 import { saveImage } from "@/server/storage";
+import { variantLabel, variantName } from "@/server/variants";
 import { amount, attempt, text, wholeNumber, type FormResult } from "./form-tools";
 
 export async function login(_: FormResult, form: FormData): Promise<FormResult> {
@@ -28,6 +31,14 @@ export async function login(_: FormResult, form: FormData): Promise<FormResult> 
   });
   if (result?.ok) redirect("/boshqaruv");
   return result;
+}
+
+/** Hisobda saqlanadi. Cookie chiqib ketgandan keyin kirish oynasini ham shu tilda ochadi */
+export async function changeLanguage(value: string) {
+  const lang = cleanLang(value), actor = await currentStaff();
+  if (actor) await db.update(staff).set({ lang }).where(eq(staff.id, actor.id));
+  (await cookies()).set(STAFF_LANG_COOKIE, lang, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && process.env.SITE_URL?.startsWith("https:"), path: "/boshqaruv", maxAge: 365 * 86_400 });
+  revalidatePath("/boshqaruv", "layout");
 }
 
 export async function logout() {
@@ -151,7 +162,7 @@ export async function uploadPhotos(productId: number, _: FormResult, form: FormD
       const path = await saveImage(file);
       await db.insert(productMedia).values({ productId, valueId: colorId, path, sort: sort++ });
     }
-    await audit(db, actor.id, "photos_added", "product", productId, { count: files.length });
+    await audit(db, actor.id, "photos_added", "product", productId, { name: product.name, count: files.length });
     after(() => indexPhotos());
     return `${files.length} ta surat yuklandi`;
   });
@@ -167,7 +178,7 @@ export async function removePhoto(productId: number, mediaId: number, _: FormRes
       throw new UserError("Saytdagi tovarda kamida bitta surat qolsin. Avval yangisini yuklang");
     }
     await db.delete(productMedia).where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)));
-    await audit(db, actor.id, "photo_removed", "product", productId, { mediaId });
+    await audit(db, actor.id, "photo_removed", "product", productId, { name: product?.name });
     return "Surat olib tashlandi";
   });
   revalidatePath("/boshqaruv/tovarlar", "layout");
@@ -181,8 +192,11 @@ export async function correctStock(variantId: number, storeId: number, _: FormRe
     const onHand = amount(form, "onHand");
     const note = text(form, "note");
     await db.transaction(async (tx) => {
+      const [before] = await tx.select({ onHand: stock.onHand }).from(stock).where(and(eq(stock.storeId, storeId), eq(stock.variantId, variantId)));
+      const [item] = await tx.select({ product: products.name, label: variantLabel, store: stores.name }).from(productVariants)
+        .innerJoin(products, eq(products.id, productVariants.productId)).innerJoin(stores, eq(stores.id, storeId)).where(eq(productVariants.id, variantId));
       await setOnHand(tx, { storeId, variantId, onHand, staffId: actor.id, note });
-      await audit(tx, actor.id, "stock_corrected", "variant", variantId, { storeId, onHand, note });
+      await audit(tx, actor.id, "stock_corrected", "variant", variantId, { name: item && [variantName(item.product, item.label), item.store].join(", "), note, ...withChanges(changed({ onHand: before?.onHand ?? 0 }, { onHand }, { onHand: "Soni" })) });
     });
     return "Qoldiq tuzatildi";
   });

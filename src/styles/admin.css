@@ -120,8 +120,8 @@ form:has(> .plain) { display: grid; gap: 12px; }
 .narrow { max-width: 640px; }
 .guide { display: grid; gap: 8px; padding-left: 20px; list-style: decimal; }
 
-.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
-.login .panel { width: min(400px, 100%); padding: 28px; display: grid; gap: 18px; }
+.login { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 20px; }
+.login .panel { width: min(400px, 100vw - 40px); padding: 28px; display: grid; gap: 18px; }
 
 @media (max-width: 1000px) {
   .admin { display: block; }
@@ -211,6 +211,7 @@ form:has(> .plain) { display: grid; gap: 12px; }
 .meter i { height: 12px; border-radius: 4px; background: #a797dc; }
 .meter div:first-child i { background: var(--accent); }
 .meter b { flex: none; font-size: 15px; }
+.meter dd small { flex: none; color: var(--muted); }
 .attention a { display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 9px 0; }
 .attention li + li { border-top: 1px solid var(--line); }
 .attention span { flex: 1; font-size: 14px; color: var(--muted); }
@@ -509,3 +510,15 @@ details[open] > summary { margin-bottom: 12px; }
   .panel.flush .setup tr { border-radius: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 1000px) { .translation { grid-template-columns: minmax(0, 1fr); } }
+
+/* Til o'rovchisi joylashuvga aralashmaydi */
+.contents { display: contents; }
+
+.devices { display: grid; gap: 10px; }
+.devices > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.devices b, .devices span { display: block; }
+.changes { margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; overflow-wrap: anywhere; }
+.changes ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.changes li + li { margin-top: 4px; }
+.changes del { color: var(--muted); }
+.changes ins { text-decoration: none; font-weight: 500; }

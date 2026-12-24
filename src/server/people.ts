@@ -4,7 +4,8 @@ import { z } from "zod";
 import { db, type Tx } from "@/db";
 import { auditLog, customers, orders, staff, staffSessions, stores } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { normalizePhone, type StaffRole } from "@/lib/format";
+import { normalizePhone, STAFF_ROLE, type StaffRole } from "@/lib/format";
+import { changed, withChanges } from "./changes";
 import { isManager, type Actor } from "./actor";
 import { isUniqueViolation, requireOwner } from "./products";
 import { audit, hashPassword } from "./staff-auth";
@@ -71,9 +72,14 @@ export async function updateStaff(actor: Actor, staffId: number, raw: z.input<ty
   const values = person.parse(raw);
   await db.transaction(async (tx) => {
     const before = await lockOther(tx, actor, staffId);
+    const shops = await tx.select({ id: stores.id, name: stores.name }).from(stores);
+    const shopName = (id: number | null) => shops.find((s) => s.id === id)?.name ?? null;
     await tx.update(staff).set(values).where(eq(staff.id, staffId));
     if (before.role !== values.role || before.storeId !== values.storeId) await closeSessions(tx, staffId);
-    await audit(tx, actor.id, "staff_updated", "staff", staffId, { name: values.fullName, role: values.role });
+    await audit(tx, actor.id, "staff_updated", "staff", staffId, { name: values.fullName, ...withChanges(changed(
+      { ...before, store: shopName(before.storeId) }, { ...values, store: shopName(values.storeId) },
+      { fullName: "Ismi", phone: "Telefon", role: ["Lavozimi", "word", STAFF_ROLE], store: "Do'koni" },
+    )) });
   });
 }
 
@@ -129,19 +135,10 @@ export async function getCustomer(id: number) {
 
 export async function saveCustomerNote(actor: Actor, id: number, note: string) {
   if (!isManager(actor)) throw new UserError("Buni egasi yoki operator qiladi");
-  const changed = await db.update(customers).set({ staffNote: note.trim().slice(0, 1000) }).where(eq(customers.id, id)).returning({ id: customers.id });
-  if (!changed.length) throw new UserError("Mijoz topilmadi");
+  const staffNote = note.trim().slice(0, 1000), before = await getCustomer(id);
+  if (!before) throw new UserError("Mijoz topilmadi");
+  await db.update(customers).set({ staffNote }).where(eq(customers.id, id));
+  await audit(db, actor.id, "customer_note_saved", "customer", id, { name: before.name, ...withChanges(changed(before, { staffNote }, { staffNote: "Izoh" })) });
 }
-
-// ---------------------------------------------------------------- O'zgarishlar tarixi
-
-export const listAudit = (filter: { staffId?: number; entity?: string; signIns?: boolean }) =>
-  db
-    .select({ log: auditLog, staff: staff.fullName })
-    .from(auditLog)
-    .leftJoin(staff, eq(staff.id, auditLog.staffId))
-    .where(and(filter.staffId ? eq(auditLog.staffId, filter.staffId) : undefined, filter.entity ? eq(auditLog.entity, filter.entity) : undefined, filter.signIns ? undefined : ne(auditLog.action, "sign_in")))
-    .orderBy(desc(auditLog.id))
-    .limit(200);
 
 export type StaffRow = Awaited<ReturnType<typeof listStaff>>[number] & { role: StaffRole };

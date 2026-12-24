@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { tell } from "./tell";
 
 /** Savat va sevimlilar brauzerda turadi. Narx saqlanmaydi, u har safar serverdan olinadi. */
 export type CartItem = { variantId: number; qty: number };
@@ -64,6 +65,7 @@ export function changeVariant(from: number, to: number) {
 export const restoreCart = (items: CartItem[]) => cart.write(items);
 
 export function addToCart(variantId: number) {
+  tell({ cart: variantId });
   const items = cart.read();
   const existing = items.find((i) => i.variantId === variantId);
   if (existing) setQty(variantId, existing.qty + 1);
@@ -73,6 +75,7 @@ export function addToCart(variantId: number) {
 export const useFavorites = favorites.use;
 export function toggleFavorite(key: string) {
   const keys = favorites.read();
+  if (!keys.includes(key)) tell({ like: parseInt(key, 10) });
   favorites.write(keys.includes(key) ? keys.filter((k) => k !== key) : [key, ...keys].slice(0, 200));
 }
 

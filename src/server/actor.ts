@@ -1,7 +1,8 @@
 import type { StaffRole } from "@/lib/format";
+import type { Lang } from "@/lib/i18n/core";
 
 /** Amalni bajarayotgan xodim */
-export type Actor = { id: number; fullName: string; role: StaffRole; storeId: number | null };
+export type Actor = { id: number; fullName: string; role: StaffRole; storeId: number | null; lang?: Lang };
 
 export const isManager = (actor: Actor) => actor.role === "owner" || actor.role === "operator";
 

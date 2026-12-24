@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { inquiries, orders, productQuestions, products, productVariants, reviews, stock, stockCounts, stores, transferItems, transfers } from "@/db/schema";
 import type { IconName } from "@/components/icon";
 import { formatAgo, formatSom } from "@/lib/format";
+import { countFailedSignIns } from "./activity";
 import { isManager, type Actor } from "./actor";
 import { isLate, visibleTo } from "./admin-orders";
 import { listCourierCash } from "./cash";
@@ -73,6 +74,8 @@ export const getAttention = cache(async (actor: Actor): Promise<Attention[]> => 
   if (messages) list.push({ icon: "message", href: "/boshqaruv/murojaatlar?tur=xabarlar", title: `${messages} ta xabar`, text: "Aloqa va ish arizalari" });
   for (const m of missing) list.push({ icon: "list", href: "/boshqaruv/kochirish", title: `№ ${m.id} ko'chirishda farq bor`, text: `${m.n} ta kam kelgan`, urgent: true });
   if (actor.role === "owner") for (const c of counts) list.push({ icon: "check", href: `/boshqaruv/sanoq/${c.id}`, title: "Sanoqni tasdiqlash kerak", text: c.store });
+  const wrong = actor.role === "owner" ? await countFailedSignIns() : 0;
+  if (wrong >= 5) list.push({ icon: "user", href: "/boshqaruv/tarix?bolim=kirishlar", title: `${wrong} marta xato parol bilan kirishga urinilgan`, text: "Oxirgi bir kun ichida. Xodimlardan so'rab ko'ring", urgent: true });
   const money = cash.reduce((sum, c) => sum + Math.max(0, c.owes), 0);
   if (money) list.push({ icon: "wallet", href: "/boshqaruv/kassa", title: "Kuryerlarda pul bor", text: `${formatSom(money)} hali topshirilmagan` });
   const out = levels.filter((v) => v.free <= 0).length, low = levels.filter((v) => v.free > 0 && v.free <= LOW_STOCK).length;

@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -26,6 +26,7 @@ import { findByPhoto, indexPhotos } from "@/server/photo-search";
 import { clientIp } from "@/server/request";
 import { writeReview } from "@/server/reviews";
 import { notifyStaff } from "@/server/telegram";
+import { recordOrdered } from "@/server/visits";
 
 const TOKEN = /^[0-9a-f-]{36}$/;
 
@@ -152,7 +153,10 @@ export async function submitOrder(input: z.input<typeof checkoutSchema>): Promis
   try {
     const { token, isNew } = await placeOrder(input, { ip: await clientIp(), adCode: (await cookies()).get(AD_COOKIE)?.value });
     // Mijoz Telegram javobini kutib qolmaydi
-    if (isNew) after(() => alertNewOrder(token));
+    if (isNew) {
+      const visitor = { ip: await clientIp(), userAgent: (await headers()).get("user-agent") ?? "" };
+      after(() => Promise.all([alertNewOrder(token), recordOrdered(visitor).catch((e: unknown) => console.error("Tashrif yozilmadi", e))]));
+    }
     return { token };
   } catch (error) {
     if (error instanceof ZodError) {

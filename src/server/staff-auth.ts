@@ -1,7 +1,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { and, eq, gt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { db, type Executor } from "@/db";
 import { auditLog, staff, staffSessions } from "@/db/schema";
+import { deviceName } from "@/lib/device";
 import { UserError } from "@/lib/errors";
 import type { Actor } from "./actor";
 import { clearEvents, recordEvent, withinLimit } from "./limits";
@@ -40,12 +41,15 @@ export async function signIn(login: string, password: string, context: { ip: str
     withinLimit({ key: loginKey, max: 5, minutes: 15 }),
     withinLimit({ key: ipKey, max: 30, minutes: 15 }),
   ]);
+  const from = { device: deviceName(context.userAgent), ip: context.ip };
   if (allowed.includes(false)) throw new UserError("Juda ko'p xato urinish. 15 daqiqadan keyin qayta kiring");
 
   const [user] = await db.select().from(staff).where(eq(staff.login, name));
   const correct = await verifyPassword(password, user?.passwordHash ?? dummyHash);
   if (!user || !correct || !user.isActive) {
     await recordEvent(loginKey, ipKey);
+    // Topilmagan login yozilmaydi: adashib parolini terib qo'ygan bo'lishi mumkin
+    await audit(db, user?.id ?? null, "sign_in_failed", "staff", user?.id ?? "", { ...from, note: !user ? "Bunday login yo'q" : correct ? "Kirishi yopilgan" : "Parol xato" });
     throw new UserError("Login yoki parol noto'g'ri");
   }
   await clearEvents(loginKey);
@@ -56,14 +60,14 @@ export async function signIn(login: string, password: string, context: { ip: str
     userAgent: context.userAgent.slice(0, 300),
     expiresAt: sql`now() + make_interval(hours => ${SESSION_HOURS})`,
   });
-  await audit(db, user.id, "sign_in", "staff", user.id);
+  await audit(db, user.id, "sign_in", "staff", user.id, from);
   return token;
 }
 
 /** Xodim har so'rovda bazadan tekshiriladi: ishdan ketgan odamning kirishi darhol yopiladi */
 export async function findSession(token: string): Promise<Actor | null> {
   const [row] = await db
-    .select({ id: staff.id, fullName: staff.fullName, role: staff.role, storeId: staff.storeId })
+    .select({ id: staff.id, fullName: staff.fullName, role: staff.role, storeId: staff.storeId, lang: staff.lang })
     .from(staffSessions)
     .innerJoin(staff, eq(staff.id, staffSessions.staffId))
     .where(and(
@@ -74,7 +78,26 @@ export async function findSession(token: string): Promise<Actor | null> {
   return row ?? null;
 }
 
-export const signOut = (token: string) => db.delete(staffSessions).where(eq(staffSessions.tokenHash, hashToken(token)));
+export async function signOut(token: string) {
+  const [row] = await db.delete(staffSessions).where(eq(staffSessions.tokenHash, hashToken(token))).returning();
+  if (row) await audit(db, row.staffId, "sign_out", "staff", row.staffId, { device: deviceName(row.userAgent) });
+}
+
+/** Hozir kirgan qurilmalar. Kalitning o'zi emas, izi ko'rinadi, u bilan kirib bo'lmaydi */
+export const listSessions = (staffId?: number) =>
+  db
+    .select({ id: staffSessions.tokenHash, staffId: staffSessions.staffId, name: staff.fullName, userAgent: staffSessions.userAgent, since: staffSessions.createdAt })
+    .from(staffSessions).innerJoin(staff, eq(staff.id, staffSessions.staffId))
+    .where(and(gt(staffSessions.expiresAt, sql`now()`), staffId ? eq(staffSessions.staffId, staffId) : undefined))
+    .orderBy(desc(staffSessions.createdAt));
+
+/** Egasi istalgan qurilmani, xodim faqat o'zinikini chiqaradi */
+export async function endSession(actor: Actor, id: string) {
+  const [row] = await db.delete(staffSessions)
+    .where(and(eq(staffSessions.tokenHash, id), actor.role === "owner" ? undefined : eq(staffSessions.staffId, actor.id))).returning();
+  if (!row) throw new UserError("Bu qurilma allaqachon chiqqan");
+  await audit(db, actor.id, "session_closed", "staff", row.staffId, { device: deviceName(row.userAgent) });
+}
 
 /** Parol almashganda boshqa qurilmalardagi kirishlar yopiladi */
 export async function setPassword(staffId: number, password: string, keepToken = "") {

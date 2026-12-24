@@ -8,6 +8,7 @@ import { getAttention } from "@/server/attention";
 import { countRequested } from "@/server/exchanges";
 import { countInquiries, totalInquiries } from "@/server/inquiries";
 import { requireStaff } from "@/server/session";
+import { getT } from "@/server/staff-i18n";
 
 const ALL: StaffRole[] = ["owner", "operator", "seller", "courier"];
 const WORKS: StaffRole[] = ["owner", "operator", "seller"];
@@ -26,7 +27,7 @@ const NAV: [string, [string, IconName, string, StaffRole[]][]][] = [
   ["Mijozlar", [["/mijozlar", "users", "Mijozlar", MANAGERS], ["/murojaatlar", "message", "Murojaatlar", MANAGERS]]],
   ["Savdo", [
     ["/toplamlar", "grid", "To'plamlar", OWNER], ["/chegirmalar", "tag", "Chegirmalar", OWNER],
-    ["/reklama", "megaphone", "Reklama", OWNER], ["/hisobot", "chart", "Hisobot", OWNER],
+    ["/reklama", "megaphone", "Reklama", OWNER], ["/hisobot", "chart", "Hisobot", OWNER], ["/tashriflar", "users", "Saytga tashriflar", OWNER],
   ]],
   ["Sayt bezagi", [
     ["/korinish", "sliders", "Sayt ko'rinishi", OWNER], ["/matnlar", "message", "Sayt matnlari", OWNER], ["/tarjimalar", "message", "Tarjimalar", OWNER], ["/bannerlar", "image", "Bannerlar", OWNER], ["/obrazlar", "heart", "Obrazlar", OWNER],
@@ -51,15 +52,16 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const [counts, requested, waiting, attention] = await Promise.all([
     countByStatus(actor), works ? countRequested(actor) : 0, isManager(actor) ? countInquiries().then(totalInquiries) : 0, getAttention(actor),
   ]);
+  const t = await getT();
   const badges: Record<string, number | undefined> = { "/buyurtmalar": counts.new, "/almashtirish": requested, "/murojaatlar": waiting };
   const groups: NavGroup[] = NAV
     .map(([title, links]) => ({
-      title,
-      links: links.filter(([, , , roles]) => roles.includes(actor.role)).map(([href, icon, name]) => ({ href: `/boshqaruv${href}`, icon, name, badge: badges[href] })),
+      title: t.say(title),
+      links: links.filter(([, , , roles]) => roles.includes(actor.role)).map(([href, icon, name]) => ({ href: `/boshqaruv${href}`, icon, name: t.say(name), badge: badges[href] })),
     }))
     .filter((g) => g.links.length);
   return (
-    <Shell groups={groups} bottom={DOCK[actor.role].map((h) => `/boshqaruv${h}`)} user={{ name: actor.fullName, role: STAFF_ROLE[actor.role] }} alerts={attention.length} search={isManager(actor)}>
+    <Shell groups={groups} bottom={DOCK[actor.role].map((h) => `/boshqaruv${h}`)} user={{ name: actor.fullName, role: t.say(STAFF_ROLE[actor.role]) }} alerts={attention.length} search={isManager(actor)}>
       {children}
     </Shell>
   );

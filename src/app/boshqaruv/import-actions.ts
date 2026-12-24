@@ -6,7 +6,14 @@ import type { ImportCheck, ImportRow } from "@/lib/import";
 import { checkImport, importProducts, readProductFile } from "@/server/import";
 import { assignBarcodes } from "@/server/labels";
 import { requireStaff } from "@/server/session";
+import { getT } from "@/server/staff-i18n";
 import { attempt, type FormResult } from "./form-tools";
+
+/** Qator xatolari xodim tilida */
+async function translated(check: ImportCheck): Promise<ImportCheck> {
+  const t = await getT();
+  return { ...check, problems: check.problems.map((p) => ({ ...p, message: t.say(p.message) })) };
+}
 
 type Checked = { rows: ImportRow[]; check: ImportCheck };
 
@@ -17,7 +24,7 @@ export async function checkProductFile(form: FormData): Promise<Partial<Checked>
     const file = form.get("file");
     if (!(file instanceof File) || !file.size) throw new UserError("Fayl tanlang");
     const rows = await readProductFile(file);
-    checked = { rows, check: await checkImport(actor, rows, false) };
+    checked = { rows, check: await translated(await checkImport(actor, rows, false)) };
     return "Tekshirildi";
   });
   return result?.error ? { error: result.error } : { ...checked };
@@ -26,7 +33,7 @@ export async function checkProductFile(form: FormData): Promise<Partial<Checked>
 export async function checkProductRows(rows: ImportRow[], acceptNew: boolean): Promise<{ check?: ImportCheck; error?: string }> {
   const actor = await requireStaff("owner");
   let check: ImportCheck | undefined;
-  const result = await attempt(async () => { check = await checkImport(actor, rows, acceptNew === true); return "Tekshirildi"; });
+  const result = await attempt(async () => { check = await translated(await checkImport(actor, rows, acceptNew === true)); return "Tekshirildi"; });
   return result?.error ? { error: result.error } : { check };
 }
 

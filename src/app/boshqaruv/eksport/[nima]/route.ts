@@ -1,9 +1,10 @@
-import { formatDateTime, formatPhone, ORDER_STATUS, PAYMENT_METHOD, tashkentDay } from "@/lib/format";
+import { formatPhone, ORDER_STATUS, PAYMENT_METHOD, tashkentDay } from "@/lib/format";
 import { listOrders } from "@/server/admin-orders";
 import { sampleFile } from "@/server/import";
 import { listCustomers } from "@/server/people";
 import { lastDays, salesByDay } from "@/server/reports";
 import { currentStaff } from "@/server/session";
+import { getT } from "@/server/staff-i18n";
 
 type Cell = string | number;
 
@@ -27,24 +28,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ nima
       },
     });
   }
+  const t = await getT(), head = (...names: string[]) => names.map(t.say);
   let rows: Cell[][];
   if (nima === "buyurtmalar" && (owner || actor.role === "operator")) {
     const orders = await listOrders(actor, {}, 10_000);
     rows = [
-      ["Raqam", "Vaqt", "Holat", "Mijoz", "Telefon", "Tovarlar", "Olish", "Do'kon", "Manzil", "Kuryer", "To'lov", "Jami, so'm"],
+      head("Raqam", "Vaqt", "Holat", "Mijoz", "Telefon", "Tovarlar", "Olish", "Do'kon", "Manzil", "Kuryer", "To'lov", "Jami, so'm"),
       ...orders.map((o) => [
-        o.id, formatDateTime(o.createdAt), ORDER_STATUS[o.status], o.name, formatPhone(o.phone).slice(1), o.items ?? "",
-        o.deliveryType === "pickup" ? "Do'kondan" : "Yetkazish", o.store, o.address, o.courier ?? "", PAYMENT_METHOD[o.paymentMethod], o.total,
+        o.id, t.dateTime(o.createdAt), t.say(ORDER_STATUS[o.status]), o.name, formatPhone(o.phone).slice(1), o.items ?? "",
+        o.deliveryType === "pickup" ? t("Do'kondan") : t("Yetkazish"), o.store, o.address, o.courier ?? "", t.say(PAYMENT_METHOD[o.paymentMethod]), o.total,
       ]),
     ];
   } else if (nima === "mijozlar" && owner) {
     const customers = await listCustomers("", 50_000);
-    rows = [["Mijoz", "Telefon", "Buyurtmalar", "Olgan tovarlari, so'm", "Izoh"], ...customers.map((c) => [c.name, formatPhone(c.phone).slice(1), c.orders, c.spent, c.note])];
+    rows = [head("Mijoz", "Telefon", "Buyurtmalar", "Olgan tovarlari, so'm", "Izoh"), ...customers.map((c) => [c.name, formatPhone(c.phone).slice(1), c.orders, c.spent, c.note])];
   } else if (nima === "hisobot" && owner) {
     const days = await salesByDay(lastDays(new URL(request.url).searchParams.get("kun") === "30" ? 30 : 7));
-    rows = [["Kun", "Buyurtmalar", "Savdo, so'm", "Olingan narxi, so'm", "Foyda, so'm"], ...days.map((d) => [d.day, d.orders, d.revenue, d.cost, d.revenue - d.cost])];
+    rows = [head("Kun", "Buyurtmalar", "Savdo, so'm", "Olingan narxi, so'm", "Foyda, so'm"), ...days.map((d) => [d.day, d.orders, d.revenue, d.cost, d.revenue - d.cost])];
   } else {
-    return new Response("Topilmadi", { status: 404 });
+    return new Response(t("Topilmadi"), { status: 404 });
   }
   return new Response(csv(rows), {
     headers: {

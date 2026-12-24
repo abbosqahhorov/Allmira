@@ -126,3 +126,6 @@ export const COUNT_STATUS: Record<CountStatus, string> = {
   approved: "Tasdiqlandi",
   cancelled: "Bekor qilindi",
 };
+
+/** Kategoriyaning qaytarish qoidasi, boshqaruvda */
+export const RETURN_POLICY = { exchange_and_refund: "Almashtiriladi va puli qaytariladi", exchange_only: "Faqat almashtiriladi", defect_only: "Faqat nuqsoni bo'lsa" };

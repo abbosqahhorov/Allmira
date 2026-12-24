@@ -317,5 +317,12 @@ export const UI = {
   "Rangi boshqacha ekan": ["Цвет оказался другим", "Colour is different"],
   "Nuqsoni bor": ["Есть дефект", "It has a defect"],
   "Boshqa sabab": ["Другая причина", "Another reason"],
+  "Kirgan qurilmalaringiz": ["Устройства, с которых вы вошли", "Your signed-in devices"],
+  "Boshqa qurilma": ["Другое устройство", "Another device"],
+  "Shu qurilma": ["Это устройство", "This device"],
+  "{time} da kirilgan": ["Вход: {time}", "Signed in {time}"],
+  "Bu ro'yxatni faqat siz ko'rasiz. Tanimagan qurilma bo'lsa, boshqalaridan chiqing.": ["Этот список видите только вы. Если есть незнакомое устройство, выйдите на остальных.", "Only you see this list. If you don't recognise a device, sign out of the others."],
+  "Boshqa qurilmalardan chiqildi": ["Вы вышли на других устройствах", "Signed out of other devices"],
+  "Boshqa qurilmalardan chiqish": ["Выйти на других устройствах", "Sign out of other devices"],
 } as const satisfies Dictionary;
 export type UiKey = keyof typeof UI;

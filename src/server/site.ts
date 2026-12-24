@@ -5,9 +5,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { categories, settings } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { cleanSections, HOME_SECTIONS, isPageText, pageDefinition, type HomeSectionId, type PageText, type PageTextId, type TextPart } from "@/lib/page-texts";
+import { cleanSections, HOME_SECTIONS, isPageText, pageDefinition, type HomeSection, type HomeSectionId, type PageText, type PageTextId, type TextPart } from "@/lib/page-texts";
 import { plural } from "@/lib/i18n/core";
 import { cleanTheme, CORNERS, DEFAULT_THEME, FONT_IDS, HEX, PREVIEW_COOKIE, readPreview, type Corners, type Theme } from "@/lib/theme";
+import { changed, withChanges } from "./changes";
 import type { Actor } from "./actor";
 import { getReturnDays, getZones } from "./content";
 import { getT, getTr, translateAll } from "./i18n";
@@ -49,8 +50,12 @@ const themeSchema = z.object({
 });
 
 const patchLook = async (actor: Actor, patch: Partial<SiteLook>, name: string) => {
-  await save(LOOK, { ...(await getSiteLook()), ...patch });
-  await audit(db, actor.id, "look_changed", "settings", LOOK, { name });
+  const before = await getSiteLook();
+  await save(LOOK, { ...before, ...patch });
+  await audit(db, actor.id, "look_changed", "settings", LOOK, { name, ...withChanges(changed(before, patch, {
+    accent: "Asosiy rang", background: "Sahifa foni", sale: "Chegirma rangi", headingFont: "Sarlavha shrifti", bodyFont: "Matn shrifti",
+    corners: ["Burchaklar", "word", Object.fromEntries(Object.entries(CORNERS).map(([id, c]) => [id, c.name]))], logoText: "Do'kon nomi", logoImage: ["Logotip surati", "image"], aboutImage: ["Surat", "image"],
+  })) });
 };
 
 export async function saveTheme(actor: Actor, raw: z.input<typeof themeSchema> | null) {
@@ -87,12 +92,18 @@ const sectionsSchema = z.array(z.object({
   title: z.string().trim().max(80, "Sarlavha 80 belgidan oshmasin"), subtitle: z.string().trim().max(160, "Izoh 160 belgidan oshmasin"),
 })).max(50);
 
+/** Tarix uchun: ko'rinadigan qismlar tartibi */
+const homeOrder = (list: HomeSection[]) => list.filter((s) => s.show).map((s) => HOME_SECTIONS[s.id].name).join(", ");
+
 export async function saveHomeSections(actor: Actor, raw: z.input<typeof sectionsSchema>) {
   requireOwner(actor);
   const value = cleanSections(sectionsSchema.parse(raw));
   if (!value.some((s) => s.show)) throw new UserError("Bosh sahifada kamida bitta qism ko'rinsin");
+  const before = await getHomeSections();
   await save(HOME, value);
-  await audit(db, actor.id, "look_changed", "settings", HOME, { name: "Bosh sahifa tartibi" });
+  await audit(db, actor.id, "look_changed", "settings", HOME, { name: "Bosh sahifa tartibi", ...withChanges(changed(
+    { order: homeOrder(before) }, { order: homeOrder(value) }, { order: "Tartib" },
+  )) });
 }
 
 // ---------------------------------------------------------------- Matnlar
@@ -129,8 +140,15 @@ export async function savePageText(actor: Actor, id: string, raw: { parts: z.inp
   const parts = partsSchema.parse(raw.parts).map(({ group, ...p }) => (page.kind === "faq" ? { group: group || "Boshqa", ...p } : p));
   if (page.kind === "fixed" && parts.length !== page.parts.length) throw new UserError("Sahifani yangilab, qayta urining");
   if (page.kind === "faq" && parts.some((p) => !p.text)) throw new UserError("Har savolga javob yozing");
-  await save(pageKey(id), { parts, approved: Boolean(page.legal && raw.approved) });
-  await audit(db, actor.id, "page_saved", "settings", id, { name: page.name });
+  const before = await getPageText(id), approved = Boolean(page.legal && raw.approved);
+  await save(pageKey(id), { parts, approved });
+  await audit(db, actor.id, "page_saved", "settings", id, { name: page.name, ...withChanges([
+    ...changed(before, { approved }, { approved: "Yurist tekshirgan" }),
+    ...Array.from({ length: Math.max(parts.length, before.parts.length) }, (_, i) => {
+      const [was, now] = [before.parts[i], parts[i]], name = (now ?? was)!.title;
+      return changed({ title: was?.title, text: was?.text }, { title: now?.title, text: now?.text }, { title: "Sarlavha", text: name });
+    }).flat(),
+  ]) });
 }
 
 export async function resetPageText(actor: Actor, id: string) {

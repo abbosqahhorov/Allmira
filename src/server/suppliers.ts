@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { products, productVariants, receipts, staff, stockBatches, stores, suppliers } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { normalizePhone, tashkentDay } from "@/lib/format";
+import { changed, withChanges } from "./changes";
 import type { Actor } from "./actor";
 import { isUniqueViolation, requireOwner } from "./products";
 import { audit } from "./staff-auth";
@@ -104,10 +105,11 @@ const supplierSchema = z.object({
 export async function saveSupplier(actor: Actor, id: number | null, raw: z.input<typeof supplierSchema>) {
   requireOwner(actor);
   const input = supplierSchema.parse(raw);
+  const [before] = id ? await db.select().from(suppliers).where(eq(suppliers.id, id)) : [];
   const rows = await (id
     ? db.update(suppliers).set(input).where(eq(suppliers.id, id)).returning({ id: suppliers.id })
     : db.insert(suppliers).values(input).returning({ id: suppliers.id })
   ).catch((error: unknown) => { throw isUniqueViolation(error) ? new UserError("Bu yetkazib beruvchi ro'yxatda bor") : error; });
   if (!rows.length) throw new UserError("Yetkazib beruvchi topilmadi");
-  await audit(db, actor.id, "supplier_saved", "supplier", rows[0]!.id, { name: input.name });
+  await audit(db, actor.id, "supplier_saved", "supplier", rows[0]!.id, { name: input.name, ...withChanges(changed(before, input, { name: "Nomi", phone: "Telefon", note: "Izoh" })) });
 }

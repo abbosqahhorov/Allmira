@@ -6,13 +6,15 @@ import { isManager } from "@/server/actor";
 import { countByStatus, listOrders } from "@/server/admin-orders";
 import { getStores } from "@/server/catalog";
 import { requireStaff } from "@/server/session";
+import { getT } from "@/server/staff-i18n";
 
-export const metadata = { title: "Buyurtmalar" };
+export const generateMetadata = async () => ({ title: (await getT())("Buyurtmalar") });
 const PERIODS = { "1": "Bugun", "7": "7 kun", "30": "30 kun" };
 
 type Search = { holat?: string; q?: string; dokon?: string; kun?: string };
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const t = await getT();
   const actor = await requireStaff();
   const { holat, q, dokon, kun } = await searchParams;
   const status = orderStatus.enumValues.find((s) => s === holat);
@@ -28,22 +30,22 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <div className="page-head">
-        <h1>Buyurtmalar</h1>
-        {manager && <div className="buttons"><a className="button soft" href="/boshqaruv/eksport/buyurtmalar" download>Excel'ga olish</a><Link className="button" href="/boshqaruv/buyurtmalar/yangi">Yangi buyurtma</Link></div>}
+        <h1>{t("Buyurtmalar")}</h1>
+        {manager && <div className="buttons"><a className="button soft" href="/boshqaruv/eksport/buyurtmalar" download>{t("Excel'ga olish")}</a><Link className="button" href="/boshqaruv/buyurtmalar/yangi">{t("Yangi buyurtma")}</Link></div>}
       </div>
-      <nav className="tabs" aria-label="Holat">
-        <Link href={link()} aria-current={status ? undefined : "page"}>Hammasi</Link>
-        {orderStatus.enumValues.map((s) => <Link key={s} href={link(s)} aria-current={s === status ? "page" : undefined}>{ORDER_STATUS[s]} <span>{counts[s] ?? 0}</span></Link>)}
+      <nav className="tabs" aria-label={t("Holat")}>
+        <Link href={link()} aria-current={status ? undefined : "page"}>{t("Hammasi")}</Link>
+        {orderStatus.enumValues.map((s) => <Link key={s} href={link(s)} aria-current={s === status ? "page" : undefined}>{t.say(ORDER_STATUS[s])} <span>{counts[s] ?? 0}</span></Link>)}
       </nav>
       <section className="panel flush">
         <form className="filters-row" role="search">
           {status && <input type="hidden" name="holat" value={status} />}
-          <label className="field grow"><span>Qidirish</span><input name="q" type="search" defaultValue={query} placeholder="Raqam, ism, telefon yoki tovar" /></label>
-          {manager && <label className="field"><span>Do'kon</span><select name="dokon" defaultValue={storeId ?? ""}><option value="">Hammasi</option>{stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
-          <label className="field"><span>Qaysi kun</span><select name="kun" defaultValue={days || ""}><option value="">Hammasi</option>{Object.entries(PERIODS).map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label>
-          <button className="button soft">Ko'rsatish</button>
+          <label className="field grow"><span>{t("Qidirish")}</span><input name="q" type="search" defaultValue={query} placeholder={t("Raqam, ism, telefon yoki tovar")} /></label>
+          {manager && <label className="field"><span>{t("Do'kon")}</span><select name="dokon" defaultValue={storeId ?? ""}><option value="">{t("Hammasi")}</option>{stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+          <label className="field"><span>{t("Qaysi kun")}</span><select name="kun" defaultValue={days || ""}><option value="">{t("Hammasi")}</option>{Object.entries(PERIODS).map(([v, name]) => <option key={v} value={v}>{t.say(name)}</option>)}</select></label>
+          <button className="button soft">{t("Ko'rsatish")}</button>
         </form>
-        <OrderTable orders={orders} empty="Bunday buyurtma yo'q" />
+        <OrderTable orders={orders} empty={t("Bunday buyurtma yo'q")} />
       </section>
     </>
   );

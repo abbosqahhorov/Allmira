@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import type { FormResult } from "@/app/boshqaruv/form-tools";
 import { normalizeSearch } from "@/lib/format";
 import { ActionForm } from "./form";
+import { useT } from "./i18n";
 
 type Item = { variantId: number; name: string; barcode: string | null; image: string | null; counted: number | null };
 
@@ -13,6 +14,7 @@ type Item = { variantId: number; name: string; barcode: string | null; image: st
  * Skaner shtrix-kodni yozib Enter bosadi, shunda o'sha tovarga bitta qo'shiladi.
  */
 export function CountForm({ items, action }: { items: Item[]; action: (previous: FormResult, form: FormData) => Promise<FormResult> }) {
+  const t = useT();
   const [counted, setCounted] = useState(() => new Map(items.map((i) => [i.variantId, i.counted === null ? "" : String(i.counted)])));
   const [query, setQuery] = useState("");
   const [scanned, setScanned] = useState("");
@@ -27,7 +29,7 @@ export function CountForm({ items, action }: { items: Item[]; action: (previous:
   function scan() {
     const code = query.trim();
     const item = items.find((i) => i.barcode && i.barcode === code);
-    if (!item) return setScanned(code ? `“${code}” kodli tovar ro'yxatda yo'q` : "");
+    if (!item) return setScanned(code ? t("“{code}” kodli tovar ro'yxatda yo'q", { code }) : "");
     step(item.variantId, 1);
     setScanned(`${item.name}: +1`);
     setQuery("");
@@ -36,9 +38,9 @@ export function CountForm({ items, action }: { items: Item[]; action: (previous:
 
   return (
     <section className="panel stack">
-      <div className="page-head"><h2>{done} / {items.length} sanaldi</h2></div>
+      <div className="page-head"><h2>{t("{done} / {total} sanaldi", { done, total: items.length })}</h2></div>
       <label className="field">
-        <span>Yorliqni skanerlang yoki nomini yozing</span>
+        <span>{t("Yorliqni skanerlang yoki nomini yozing")}</span>
         <input ref={search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); scan(); } }} />
       </label>
       <p role="status" className="muted">{scanned}</p>
@@ -49,15 +51,15 @@ export function CountForm({ items, action }: { items: Item[]; action: (previous:
             <span><b>{i.name}</b>{i.barcode && <span className="muted">{i.barcode}</span>}</span>
             <input type="hidden" name="variantId" value={i.variantId} />
             <span className="stepper">
-              <button type="button" aria-label={`${i.name}: kamaytirish`} onClick={() => step(i.variantId, -1)}>−</button>
-              <input name="counted" inputMode="numeric" aria-label={`${i.name}: sanaldi`} value={value(i.variantId)} onChange={(e) => set(i.variantId, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-              <button type="button" aria-label={`${i.name}: ko'paytirish`} onClick={() => step(i.variantId, 1)}>+</button>
+              <button type="button" aria-label={t("{name}: kamaytirish", { name: i.name })} onClick={() => step(i.variantId, -1)}>−</button>
+              <input name="counted" inputMode="numeric" aria-label={t("{name}: sanaldi", { name: i.name })} value={value(i.variantId)} onChange={(e) => set(i.variantId, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+              <button type="button" aria-label={t("{name}: ko'paytirish", { name: i.name })} onClick={() => step(i.variantId, 1)}>+</button>
             </span>
           </div>
         ))}
         <div className="buttons">
-          <button className="button soft" name="action" value="save">Saqlab turish</button>
-          <button className="button" name="action" value="submit">Egasiga yuborish</button>
+          <button className="button soft" name="action" value="save">{t("Saqlab turish")}</button>
+          <button className="button" name="action" value="submit">{t("Egasiga yuborish")}</button>
         </div>
       </ActionForm>
     </section>

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { looks, products } from "@/db/schema";
 import { UserError } from "@/lib/errors";
+import { changed, withChanges } from "./changes";
 import type { Actor } from "./actor";
 import { requireOwner } from "./products";
 import { audit } from "./staff-auth";
@@ -26,11 +27,12 @@ export async function saveLook(actor: Actor, id: number | null, raw: z.input<typ
   if (ids.length !== input.points.length) throw new UserError("Bitta tovar ikki marta belgilangan");
   if (ids.length && (await db.select({ id: products.id }).from(products).where(inArray(products.id, ids))).length !== ids.length) throw new UserError("Tovar topilmadi");
   const values = { ...input, ...(image && { image }) };
+  const [before] = id ? await db.select().from(looks).where(eq(looks.id, id)) : [];
   const [row] = id
     ? await db.update(looks).set(values).where(eq(looks.id, id)).returning({ id: looks.id })
     : await db.insert(looks).values({ ...values, image: image!, isActive: false }).returning({ id: looks.id });
   if (!row) throw new UserError("Obraz topilmadi");
-  await audit(db, actor.id, "look_saved", "look", row.id, { name: input.title });
+  await audit(db, actor.id, "look_saved", "look", row.id, { name: input.title, ...withChanges(changed(before && { ...before, points: before.points.length }, { ...values, points: input.points.length }, { title: "Nomi", points: "Belgilangan tovarlar", image: ["Surat", "image"] })) });
   return row.id;
 }
 
@@ -42,7 +44,7 @@ export async function showLook(actor: Actor, id: number, show: boolean) {
     if (show && !look.points.length) throw new UserError("Avval suratda kamida bitta tovarni belgilang");
     if (show) await tx.update(looks).set({ isActive: false }).where(ne(looks.id, id));
     await tx.update(looks).set({ isActive: show }).where(eq(looks.id, id));
-    await audit(tx, actor.id, "look_saved", "look", id, { name: look.title });
+    await audit(tx, actor.id, "look_saved", "look", id, { name: look.title, ...withChanges(changed(look, { isActive: show }, { isActive: "Saytda" })) });
   });
 }
 

@@ -1,9 +1,11 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { UserError } from "@/lib/errors";
 import { formatPhone } from "@/lib/format";
 import { finishLogin, findCustomer, startLogin } from "@/server/customer-auth";
-import { closeCustomerSession, openCustomerSession, pendingLogin, savePendingLogin } from "@/server/customer-session";
+import { closeCustomerSession, closeOtherSessions, openCustomerSession, pendingLogin, savePendingLogin } from "@/server/customer-session";
 import { sayError } from "@/server/i18n";
 import { clientIp } from "@/server/request";
 import type { Account } from "@/components/shop/account";
@@ -33,11 +35,16 @@ export async function confirm(_: LoginResult, form: FormData): Promise<LoginResu
     if (!/^\d{6}$/.test(code)) throw new UserError("Botdan kelgan 6 ta raqamni yozing");
     const secret = await pendingLogin();
     if (!secret) throw new UserError("Kod eskirgan. Kirishni qaytadan boshlang");
-    const token = await finishLogin(secret, code);
+    const token = await finishLogin(secret, code, (await headers()).get("user-agent") ?? "");
     await openCustomerSession(token);
     const customer = (await findCustomer(token))!;
     return { account: { name: customer.name, phone: formatPhone(customer.phone) } };
   });
+}
+
+export async function signOutOthers() {
+  await closeOtherSessions();
+  revalidatePath("/", "layout");
 }
 
 export async function signOut() {

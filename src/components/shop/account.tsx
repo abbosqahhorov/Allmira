@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { getMyOrders, type MyOrder } from "@/app/(shop)/actions";
-import { signOut } from "@/app/(shop)/kabinet/kirish/actions";
+import { signOut, signOutOthers } from "@/app/(shop)/kabinet/kirish/actions";
 import { formatPhone, normalizePhone, ORDER_STATUS } from "@/lib/format";
 import type { UiKey } from "@/lib/i18n/ui";
 import { mySizes, NO_PREFS, type Prefs } from "@/lib/prefs";
@@ -183,6 +183,22 @@ export function SavedAddresses({ zones }: { zones: { id: number; name: string }[
         </form>
       </section>
     </>
+  );
+}
+
+/** Telegram orqali kirgan qurilmalar. Nomini brauzerning o'zi aytadi */
+export function Devices({ list }: { list: { name: string; since: Date; current: boolean }[] }) {
+  const t = useT();
+  const [pending, start] = useTransition();
+  return (
+    <section className="panel stack">
+      <h2>{t("Kirgan qurilmalaringiz")}</h2>
+      <ul className="devices">
+        {list.map((d, i) => <li key={i}><b>{d.name || t("Boshqa qurilma")}{d.current && <em className="status">{t("Shu qurilma")}</em>}</b><span className="muted">{t("{time} da kirilgan", { time: t.dateTime(d.since) })}</span></li>)}
+      </ul>
+      <p className="muted">{t("Bu ro'yxatni faqat siz ko'rasiz. Tanimagan qurilma bo'lsa, boshqalaridan chiqing.")}</p>
+      {list.length > 1 && <div><button type="button" className="button soft" disabled={pending} onClick={() => start(async () => { await signOutOthers(); toast({ text: t("Boshqa qurilmalardan chiqildi") }); })}>{t("Boshqa qurilmalardan chiqish")}</button></div>}
+    </section>
   );
 }
 

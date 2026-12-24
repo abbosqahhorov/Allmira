@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { customerLogins, customers, customerSessions } from "@/db/schema";
 import { UserError } from "@/lib/errors";
@@ -85,7 +85,7 @@ async function issueCode(loginId: number, customerId: number, telegramId: string
   return { code };
 }
 
-export async function finishLogin(secret: string, code: string) {
+export async function finishLogin(secret: string, code: string, userAgent = "") {
   const mine = eq(customerLogins.browserHash, hashToken(secret));
   // Urinish avval sanaladi: bir vaqtda yuborilgan so'rovlar ham chegaradan o'tmaydi
   const [login] = await db
@@ -103,7 +103,7 @@ export async function finishLogin(secret: string, code: string) {
     if (!used.length) throw new UserError("Kod eskirgan. Kirishni qaytadan boshlang");
     await tx.delete(customerSessions).where(lt(customerSessions.expiresAt, sql`now()`));
     await tx.insert(customerSessions).values({
-      tokenHash: hashToken(token), customerId: login.customerId!, expiresAt: sql`now() + make_interval(days => ${CUSTOMER_DAYS})`,
+      tokenHash: hashToken(token), customerId: login.customerId!, userAgent: userAgent.slice(0, 300), expiresAt: sql`now() + make_interval(days => ${CUSTOMER_DAYS})`,
     });
     return token;
   });
@@ -117,5 +117,19 @@ export async function findCustomer(token: string) {
     .where(and(eq(customerSessions.tokenHash, hashToken(token)), gt(customerSessions.expiresAt, sql`now()`)));
   return row ?? null;
 }
+
+/** Xaridor kirgan qurilmalar, yangisi tepada */
+export async function listCustomerSessions(customerId: number, token: string) {
+  const rows = await db
+    .select({ hash: customerSessions.tokenHash, userAgent: customerSessions.userAgent, since: customerSessions.createdAt })
+    .from(customerSessions)
+    .where(and(eq(customerSessions.customerId, customerId), gt(customerSessions.expiresAt, sql`now()`)))
+    .orderBy(desc(customerSessions.createdAt));
+  return rows.map(({ hash, ...r }) => ({ ...r, current: hash === hashToken(token) }));
+}
+
+/** Telefon yo'qolsa yoki birovning qurilmasida qolib ketsa: faqat shu brauzer qoladi */
+export const endOtherSessions = (customerId: number, token: string) =>
+  db.delete(customerSessions).where(and(eq(customerSessions.customerId, customerId), ne(customerSessions.tokenHash, hashToken(token))));
 
 export const endCustomerSession = (token: string) => db.delete(customerSessions).where(eq(customerSessions.tokenHash, hashToken(token)));

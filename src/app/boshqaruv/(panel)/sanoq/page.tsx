@@ -1,48 +1,50 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
-import { COUNT_STATUS, formatDateTime } from "@/lib/format";
+import { COUNT_STATUS } from "@/lib/format";
 import { isManager } from "@/server/actor";
 import { getCategories, getStores } from "@/server/catalog";
 import { listCounts } from "@/server/counts";
 import { requireStaff } from "@/server/session";
 import { openCount } from "../../stock-actions";
+import { getT } from "@/server/staff-i18n";
 
-export const metadata = { title: "Inventarizatsiya" };
+export const generateMetadata = async () => ({ title: (await getT())("Inventarizatsiya") });
 
 const TONE = { counting: "", submitted: "new", approved: "delivered", cancelled: "cancelled" };
 
 export default async function CountsPage() {
+  const t = await getT();
   const actor = await requireStaff("owner", "operator", "seller");
   const [stores, categories, counts] = await Promise.all([getStores(), getCategories(), listCounts(actor)]);
   const allowed = isManager(actor) ? stores : stores.filter((s) => s.id === actor.storeId);
   return (
     <>
-      <h1>Inventarizatsiya</h1>
+      <h1>{t("Inventarizatsiya")}</h1>
       <div className="columns">
         {counts.length ? (
           <table className="table cards">
-            <thead><tr><th>Sanoq</th><th>Qayer</th><th>Kim boshladi</th><th className="number">Farq</th><th>Holat</th></tr></thead>
+            <thead><tr><th>{t("Sanoq")}</th><th>{t("Qayer")}</th><th>{t("Kim boshladi")}</th><th className="number">{t("Farq")}</th><th>{t("Holat")}</th></tr></thead>
             <tbody>
               {counts.map((c) => (
                 <tr key={c.id}>
-                  <td><Link href={`/boshqaruv/sanoq/${c.id}`}>№ {c.id}</Link><div className="muted">{formatDateTime(c.createdAt)}</div></td>
-                  <td data-label="Qayer">{c.store}, {c.category ?? "hammasi"}</td>
-                  <td data-label="Kim boshladi">{c.startedBy}</td>
-                  <td data-label="Farq" className="number">{c.status === "counting" ? `${c.done}/${c.total} sanaldi` : c.differences ? <b className="minus">{c.differences} ta</b> : "Yo'q"}</td>
-                  <td data-label="Holat"><span className={`status ${TONE[c.status]}`}>{COUNT_STATUS[c.status]}</span></td>
+                  <td><Link href={`/boshqaruv/sanoq/${c.id}`}>№ {c.id}</Link><div className="muted">{t.dateTime(c.createdAt)}</div></td>
+                  <td data-label={t("Qayer")}>{c.store}, {c.category ?? "hammasi"}</td>
+                  <td data-label={t("Kim boshladi")}>{c.startedBy}</td>
+                  <td data-label={t("Farq")} className="number">{c.status === "counting" ? t("{done}/{total} sanaldi", { done: c.done, total: c.total }) : c.differences ? <b className="minus">{t("{n} ta", { n: c.differences })}</b> : t("Yo'q")}</td>
+                  <td data-label={t("Holat")}><span className={`status ${TONE[c.status]}`}>{t.say(COUNT_STATUS[c.status])}</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
-        ) : <div className="panel"><b>Hali sanoq bo'lmagan</b></div>}
+        ) : <div className="panel"><b>{t("Hali sanoq bo'lmagan")}</b></div>}
         <section className="panel">
-          <h2>Yangi sanoq</h2>
+          <h2>{t("Yangi sanoq")}</h2>
           <ActionForm action={openCount}>
-            <label className="field"><span>Do'kon</span><select name="storeId" required defaultValue={allowed.length === 1 ? allowed[0]!.id : ""}><option value="" disabled>Tanlang</option>{allowed.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-            <label className="field"><span>Nimani sanaymiz</span><select name="categoryId" defaultValue=""><option value="">Butun do'kon</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <button className="button">Boshlash</button>
+            <label className="field"><span>{t("Do'kon")}</span><select name="storeId" required defaultValue={allowed.length === 1 ? allowed[0]!.id : ""}><option value="" disabled>{t("Tanlang")}</option>{allowed.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <label className="field"><span>{t("Nimani sanaymiz")}</span><select name="categoryId" defaultValue=""><option value="">{t("Butun do'kon")}</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <button className="button">{t("Boshlash")}</button>
           </ActionForm>
-          <p className="muted">Sanoq paytida do'kon savdoni to'xtatmaydi.</p>
+          <p className="muted">{t("Sanoq paytida do'kon savdoni to'xtatmaydi.")}</p>
         </section>
       </div>
     </>

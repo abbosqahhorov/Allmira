@@ -69,6 +69,7 @@ export async function startCount(actor: Actor, input: { storeId: number; categor
       .returning({ id: stockCounts.id });
     const shelf = await shelfQty(tx, input.storeId, rows.map((r) => r.variantId));
     await tx.insert(stockCountItems).values(rows.map((r) => ({ countId: count!.id, variantId: r.variantId, expected: shelf.get(r.variantId) ?? 0 })));
+    await audit(tx, actor.id, "count_started", "stock_count", count!.id, { count: rows.length });
     return count!.id;
   });
 }
@@ -98,6 +99,7 @@ export async function saveCount(
     const empty = items.filter((i) => (counted.has(i.variantId) ? counted.get(i.variantId) : i.counted) === null).length;
     if (empty) throw new UserError(`${empty} ta tovar hali sanalmagan. Yo'q bo'lsa, 0 yozing`);
     await tx.update(stockCounts).set({ status: "submitted" }).where(eq(stockCounts.id, countId));
+    await audit(tx, actor.id, "count_submitted", "stock_count", countId);
   });
 }
 

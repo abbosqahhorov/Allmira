@@ -8,6 +8,7 @@ import { AddedDrawer } from "@/components/shop/added";
 import { BottomNav, Header, Languages } from "@/components/shop/header";
 import { OfflineNotice } from "@/components/shop/offline";
 import { Toaster } from "@/components/shop/toast";
+import { Visit } from "@/components/shop/visit";
 import { getCategories, getCollections } from "@/server/catalog";
 import { getContacts } from "@/server/contacts";
 import { getMyZone } from "@/server/prefs";
@@ -96,6 +97,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       <BottomNav categories={categories} collections={collections} />
       <AddedDrawer />
       <Toaster />
+      {!look.isPreview && <Visit />}
     </I18nProvider>
   );
 }

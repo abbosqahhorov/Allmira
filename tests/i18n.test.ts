@@ -13,7 +13,7 @@ import { builtIn, tFor } from "@/server/i18n";
 import { countMissing, listPhrases, saveTranslations } from "@/server/translations";
 import { fixture, receive, type Fixture } from "./helpers";
 
-/** Bularni faqat xodim boshqaruvda ko'radi, u yer o'zbekcha */
+/** Bularni faqat xodim ko'radi, tarjimasi boshqaruv ro'yxatida */
 const STAFF_ONLY = new Set([
   "“5” holatidan “5”ga o'tkazib bo'lmaydi", "Sababini yozing", "Avval kuryer yoki yetkazish xizmatini tanlang", "Olib ketish kodi to'g'ri kelmadi",
   "Qaytgan tovarni do'kon xodimi qabul qiladi", "Bu buyurtmada qaytadigan tovar yo'q", "Bunga ruxsatingiz yo'q", "Bu buyurtmaga hozir kuryer biriktirib bo'lmaydi",

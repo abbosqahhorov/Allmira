@@ -6,10 +6,12 @@ import { getAllCards } from "@/server/catalog";
 import { getLookForAdmin } from "@/server/looks";
 import { requireStaff } from "@/server/session";
 import { switchLook } from "../../../site-actions";
+import { getT } from "@/server/staff-i18n";
 
-export const metadata = { title: "Obraz" };
+export const generateMetadata = async () => ({ title: (await getT())("Obraz") });
 
 export default async function LookPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   await requireStaff("owner");
   const id = Number((await params).id);
   const look = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getLookForAdmin(id) : null;
@@ -20,12 +22,12 @@ export default async function LookPage({ params }: { params: Promise<{ id: strin
       <div className="page-head">
         <h1>{look.title}</h1>
         <div className="buttons">
-          <Link className="button soft" href="/boshqaruv/obrazlar">Hamma obrazlar</Link>
-          <ActionForm action={switchLook.bind(null, id)}><button className={`button ${look.isActive ? "danger" : ""}`} name="action" value={look.isActive ? "hide" : "show"}>{look.isActive ? "Bosh sahifadan olish" : "Bosh sahifaga chiqarish"}</button></ActionForm>
+          <Link className="button soft" href="/boshqaruv/obrazlar">{t("Hamma obrazlar")}</Link>
+          <ActionForm action={switchLook.bind(null, id)}><button className={`button ${look.isActive ? "danger" : ""}`} name="action" value={look.isActive ? "hide" : "show"}>{look.isActive ? t("Bosh sahifadan olish") : t("Bosh sahifaga chiqarish")}</button></ActionForm>
         </div>
       </div>
       <LookEditor look={look} options={options} />
-      {!look.isActive && <details><summary className="link">Obrazni o'chirish</summary><ActionForm action={switchLook.bind(null, id)}><button className="button danger" name="action" value="delete">Ha, o'chirilsin</button></ActionForm></details>}
+      {!look.isActive && <details><summary className="link">{t("Obrazni o'chirish")}</summary><ActionForm action={switchLook.bind(null, id)}><button className="button danger" name="action" value="delete">{t("Ha, o'chirilsin")}</button></ActionForm></details>}
     </>
   );
 }

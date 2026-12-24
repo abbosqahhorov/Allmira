@@ -5,6 +5,7 @@ import { attributes, attributeValues, brands, categories, categoryAttributes, pr
 import { UserError } from "@/lib/errors";
 import { slugify } from "@/lib/format";
 import { swatchFor } from "@/lib/swatches";
+import { changed, withChanges } from "./changes";
 import type { Actor } from "./actor";
 import { isUniqueViolation, requireOwner } from "./products";
 import { audit } from "./staff-auth";
@@ -75,6 +76,7 @@ export async function saveValue(actor: Actor, attributeId: number, id: number | 
   const [twin] = await db.select({ id: attributeValues.id }).from(attributeValues)
     .where(and(eq(attributeValues.attributeId, attributeId), sql`lower(${attributeValues.value}) = lower(${input.value})`));
   if (twin && twin.id !== id) throw new UserError(`“${input.value}” ro'yxatda bor`);
+  const [before] = id ? await db.select().from(attributeValues).where(eq(attributeValues.id, id)) : [];
   await unique(`“${input.value}” ro'yxatda bor`, async () => {
     if (!id) {
       await db.insert(attributeValues).values({
@@ -86,7 +88,7 @@ export async function saveValue(actor: Actor, attributeId: number, id: number | 
       .where(and(eq(attributeValues.id, id), eq(attributeValues.attributeId, attributeId))).returning({ id: attributeValues.id });
     if (!changed.length) throw new UserError("Ro'yxatda topilmadi");
   });
-  await audit(db, actor.id, "attribute_saved", "attribute", attributeId, { name: `${attribute.name}: ${input.value}` });
+  await audit(db, actor.id, "attribute_saved", "attribute", attributeId, { name: `${attribute.name}: ${input.value}`, ...withChanges(changed(before, { value: input.value, swatch }, { value: "Nomi", swatch: "Rangi" })) });
 }
 
 /** Razmerlar saytda shu tartibda chiqadi: XS ni S dan oldinga surish mumkin */
@@ -158,6 +160,8 @@ export async function setCategoryAttributes(actor: Actor, categoryId: number, ra
       const [used] = await tx.select({ n: count() }).from(products).where(eq(products.categoryId, categoryId));
       if (used!.n) throw new UserError(`Bu turda ${used!.n} ta tovar bor. Xaridor tanlaydigan xususiyatni faqat bo'sh turda o'zgartirsa bo'ladi`);
     }
+    const labels = await tx.select({ id: attributes.id, name: attributes.name }).from(attributes);
+    const names = (list: { attributeId: number }[]) => list.map((a) => labels.find((l) => l.id === a.attributeId)?.name).join(", ");
     await tx.delete(categoryAttributes).where(eq(categoryAttributes.categoryId, categoryId));
     const sorted = [...variants, ...input.filter((a) => a.role === "fact")];
     if (sorted.length) {
@@ -166,7 +170,9 @@ export async function setCategoryAttributes(actor: Actor, categoryId: number, ra
         isFilter: a.isFilter && known.find((k) => k.id === a.attributeId)!.type === "choice",
       })));
     }
-    await audit(tx, actor.id, "category_saved", "category", categoryId, { name: category.name });
+    await audit(tx, actor.id, "category_saved", "category", categoryId, { name: category.name, ...withChanges(changed(
+      { list: names(old) }, { list: names(sorted) }, { list: "Xususiyatlar" },
+    )) });
   });
 }
 
@@ -181,10 +187,11 @@ export const listBrands = () =>
 export async function saveBrand(actor: Actor, id: number | null, raw: string) {
   requireOwner(actor);
   const name = z.string().trim().min(1, "Brend nomini yozing").max(80).parse(raw);
+  const [before] = id ? await db.select().from(brands).where(eq(brands.id, id)) : [];
   const rows = await unique("Bu brend ro'yxatda bor", () =>
     id ? db.update(brands).set({ name }).where(eq(brands.id, id)).returning({ id: brands.id }) : db.insert(brands).values({ name }).returning({ id: brands.id }));
   if (!rows.length) throw new UserError("Brend topilmadi");
-  await audit(db, actor.id, "brand_saved", "brand", rows[0]!.id, { name });
+  await audit(db, actor.id, "brand_saved", "brand", rows[0]!.id, { name, ...withChanges(changed(before, { name }, { name: "Nomi" })) });
 }
 
 export async function deleteBrand(actor: Actor, id: number) {
