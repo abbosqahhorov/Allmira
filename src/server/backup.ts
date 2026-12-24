@@ -22,9 +22,9 @@ const NAME = /^allmira-\d{4}-\d{2}-\d{2}-[0-9a-f]{8}\.json\.gz$/;
 const STATE = "backup";
 const DAILY = 14, MONTHLY = 12;
 /** Kirishlar va cheklov hisoblari nusxaga tushmaydi: qaytarilgandan keyin hamma qaytadan kiradi, ikkinchi kodni qayta yoqadi */
-const SKIP = ["staff_sessions", "staff_challenges", "staff_second", "customer_sessions", "customer_logins", "rate_events"];
+const SKIP = ["staff_sessions", "staff_challenges", "staff_second", "customer_sessions", "customer_logins", "rate_events", "push_subs", "push_orders"];
 /** Bu sozlamalar ham: Telegram kaliti faylda qolib ketmasin */
-const SECRET_SETTINGS = ["telegram", STATE];
+const SECRET_SETTINGS = ["telegram", "push", STATE];
 const PAGE = 2000;
 
 export type BackupFile = { name: string; size: number; at: Date };

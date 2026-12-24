@@ -1,4 +1,5 @@
 import { Devices, ProfileForm } from "@/components/shop/account";
+import { PushStatus } from "@/components/push";
 import { deviceName } from "@/lib/device";
 import { currentCustomer, getDevices } from "@/server/customer-session";
 import { orderNewsState } from "@/server/customer-news";
@@ -21,6 +22,7 @@ export default async function ProfilePage() {
           <form action={switchOrderNews.bind(null, news === "off")}><button className="button soft">{news === "on" ? t("Xabarni to'xtatish") : t("Xabarni yoqish")}</button></form>
         </section>
       )}
+      <PushStatus />
       {devices && <Devices list={devices.map((d) => ({ name: deviceName(d.userAgent), since: d.since, current: d.current }))} />}
     </>
   );

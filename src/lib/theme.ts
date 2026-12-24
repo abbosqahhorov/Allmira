@@ -106,6 +106,12 @@ export function themeColors(theme: Theme) {
   };
 }
 
+/** Sahifadan tashqarida kerak bo'ladigan to'q ranglar: ilova belgisi va internetsiz sahifa. Odatdagilari base.css bilan bir xil */
+export function darkColors(theme: Theme) {
+  const { tones } = themeColors(theme);
+  return { deep: tones["--deep"] ?? "#2a1c57", dark: tones["--accent-dark"] ?? "#452e86" };
+}
+
 export const fontStack = (id: FontId) => `"${FONTS[id].family}", system-ui, sans-serif`;
 
 /** Butun sayt shu CSS o'zgaruvchilaridan rang oladi */

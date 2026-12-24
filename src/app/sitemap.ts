@@ -3,7 +3,7 @@ import { LANGS, localPath } from "@/lib/i18n/core";
 import { hasAddress, isOpenToSearch, siteUrl } from "@/lib/seo";
 import { getAllCards, getCategories, getCollections, getStores, withDescendants } from "@/server/catalog";
 
-const PAGES = ["/", "/katalog", "/yangi", "/chegirmalar", "/toplamlar", "/dokonlar", "/yetkazish", "/almashtirish", "/razmerlar", "/parvarish", "/savollar", "/haqimizda", "/aloqa", "/ish", "/oferta", "/maxfiylik"];
+const PAGES = ["/", "/katalog", "/yangi", "/chegirmalar", "/toplamlar", "/dokonlar", "/yetkazish", "/almashtirish", "/razmerlar", "/parvarish", "/savollar", "/haqimizda", "/aloqa", "/ilova", "/ish", "/oferta", "/maxfiylik"];
 
 export const dynamic = "force-dynamic";
 

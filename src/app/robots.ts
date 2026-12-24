@@ -3,7 +3,7 @@ import { LANGS, localPath } from "@/lib/i18n/core";
 import { isOpenToSearch, siteUrl } from "@/lib/seo";
 
 /** Hamma qidiruv va AI robotiga bir xil ruxsat: ro'yxatdagi yopiq sahifalardan boshqasi ochiq */
-const PRIVATE = ["/boshqaruv", "/telegram", "/kabinet", "/savat", "/qidiruv", "/surat"];
+const PRIVATE = ["/boshqaruv", "/telegram", "/kabinet", "/savat", "/qidiruv", "/surat", "/skaner"];
 /** Filtr va saralash bir xil tovarlarni minglab manzilda takrorlaydi */
 const FILTERED = ["/katalog*?", "/toplam/*?", "/chegirmalar?"];
 const everyLang = (paths: string[]) => LANGS.flatMap((lang) => paths.map((path) => localPath(lang, path)));

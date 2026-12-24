@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import type { FormResult } from "@/app/boshqaruv/form-tools";
 import { normalizeSearch } from "@/lib/format";
+import { sameCode } from "@/lib/scan";
+import { ScanButton } from "../scanner";
 import { ActionForm } from "./form";
 import { useT } from "./i18n";
 
@@ -26,14 +28,14 @@ export function CountForm({ items, action }: { items: Item[]; action: (previous:
   const visible = (i: Item) => !wanted || normalizeSearch(i.name).includes(wanted) || i.barcode === query.trim();
   const done = items.filter((i) => value(i.variantId) !== "").length;
 
-  function scan() {
-    const code = query.trim();
-    const item = items.find((i) => i.barcode && i.barcode === code);
+  function scan(code: string) {
+    const item = items.find((i) => sameCode(i.barcode, code));
     if (!item) return setScanned(code ? t("“{code}” kodli tovar ro'yxatda yo'q", { code }) : "");
     step(item.variantId, 1);
     setScanned(`${item.name}: +1`);
     setQuery("");
-    search.current?.focus();
+    // Kamera ochiq bo'lsa, telefon klaviaturasi chiqib to'sib qo'ymasin
+    if (code === query.trim()) search.current?.focus();
   }
 
   return (
@@ -41,9 +43,10 @@ export function CountForm({ items, action }: { items: Item[]; action: (previous:
       <div className="page-head"><h2>{t("{done} / {total} sanaldi", { done, total: items.length })}</h2></div>
       <label className="field">
         <span>{t("Yorliqni skanerlang yoki nomini yozing")}</span>
-        <input ref={search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); scan(); } }} />
+        <input ref={search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); scan(query.trim()); } }} />
       </label>
-      <p role="status" className="muted">{scanned}</p>
+      <ScanButton onCode={scan} />
+      <p role="status" className="scan-said">{scanned}</p>
       <ActionForm action={action}>
         {items.map((i) => (
           <div key={i.variantId} className="count-line" hidden={!visible(i)}>

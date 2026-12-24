@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Shell, type NavGroup } from "@/components/admin/shell";
+import { KeepStaffPush } from "@/components/admin/staff-push";
 import type { IconName } from "@/components/icon";
 import { STAFF_ROLE, type StaffRole } from "@/lib/format";
 import { isManager } from "@/server/actor";
@@ -62,6 +63,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     .filter((g) => g.links.length);
   return (
     <Shell groups={groups} bottom={DOCK[actor.role].map((h) => `/boshqaruv${h}`)} user={{ name: actor.fullName, role: t.say(STAFF_ROLE[actor.role]) }} alerts={attention.length} search={isManager(actor)}>
+      <KeepStaffPush />
       {children}
     </Shell>
   );

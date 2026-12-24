@@ -7,6 +7,7 @@ import { signOut, signOutOthers } from "@/app/(shop)/kabinet/kirish/actions";
 import { formatPhone, normalizePhone, ORDER_STATUS } from "@/lib/format";
 import type { UiKey } from "@/lib/i18n/ui";
 import { mySizes, NO_PREFS, type Prefs } from "@/lib/prefs";
+import { stopPush } from "../push";
 import { Icon, type IconName } from "../icon";
 import { MySizes, storePrefs } from "./filters";
 import { useUnread } from "./notices";
@@ -99,6 +100,7 @@ export function AccountHome({ prefs, customer, canSignIn }: { prefs: Prefs; cust
     ["/kuzatish", "truck", t("Buyurtmani topish"), t("Raqam va telefon bilan")],
     ["/almashtirish", "exchange", t("Almashtirish"), t("Qoidalar va yo'li")],
     ["/savollar", "info", t("Savollar"), t("Tayyor javoblar")],
+    ["/ilova", "phone", t("Telefon ilovasi"), t("Bepul o'rnating")],
     ["/kabinet/profil", "user", t("Ma'lumotlarim"), t("Ism va telefon")],
   ];
   return (
@@ -258,7 +260,7 @@ export function ProfileForm() {
         <h2>{t("Shu qurilmadan chiqish")}</h2>
         <p className="muted">{t("Ism, manzil, razmerlar, savat, sevimlilar va buyurtmalar ro'yxati shu brauzerdan o'chadi. Berilgan buyurtmalar bekor bo'lmaydi.")}</p>
         <div className="button-row">
-          {asking && <button type="button" className="button danger" onClick={async () => { await signOut(); forgetMe(); storePrefs(NO_PREFS); router.push("/kabinet"); router.refresh(); }}>{t("Ha, o'chirilsin")}</button>}
+          {asking && <button type="button" className="button danger" onClick={async () => { await stopPush(); await signOut(); forgetMe(); storePrefs(NO_PREFS); router.push("/kabinet"); router.refresh(); }}>{t("Ha, o'chirilsin")}</button>}
           <button type="button" className="button soft" onClick={() => setAsking(!asking)}>{asking ? t("Yo'q, qolsin") : t("Ma'lumotlarni o'chirish")}</button>
         </div>
       </section>

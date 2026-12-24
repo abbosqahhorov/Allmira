@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/form";
+import { PickList } from "@/components/admin/pick-list";
 import { EXCHANGE_STATUS, formatPhone, ORDER_STATUS, PAYMENT_METHOD, type OrderStatus } from "@/lib/format";
 import { isManager } from "@/server/actor";
 import { getOrderForStaff, listCouriers } from "@/server/admin-orders";
@@ -91,6 +92,9 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
           </section>
         </div>
         <div className="stack">
+          {order.status === "confirmed" && steps.includes("picked") && (
+            <PickList items={items.map(({ item, barcode }) => ({ id: item.id, name: item.productName, label: item.variantLabel, barcode, image: item.image, qty: item.qty }))} />
+          )}
           {(steps.length > 0 || order.returnPending) && (
             <section className="panel stack">
               <h2>{t("Keyingi qadam")}</h2>

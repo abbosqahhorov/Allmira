@@ -106,6 +106,13 @@
       "when": 1798115471385,
       "tag": "0014_telegram_news",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798116141074,
+      "tag": "0015_push",
+      "breakpoints": true
     }
   ]
 }

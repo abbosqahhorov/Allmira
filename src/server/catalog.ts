@@ -1,3 +1,4 @@
+import { codeForms } from "@/lib/scan";
 import { and, asc, avg, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
@@ -282,6 +283,17 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
 function ownPrice(v: Parameters<typeof currentPrice>[0], now: Date) {
   const { price, onSale } = currentPrice(v, now);
   return { price, saleUntil: (onSale && v.saleUntil?.toISOString()) || null };
+}
+
+/** Yorliqdagi kod bo'yicha sotuvdagi tovar va uning aynan shu razmeri */
+export async function findByCode(code: string) {
+  const [row] = await db.select({ id: productVariants.id }).from(productVariants).where(inArray(productVariants.barcode, codeForms(code))).limit(1);
+  if (!row) return null;
+  for (const card of await getAllCards()) {
+    const variant = card.variants.find((v) => v.id === row.id);
+    if (variant) return { card, variant };
+  }
+  return null;
 }
 
 export const inStock = (card: Card) => card.variants.some((v) => v.available > 0);

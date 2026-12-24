@@ -20,7 +20,9 @@ import { themeColors, themeCss } from "@/lib/theme";
 import { Logo } from "@/components/shop/logo";
 import { PreviewBar } from "@/components/shop/preview-bar";
 import { I18nProvider, Link } from "@/components/shop/i18n";
-import { clientWords, getT } from "@/server/i18n";
+import { AppHelper } from "@/components/install";
+import { iconPath, manifestPath } from "@/lib/app";
+import { clientWords, getLang, getT } from "@/server/i18n";
 
 // Narx va qoldiq har so'rovda bazadan olinadi
 export const dynamic = "force-dynamic";
@@ -28,6 +30,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const [[main], look, codes] = await Promise.all([getShownText("umumiy").then((t) => t.parts), getShownLook(), getSearchCodes()]);
   return {
+    manifest: manifestPath("sayt", await getLang()), icons: { apple: iconPath("sayt", "telefon") }, appleWebApp: { capable: true, title: look.logoText, statusBarStyle: "default" },
     title: { default: main!.title, template: `%s | ${look.logoText}` }, description: main!.text,
     verification: { google: codes.google || undefined, yandex: codes.yandex || undefined, other: codes.bing ? { "msvalidate.01": codes.bing } : undefined },
   };
@@ -83,6 +86,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
           <nav aria-label={t("Xaridorga")}>
             <b>{t("Xaridorga")}</b>
             <Link href="/kuzatish">{t("Buyurtmam qayerda?")}</Link>
+            <Link href="/ilova">{t("Telefon ilovasi")}</Link>
             <Link href="/yetkazish">{t("Yetkazish va to'lov")}</Link>
             <Link href="/almashtirish">{t("Almashtirish va qaytarish")}</Link>
             <Link href="/razmerlar">{t("Razmer jadvali")}</Link>
@@ -104,6 +108,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       <BottomNav categories={categories} collections={collections} />
       <AddedDrawer />
       <Toaster />
+      <AppHelper />
       {!look.isPreview && <Visit />}
     </I18nProvider>
   );

@@ -13,6 +13,7 @@ import { orderStatus } from "@/db/schema";
 import type { OrderStatus } from "@/lib/format";
 import { cleanLang, STAFF_LANG_COOKIE } from "@/lib/i18n/say";
 import { acceptReturn, assignCourier, changeStatus, moveToStore } from "@/server/orders";
+import { alertCourier } from "@/server/alerts";
 import { tellOrder } from "@/server/customer-news";
 import { changed, withChanges } from "@/server/changes";
 import { indexPhotos } from "@/server/photo-search";
@@ -125,6 +126,7 @@ export async function updateOrder(orderId: number, _: FormResult, form: FormData
       }
       case "courier":
         await assignCourier(actor, orderId, Number(form.get("courierId")));
+        after(() => alertCourier(orderId));
         return "Kuryer biriktirildi";
       case "store":
         await moveToStore(actor, orderId, Number(form.get("storeId")));

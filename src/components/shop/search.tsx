@@ -62,6 +62,7 @@ export function Search() {
             <>
               <b>{t("Tez qidirish")}</b>
               <div className="pills">{COMMON.map((w) => <button key={w} type="button" onClick={() => go(t(w))}>{t(w)}</button>)}</div>
+              <Link className="link" href="/skaner" onClick={close}><Icon name="scan" /> {t("Do'kondagi yorliqni skanerlash")}</Link>
             </>
           )}
           {found.categories.length > 0 && (

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
+import { StockScan } from "@/components/admin/stock-scan";
 import { normalizeSearch } from "@/lib/format";
 import { LOW_STOCK, stockLevels } from "@/server/attention";
 import { getStores } from "@/server/catalog";
@@ -37,6 +38,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         ))}
       </nav>
       <form className="search-form wide" role="search">{tab && <input type="hidden" name="tur" value={tab} />}<input name="q" type="search" defaultValue={query} placeholder={t("Tovar nomi, razmeri yoki shtrix-kodi")} aria-label={t("Qoldiqdan qidirish")} /><button className="button">{t("Topish")}</button></form>
+      <StockScan key={query} />
       {!groups.length && <div className="empty"><b>{query ? t("Bunday tovar yo'q") : t("Bu yerda tovar yo'q")}</b></div>}
       {groups.map((variants) => {
         const p = variants[0]!;

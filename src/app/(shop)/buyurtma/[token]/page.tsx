@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { OrderAgain, RememberOrder } from "@/components/shop/account";
+import { OrderPush } from "@/components/push";
 import { CancelExchange } from "@/components/shop/exchange-status";
 import { db } from "@/db";
 import { orderEvents, orderItems, orders, staff, stores } from "@/db/schema";
@@ -89,6 +90,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
         {order.status === "failed" && <p>{t("Operator siz bilan bog'lanib, yangi kunni kelishadi.")}</p>}
         {news === "on" && <p className="muted">{t("Holat o'zgarsa, Telegram'ingizga xabar boradi.")}</p>}
         {canLink && <p className="muted">{t("Holat o'zgarsa, Telegram'da bilib turasizmi?")} <Link className="link" href="/kabinet/kirish">{t("Telegram'ni ulash")}</Link></p>}
+        {!finished && <OrderPush token={token} />}
         {order.status === "in_transit" && courierPhone && <a className="link" href={`tel:${courierPhone}`}>{t("Kuryerga qo'ng'iroq: {phone}", { phone: courierPhone })}</a>}
       </section>
       <section className="panel">

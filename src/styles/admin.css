@@ -542,3 +542,11 @@ details[open] > summary { margin-bottom: 12px; }
 .secret { overflow-wrap: anywhere; user-select: all; }
 .steps-list { list-style: decimal; margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; }
 .spares { list-style: none; margin: 0; padding: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; background: var(--bg); border-radius: 11px; font-family: ui-monospace, monospace; font-size: 16px; user-select: all; }
+
+/* Yig'ish */
+.pick li { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pick .thumb { width: 44px; height: 54px; }
+.pick .muted { display: block; font-size: 14px; }
+.pick .button { grid-column: 2; justify-self: start; }
+.pick .done .number { color: var(--accent); font-weight: 700; }
+.scan-said:empty { display: none; }

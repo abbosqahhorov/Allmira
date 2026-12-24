@@ -6,6 +6,8 @@ import { requireStaff, sessionToken } from "@/server/session";
 import { hashToken, listSessions, MIN_PASSWORD } from "@/server/staff-auth";
 import { changePassword, turnOffSecond } from "../../actions";
 import { secondState } from "@/server/second-code";
+import { InstallSteps } from "@/components/install";
+import { StaffPush } from "@/components/admin/staff-push";
 import { SecondSetupForm } from "@/components/admin/second-setup";
 import { closeSession } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
@@ -25,6 +27,16 @@ export default async function ProfilePage() {
         <h2>{t("Boshqaruv tili")}</h2>
         <StaffLanguages />
         <p className="muted">{t("Faqat sizda o'zgaradi. Tovar nomlari va mijoz yozganlari asl tilida qoladi.")}</p>
+      </section>
+      <section className="panel stack" style={{ maxWidth: 480 }}>
+        <h2>{t("Telefonga ilova qilib o'rnatish")}</h2>
+        <p className="muted">{t("Boshqaruv alohida belgi bo'lib turadi va to'liq ekranda ochiladi.")}</p>
+        <InstallSteps />
+      </section>
+      <section className="panel stack" style={{ maxWidth: 480 }}>
+        <h2>{t("Shu qurilmaga xabar")}</h2>
+        <p className="muted">{actor.role === "courier" ? t("Sizga buyurtma biriktirilsa, telefoningizga xabar keladi.") : t("Yangi buyurtma va almashtirish so'rovi kelsa, telefoningizga xabar keladi.")} {t("Boshqaruvdan chiqsangiz yoki kirganingizga 12 soat bo'lsa, qayta kirguningizcha xabar kelmaydi.")}</p>
+        <StaffPush />
       </section>
       <section className="panel" style={{ maxWidth: 480 }}>
         <h2>{t("Parolni almashtirish")}</h2>

@@ -36,6 +36,7 @@ const PATHS = {
   clock: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2",
   bell: "M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20.5h4",
   download: "M12 4v10M8 10l4 4 4-4M4 18h16",
+  scan: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M12 8v8M16 8v8",
   plus: "M12 5v14M5 12h14",
 } as const;
 

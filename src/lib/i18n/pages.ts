@@ -2,6 +2,22 @@ import type { Dictionary } from "./core";
 
 /** Faqat serverda chiziladigan sahifalar va Telegram bot yozuvlari */
 export const PAGES = {
+  "Yorliqni skanerlash": ["Сканирование бирки", "Scan a tag"],
+  "Tovarni ochish": ["Открыть товар", "Open the product"],
+  "Qaysi do'konda bor": ["В каких магазинах есть", "Which shop has it"],
+  "Bitta razmer": ["Один размер", "One size"],
+  "Kerakli razmer shu do'konda bo'lmasa, saytdan buyurtma bering: uyingizga yetkazamiz.": ["Если нужного размера нет в этом магазине, закажите на сайте: доставим домой.", "If your size is not in this shop, order on the site and we will deliver it to your home."],
+  "Bu kod bizda topilmadi": ["Такого кода у нас нет", "We do not have this code"],
+  "Yorliq boshqa do'konniki bo'lishi mumkin. Raqamni tekshirib, qo'lda yozib ko'ring.": ["Возможно, бирка другого магазина. Проверьте номер и введите его вручную.", "The tag may be from another shop. Check the number and type it in."],
+  "{name} ilovasi": ["Приложение {name}", "{name} app"],
+  "Ilovani telefoningizga bepul o'rnating: bir bosishda ochiladi, buyurtma holati haqida xabar beradi, internet yo'qligida ham ko'rgan tovarlaringiz ochiladi.": ["Установите приложение бесплатно: открывается одним нажатием, сообщает о статусе заказа, а просмотренные товары доступны и без интернета.", "Install the app for free: it opens with one tap, tells you about your order status, and keeps the products you viewed even without internet."],
+  "Qanday o'rnatiladi": ["Как установить", "How to install"],
+  "Joy deyarli egallamaydi va o'zi yangilanadi.": ["Почти не занимает места и обновляется само.", "It takes almost no space and updates itself."],
+  "Internet yo'q": ["Нет интернета", "No internet"],
+  "Ulanish tiklansa, ishni shu yerdan davom ettirasiz.": ["Когда связь вернётся, продолжите работу отсюда.", "When the connection is back, you can carry on from here."],
+  "Savatingiz saqlangan. Ulanish tiklansa, davom etasiz.": ["Корзина сохранена. Продолжите, когда связь вернётся.", "Your bag is saved. Carry on when the connection is back."],
+  "Qayta urinish": ["Повторить", "Try again"],
+  "Oxirgi ko'rgan tovarlaringiz": ["Недавно просмотренные товары", "Products you viewed last"],
   "Holat o'zgarsa, Telegram'ingizga xabar boradi.": ["Когда статус изменится, вам придёт сообщение в Telegram.", "You will get a Telegram message when the status changes."],
   "Holat o'zgarsa, Telegram'da bilib turasizmi?": ["Хотите узнавать о статусе в Telegram?", "Want status updates in Telegram?"],
   "Telegram'ni ulash": ["Подключить Telegram", "Connect Telegram"],

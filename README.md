@@ -99,6 +99,14 @@ O'zbekcha manzil old qo'shimchasiz, ruscha `/ru/...`, inglizcha `/en/...`. Boshq
 - Yangi til: `src/lib/i18n/core.ts` dagi `LANGS` va `LANG_INFO`, keyin lug'atlarga ustun.
 - `npm run db:seed:translations` namuna matnlar tarjimasini yozadi.
 
+## Telefon ilovalari
+
+- Ikki ilova bitta saytdan o'rnatiladi: xaridorniki (`/ilova` sahifasida yo'riqnoma) va xodimniki (Boshqaruv > Profil). Nomi, rangi va belgisi sayt ko'rinishidan olinadi: `src/app/ilova.webmanifest`, `src/app/belgi`.
+- `public/sw.js`: internet yo'qligida `/oflayn` ochiladi, ko'rilgan ochiq sahifalar (30 tagacha) telefonda saqlanadi. Kabinet, savat, buyurtma va boshqaruv sahifalari saqlanmaydi. Yangi ochiq bo'lim qo'shilsa, `PUBLIC` ro'yxatiga yoziladi.
+- Telefonga xabar (`src/server/push.ts`): xaridor buyurtma sahifasida, xodim Profilda yoqadi. Xaridor qurilmasi faqat o'zi kuzatayotgan buyurtma xabarini oladi. Xodimniki kirishiga bog'langan: chiqsa yoki 12 soatlik muddat tugasa, bormaydi. Kalit o'zi yaratiladi, `settings` jadvalida `push` nomi bilan turadi va zaxira nusxaga kirmaydi. U o'chirilsa, hamma qurilma qaytadan yoqishi kerak.
+- iPhone xabarni faqat bosh ekranga o'rnatilgan ilovaga beradi (iOS 16.4 dan).
+- Shtrix-kod kamerada telefonning o'zida o'qiladi (`src/lib/scan.ts`): xaridorga `/skaner`, xodimga Qoldiq, Sanoq va buyurtmani yig'ish.
+
 ## Zaxira nusxa
 
 Har kecha soat 3 da (Toshkent) `/ishlar/zaxira` bazaning nusxasini oladi, saqlangan joyidan qayta o'qib tekshiradi va eskilarini tozalaydi. Jadval `vercel.json`da; boshqa serverda cron shu manzilni `Authorization: Bearer $CRON_SECRET` bilan chaqiradi. Fayllar Vercel Blob'da yoki `STORAGE_DIR/zaxira`da, egasi `/boshqaruv/zaxira`dan yuklab oladi.
@@ -107,6 +115,6 @@ Qaytarish faqat yangi, bo'sh bazaga: `RESTORE_DATABASE_URL=... npm run db:restor
 
 ## Hali yo'q
 
-Ikkinchi tasdiq kodi, xaridorning SMS bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalar.
+Xaridorning SMS bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalarning Google Play va App Store'dagi nusxasi.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.

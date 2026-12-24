@@ -803,3 +803,23 @@ export const inquiries = pgTable("inquiries", {
   uniqueIndex("inquiries_restock_uq").on(t.variantId, t.phone).where(sql`${t.kind} = 'restock' and ${t.handledAt} is null`),
   check("inquiries_restock", sql`(${t.kind} = 'restock') = (${t.variantId} is not null)`),
 ]);
+
+/**
+ * Xabar kelishi yoqilgan qurilmalar. endpoint: brauzer bergan yashirin manzil, xabar shu yerga yuboriladi.
+ * Xodimniki kirgan qurilmasiga bog'langan: chiqsa yoki muddati tugasa, xabar bormaydi.
+ */
+export const pushSubs = pgTable("push_subs", {
+  id: id(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  lang: text("lang").$type<Lang>().notNull().default("uz"),
+  staffSession: text("staff_session").references(() => staffSessions.tokenHash, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [index("push_subs_session_idx").on(t.staffSession)]).enableRLS();
+
+/** Xaridor qurilmasi faqat o'zi kuzatayotgan buyurtmalar xabarini oladi */
+export const pushOrders = pgTable("push_orders", {
+  subId: integer("sub_id").notNull().references(() => pushSubs.id, { onDelete: "cascade" }),
+  orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.subId, t.orderId] }), index("push_orders_order_idx").on(t.orderId)]).enableRLS();
