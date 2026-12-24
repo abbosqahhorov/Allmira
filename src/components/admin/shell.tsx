@@ -65,7 +65,7 @@ export function Shell({ groups, bottom, user, alerts, search, children }: Props)
       </div>
       <nav className="dock" aria-label={t("Tezkor menyu")}>
         {links.filter((l) => bottom.includes(l.href)).map((l) => (
-          <Link key={l.href} href={l.href} aria-current={isCurrent(l.href) ? "page" : undefined}><Icon name={l.icon} /><span>{l.name}</span>{l.badge ? <em>{l.badge}</em> : null}</Link>
+          <Link key={l.href} href={l.href} aria-current={isCurrent(l.href) ? "page" : undefined}><Icon name={l.icon} /><span>{l.href === BASE ? t("Bugun") : l.name}</span>{l.badge ? <em>{l.badge}</em> : null}</Link>
         ))}
         <button type="button" onClick={() => setOpen(true)}><Icon name="menu" /><span>{t("Menyu")}</span></button>
       </nav>

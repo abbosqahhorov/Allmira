@@ -90,7 +90,7 @@ function ThemePreview({ theme, logo }: { theme: Theme; logo: string }) {
         <div className="tp-hero"><div><h2>{t("Yangi mavsum kiyimlari")}</h2><p>{t("Uyga yetkazamiz yoki do'kondan olasiz")}</p><span className="button">{t("Ko'rish")}</span></div>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/namuna/palto-k.webp" alt="" /></div>
         <div className="tp-cards">
           {[["koylak", t("Atlas ko'ylak"), "389 000", "450 000"], ["jinsi", t("Keng jinsi"), "299 000", ""]].map(([img, name, price, old]) => (
-            <div key={img}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/namuna/${img}.webp`} alt="" />{old && <span className="tp-badge">−14%</span>}<b className={old ? "sale" : undefined}>{t("{price} so'm", { price: price! })}</b>{old && <s className="muted">{old}</s>}<span>{name}</span><span className="button soft">{t("Savatga")}</span></div>
+            <div key={img}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/namuna/${img}.webp`} alt="" /><b className={old ? "sale" : undefined}>{t("{price} so'm", { price: price! })}</b>{old && <span><s className="muted">{old}</s> <i className="tp-badge">−14%</i></span>}<span>{name}</span><span className="button soft">{t("Savatga")}</span></div>
           ))}
         </div>
       </div>

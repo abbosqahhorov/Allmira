@@ -254,10 +254,10 @@ export const STAFF_UI = {
 /** Shu oynalarda ishlatiladigan, tarjimasi boshqa ro'yxatda turgan yozuvlar */
 export const STAFF_UI_SHARED = [
   "“Bosh ekranga qo'shish” (Add to Home Screen) ni tanlang.", "“Brauzerda ochish” ni tanlang.", "“Ilovani o'rnatish” yoki “Bosh ekranga qo'shish” ni tanlang.",
-  "“O'rnatish” ni bosing. Belgi ekranda paydo bo'ladi.", "“Qo'shish” ni bosing. Belgi ekranda paydo bo'ladi.", "{day}gacha", "{n} ta", "{n} ta tovar", "{som} bonusdan to'lash",
-  "5 dan {value}", "Almashtiradigan tovar yo'q", "Almashtirish", "Arzonlashtirish", "Asosiy rang", "Bahosi {x}, {n} ta sharh", "Balansda {n} bonus", "Bepul",
-  "Bonus bu xaridga yetmaydi", "Bonusdan", "Boshqa razmer yoki rang", "Brauzer menyusini, uch nuqtani bosing.", "Bu razmer yo'q", "Bu tovarning boshqa razmeri yo'q.",
-  "Buyurtma haqida xabar beraylikmi?", "Buyurtma holati o'zgarsa, shu qurilmaga xabar boradi.", "Chegirma", "Chegirma rangi", "Chiroq", "Do'konni tanlang",
+  "“O'rnatish” ni bosing. Belgi ekranda paydo bo'ladi.", "“Qo'shish” ni bosing. Belgi ekranda paydo bo'ladi.", "{day}gacha", "{n} ta", "{n} ta sharh", "{n} ta tovar",
+  "{som} bonusdan to'lash", "5 dan {value}", "Almashtiradigan tovar yo'q", "Almashtirish", "Arzonlashtirish", "Asosiy rang", "Bahosi {x}, {n} ta sharh", "Balansda {n} bonus",
+  "Bepul", "Bonus bu xaridga yetmaydi", "Bonusdan", "Boshqa razmer yoki rang", "Brauzer menyusini, uch nuqtani bosing.", "Bu razmer yo'q", "Bu tovarning boshqa razmeri yo'q.",
+  "Bugun", "Buyurtma haqida xabar beraylikmi?", "Buyurtma holati o'zgarsa, shu qurilmaga xabar boradi.", "Chegirma", "Chegirma rangi", "Chiroq", "Do'konni tanlang",
   "Faqat o'ziga biriktirilgan buyurtmalar.", "Ha, xabar bering", "Hammasini ko'radi va o'zgartiradi.", "Holat o'zgarsa, shu qurilmaga xabar boradi.",
   "Holati o'zgarganda shu qurilmaga xabar boradi. Reklama yubormaymiz.", "Hozirgi parol", "Hudud", "Ilova shu qurilmaga o'rnatilgan.", "Ilovani o'rnatish",
   "Internet uzildi. Qayta bosing", "Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi", "iPhone'da xabar olish uchun saytni bosh ekranga o'rnating.", "Jami",

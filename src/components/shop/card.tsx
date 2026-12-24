@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { discount, isNew } from "@/lib/filters";
+import { isNew } from "@/lib/filters";
 import type { Card } from "@/server/catalog";
 import { CardPhotos } from "./card-photos";
 import { AddButton, LikeButton, QuickSizes } from "./buttons";
@@ -10,6 +10,8 @@ import { Rating } from "./stars";
 
 export const swatchStyle = (swatch: string | null | undefined) => ({ "--swatch": swatch ?? "#ccc" }) as CSSProperties;
 
+/** Shundan ko'p bo'lsa, qolgani yozilmaydi: "28 ta qoldi" xaridorga hech narsa demaydi */
+const FEW = 10;
 const leftInStores = (card: Card) => card.variants.reduce((sum, v) => sum + Object.values(v.stores).reduce((a, b) => a + b, 0), 0);
 
 export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean }) {
@@ -22,7 +24,7 @@ export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean
         <Link href={card.href} tabIndex={-1} aria-hidden="true">
           <CardPhotos photos={card.photos.slice(0, 3)} cutout={card.cutout} alt={alt} />
         </Link>
-        {card.onSale ? <span className="badge">−{discount(card)}%</span> : isNew(card) && <span className="badge new"><Say k="Yangi#tovar" /></span>}
+        {card.rank ? <span className="badge top"><Say k="Ko'p sotilgan" /></span> : isNew(card) && <span className="badge new"><Say k="Yangi#tovar" /></span>}
         <LikeButton cardKey={card.key} name={card.name} />
         <QuickSizes name={card.name} variants={options} />
       </div>
@@ -39,11 +41,11 @@ export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean
             </span>
           )}
         </div>
-        <div className="card-label">
-          {card.rank ? <span><Say k="Sotuvda {rank}-o'rin" v={{ rank: card.rank }} /></span> : card.lowest && <span className="good"><Say k="30 kunda eng arzon" /></span>}
-        </div>
-        <AddButton name={card.name} variants={options} />
-        {left > 0 && <div className="left-bar"><i style={{ width: `${Math.min(100, Math.max(8, left * 4))}%` }} /><span><Say k="{n} ta qoldi" v={{ n: left }} /></span></div>}
+        {options.length > 1 && (
+          <p className="card-sizes"><span className="visually-hidden"><Say k="Razmer" />: </span>{options.map((o) => (o.available > 0 ? <span key={o.id}>{o.label}</span> : <s key={o.id}>{o.label}</s>))}</p>
+        )}
+        {left > 0 && left <= FEW ? <p className="card-note few"><Say k="Faqat {n} ta qoldi" v={{ n: left }} /></p> : card.lowest && <p className="card-note"><Say k="30 kunda eng arzon" /></p>}
+        <AddButton name={card.name} variants={options} photo={card.photos[0]} price={<Price price={card.price} regularPrice={card.regularPrice} from={card.priceVaries} />} />
       </div>
     </article>
   );

@@ -11,7 +11,7 @@ import { EmptyCart, LoadFailed } from "./cart-view";
 import { clearCart, rememberOrder, savePlace, saveProfile, useAddresses, usePlace, useProfile } from "./store";
 import { inTelegram } from "./telegram";
 import { sumLines, useQuote } from "./use-quote";
-import { useRouter, useT } from "./i18n";
+import { Link, useRouter, useT } from "./i18n";
 
 type Zone = { id: number; name: string; region: string; district: string; price: number; freeFrom: number | null; daysMin: number; daysMax: number };
 type Store = { id: number; name: string; hours: string };
@@ -94,6 +94,14 @@ export function CheckoutForm({ zones, stores, today, myZoneId, signedIn }: { zon
     requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
   }
 
+  /** Xaridor joyni to'g'rilashi bilan qizil yozuv ketadi */
+  const clearError = (name: string) => {
+    if (!(name in errors)) return;
+    const { [name]: _, ...rest } = errors;
+    setErrors(rest);
+    if (!Object.keys(rest).length) setMessage("");
+  };
+
   const field = (name: string, label: string, props: InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className="field">
       <span>{label}</span>
@@ -103,7 +111,7 @@ export function CheckoutForm({ zones, stores, today, myZoneId, signedIn }: { zon
   );
 
   return (
-    <form ref={form} className="with-summary" onSubmit={submit} noValidate>
+    <form ref={form} className="with-summary" onSubmit={submit} onInput={(e) => clearError((e.target as HTMLInputElement).name)} noValidate>
       <div className="checkout">
         <fieldset>
           <legend>{t("Kimga")}</legend>
@@ -180,10 +188,17 @@ export function CheckoutForm({ zones, stores, today, myZoneId, signedIn }: { zon
           <label className="field"><span>{t("Buyurtmaga izoh (ixtiyoriy)")}</span><textarea name="comment" rows={3} maxLength={1000} placeholder={t("Masalan: soat 18:00 dan keyin keling")} /></label>
         </fieldset>
       </div>
-      <aside className="summary">
-        <div className="summary-thumbs">
-          {lines.map((l) => <span key={l.variantId}>{l.image && <Image src={l.image} alt={`${l.productName}, ${l.label}`} width={116} height={144} />}{l.qty > 1 && <em>{l.qty}</em>}</span>)}
-        </div>
+      <aside className="side"><div className="summary">
+        <ul className="summary-lines">
+          {lines.map((l) => (
+            <li key={l.variantId}>
+              {l.image && <Image src={l.image} alt="" width={116} height={144} />}
+              <span><b>{l.productName}</b>{l.label}, {t("{n} ta", { n: l.qty })}</span>
+              <span>{t.som(l.lineTotal)}</span>
+            </li>
+          ))}
+        </ul>
+        <Link className="link" href="/savat">{t("Savatni o'zgartirish")}</Link>
         <dl>
           <div><dt>{t("Tovarlar")}</dt><dd>{t.som(itemsTotal)}</dd></div>
           <div><dt>{pickup ? t("Do'kondan olish") : t("Yetkazish")}</dt><dd>{delivery ? t.som(delivery) : t("Bepul")}</dd></div>
@@ -192,10 +207,13 @@ export function CheckoutForm({ zones, stores, today, myZoneId, signedIn }: { zon
         </dl>
         <OfferFields state={offers} bonusNote={signedIn ? undefined : t("Bonusdan to'lash uchun kabinetingizga kiring.")} />
         {offers.offers?.bonusOn && offers.offers.earn > 0 && <p className="earn">{t("Tovarni olgach, {n} bonus yig'asiz", { n: t.som(offers.offers.earn).replace(/\D+$/, "") })}</p>}
-        {message && <p className="notice bad error" role="alert">{message}</p>}
-        <button className="button wide" disabled={sending || !offers.ready}>{sending ? t("Yuborilmoqda") : t("Buyurtmani tasdiqlash")}</button>
         <p>{t("Operator qo'ng'iroq qilib, buyurtmani tasdiqlaydi.")}</p>
-      </aside>
+      </div>
+      <div className="pay-bar">
+        {message && <p className="notice bad error" role="alert">{message}</p>}
+        <span>{t("Jami")}<b>{t.som(total)}</b></span>
+        <button className="button wide" disabled={sending || !offers.ready}>{sending ? t("Yuborilmoqda") : t("Buyurtmani tasdiqlash")}</button>
+      </div></aside>
     </form>
   );
 }

@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import Image from "next/image";
+import { useState, type ReactNode } from "react";
 import type { T } from "@/lib/i18n/core";
 import type { UiKey } from "@/lib/i18n/ui";
+import { sizeGroup } from "@/lib/sizes";
 import { Dialog } from "../dialog";
 import { Icon } from "../icon";
 import { showAdded } from "./added";
-import { addToCart, toggleFavorite, useFavorites } from "./store";
+import { SizeFinder } from "./size-finder";
+import { addToCart, toggleFavorite, useCart, useFavorites } from "./store";
 import { toast } from "./toast";
 import { useT } from "./i18n";
 
@@ -71,22 +74,31 @@ export function QuickSizes({ name, variants }: { name: string; variants: SizeOpt
   );
 }
 
-export function AddButton({ name, variants }: { name: string; variants: SizeOption[] }) {
+export function AddButton({ name, variants, photo, price }: { name: string; variants: SizeOption[]; photo?: string; price: ReactNode }) {
   const t = useT();
+  const cart = useCart();
+  const inCart = cart.reduce((sum, i) => (variants.some((v) => v.id === i.variantId) ? sum + i.qty : sum), 0);
   const [open, setOpen] = useState(false);
   if (variants.every((v) => v.available <= 0)) {
     return <button type="button" className="card-add" disabled>{t("Tugagan")}</button>;
   }
+  const pick = (id: number) => { putInCart(id); setOpen(false); };
+  const group = sizeGroup(variants.map((v) => v.label));
   const only = variants.length === 1 ? variants[0]! : null;
   return (
     <>
-      <button type="button" className="card-add" aria-label={t("{name}, savatga", { name })} onClick={() => (only ? putInCart(only.id) : setOpen(true))}>
-        <Icon name="bag" /> {t("Savatga")}
+      <button type="button" className={`card-add ${inCart ? "in" : ""}`} aria-label={t("{name}, savatga", { name })} onClick={() => (only ? putInCart(only.id) : setOpen(true))}>
+        {inCart ? <><Icon name="check" /> {t("Savatda: {n}", { n: inCart })}</> : <><Icon name="bag" /> {t("Savatga")}</>}
       </button>
       {open && (
-        <Dialog title={name} className="size-dialog" onClose={() => setOpen(false)}>
-          <p className="muted">{t("Razmerni bosing, savatga tushadi.")}</p>
-          <SizeButtons options={variants} onPick={(id) => { putInCart(id); setOpen(false); }} />
+        <Dialog title={t("Razmerni tanlang")} className="size-dialog sheet" onClose={() => setOpen(false)}>
+          <div className="added-item">
+            {photo && <Image src={photo} alt="" width={184} height={228} />}
+            <div><b>{name}</b>{price}</div>
+          </div>
+          <div className="size-head"><span className="muted">{t("Razmerni bosing, savatga tushadi.")}</span></div>
+          <SizeButtons options={variants} onPick={pick} />
+          {group && <SizeFinder group={group} options={variants} onPick={pick} />}
         </Dialog>
       )}
     </>

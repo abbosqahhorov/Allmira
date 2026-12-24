@@ -79,18 +79,20 @@ export function CartView() {
             </div>
           ))}
         </div>
-        <aside className="summary">
+        <aside className="side"><div className="summary">
           <dl>
             <div><dt>{t("Tovarlar, {n} ta", { n: lines.reduce((sum, l) => sum + l.qty, 0) })}</dt><dd>{t.som(regular)}</dd></div>
             {regular > total && <div className="sale"><dt>{t("Chegirma")}</dt><dd>−{t.som(regular - total)}</dd></div>}
             <div><dt>{t("Yetkazish")}</dt><dd>{t("Keyingi qadamda")}</dd></div>
             <div className="total"><dt>{t("Jami")}</dt><dd>{t.som(total)}</dd></div>
           </dl>
+          <p>{t("Ro'yxatdan o'tish shart emas. Pulni tovarni olganda to'laysiz.")}</p>
+        </div>
+        <div className="pay-bar">
           {short || !lines.length
             ? <p className="error">{t("Avval tugagan tovarni o'chiring yoki sonini kamaytiring")}</p>
-            : <Link className="button wide" href="/buyurtma">{t("Buyurtma berish")}</Link>}
-          <p>{t("Ro'yxatdan o'tish shart emas. Pulni tovarni olganda to'laysiz.")}</p>
-        </aside>
+            : <><span>{t("Jami")}<b>{t.som(total)}</b></span><Link className="button wide" href="/buyurtma">{t("Buyurtma berish")}</Link></>}
+        </div></aside>
       </div>
     </>
   );

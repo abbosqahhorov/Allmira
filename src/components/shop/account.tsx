@@ -171,8 +171,8 @@ export function SavedSizes({ initial }: { initial: Prefs }) {
       <section className="panel"><MySizes prefs={prefs} onChange={change} /></section>
       <section className="panel stack">
         <h2>{t("Bo'y va vaznga qarab topish")}</h2>
-        <p>{t("O'zimga")}: {finder("adult", ADULT_LABELS)}</p>
-        <p>{t("Bolamga")}: {finder("child", CHILD_LABELS)}</p>
+        <p className="finder-row">{t("O'zimga")}: {finder("adult", ADULT_LABELS)}</p>
+        <p className="finder-row">{t("Bolamga")}: {finder("child", CHILD_LABELS)}</p>
       </section>
       {mySizes(prefs).length > 0 && <div><Link className="button" href="/katalog?mening=1">{t("Mos tovarlarni ko'rish")}</Link></div>}
     </>

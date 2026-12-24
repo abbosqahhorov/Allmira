@@ -80,13 +80,13 @@ export default async function ProductPage(props: Props) {
         </nav>
         {/* key: rang almashganda tanlangan razmer va surat yangidan boshlanadi */}
         <div className="product" key={card.key}>
-          <Gallery name={product.name} cardKey={card.key} photos={card.photos} cutout={card.cutout} badge={card.onSale && <span className="badge">−{discount(card)}%</span>} />
+          <Gallery name={product.name} cardKey={card.key} photos={card.photos} cutout={card.cutout} />
           <div className="buy">
+            <h1>{product.name}</h1>
             <div className="buy-top">
               {card.rating ? <a href="#sharhlar"><Rating rating={card.rating} /></a> : <span>{t("Hali sharh yo'q")}</span>}
               <span>{t("Kod: {id}", { id: productCode(product.id) })}</span>
             </div>
-            <h1>{product.name}</h1>
             <div>
               <Price price={card.price} regularPrice={card.regularPrice} from={card.priceVaries} />
               {card.onSale && <span className="saving">{t("{som} tejaysiz", { som: t.som(card.regularPrice - card.price) })}</span>}

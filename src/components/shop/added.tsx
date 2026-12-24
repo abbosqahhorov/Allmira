@@ -33,7 +33,7 @@ export function AddedDrawer() {
   const { card, companions, label } = added;
   const close = () => setAdded(null);
   return (
-    <Dialog title={t("Savatga qo'shildi")} className="drawer" onClose={close}>
+    <Dialog title={t("Savatga qo'shildi")} className="drawer sheet" onClose={close}>
       <div className="added-item">
         {card.photos[0] && <Image src={card.photos[0]} alt="" width={184} height={228} />}
         <div>

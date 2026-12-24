@@ -86,7 +86,6 @@ export default async function HomePage() {
           <Link className="deal" href={deal.href}>
             <span className="deal-head"><b>{t("Kun tovari")}</b>{deal.saleUntil && <Countdown until={deal.saleUntil} />}</span>
             <Image src={deal.cutout ?? deal.photos[0] ?? ""} alt={deal.name} width={339} height={600} sizes="210px" />
-            <span className="badge">−{discount(deal)}%</span>
             <span className="deal-price"><Price price={deal.price} regularPrice={deal.regularPrice} /><span>{deal.name}</span></span>
           </Link>
         )}

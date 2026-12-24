@@ -14,7 +14,7 @@ export const Stars = ({ value }: { value: number }) => {
 export const Rating = ({ rating }: { rating: { average: number; count: number } }) => {
   const t = useT();
   return (
-    <span className="rating" aria-label={t("Bahosi {x}, {n} ta sharh", { x: rating.average.toFixed(1), n: rating.count })}><i>★</i> <b>{rating.average.toFixed(1)}</b> ({rating.count})</span>
+    <span className="rating" aria-label={t("Bahosi {x}, {n} ta sharh", { x: rating.average.toFixed(1), n: rating.count })}><i>★</i> <b>{rating.average.toFixed(1)}</b> <span className="short">({rating.count})</span><span className="long">{t("{n} ta sharh", { n: rating.count })}</span></span>
   );
 };
 

@@ -14,7 +14,7 @@ import { addToCart } from "./store";
 import { toast } from "./toast";
 import { Link, useRouter, useT } from "./i18n";
 
-export function Gallery({ name, cardKey, photos, cutout, badge }: { name: string; cardKey: string; photos: string[]; cutout: string | null; badge: ReactNode }) {
+export function Gallery({ name, cardKey, photos, cutout }: { name: string; cardKey: string; photos: string[]; cutout: string | null }) {
   const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
@@ -40,7 +40,6 @@ export function Gallery({ name, cardKey, photos, cutout, badge }: { name: string
         <div className="gallery-track" ref={track} tabIndex={0} role="group" aria-label={t("Tovar suratlari")} onScroll={(e) => setCurrent(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {images.map((m, i) => <div key={i}><Image className={m.className} src={m.src} alt={t("{name}, {i}-surat", { name, i: i + 1 })} width={900} height={1200} priority={i === 0} sizes="(max-width: 820px) 100vw, 760px" /></div>)}
         </div>
-        {badge}
         <LikeButton cardKey={cardKey} name={name} />
         {images.length > 1 && <span className="gallery-count">{current + 1} / {images.length}</span>}
       </div>

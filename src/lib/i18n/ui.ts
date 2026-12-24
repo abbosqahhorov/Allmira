@@ -2,6 +2,10 @@ import type { Dictionary } from "./core";
 
 /** Brauzerda ishlaydigan qismlar yozuvlari: kalit o'zbekcha, keyin ruscha va inglizcha. [a|b|c] ichidan songa mos shakl olinadi. Sahifa bilan xaridorga yuboriladi */
 export const UI = {
+  "Ko'p sotilgan": ["Хит продаж", "Bestseller"],
+  "Savatda: {n}": ["В корзине: {n}", "In bag: {n}"],
+  "{n} ta sharh": ["{n} [отзыв|отзыва|отзывов]", "{n} [review|reviews]"],
+  "Savatni o'zgartirish": ["Изменить корзину", "Edit bag"],
   "Sizga mosi: {size}": ["Ваш размер: {size}", "Your size: {size}"],
   "{n} kg": ["{n} кг", "{n} kg"],
   "Bo'y va vazn": ["Рост и вес", "Height and weight"],
@@ -287,7 +291,6 @@ export const UI = {
   "Qidirilmoqda…": ["Ищем…", "Searching…"],
   "So'rovni bekor qilish": ["Отменить заявку", "Cancel the request"],
   "Yangi#tovar": ["Новинка", "New"],
-  "Sotuvda {rank}-o'rin": ["{rank}-е место по продажам", "No. {rank} in sales"],
   "30 kunda eng arzon": ["Самая низкая цена за 30 дней", "Lowest price in 30 days"],
   "Savat bo'sh": ["Корзина пуста", "Your cart is empty"],
   "Yoqqan tovarni qo'shing, shu yerda kutib turadi.": ["Добавьте понравившийся товар, он будет ждать вас здесь.", "Add something you like and it will wait for you here."],
