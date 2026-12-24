@@ -35,7 +35,7 @@ const NAV: [string, [string, IconName, string, StaffRole[]][]][] = [
   ]],
   ["Sozlamalar", [
     ["/dokonlar", "store", "Do'konlar", OWNER], ["/xodimlar", "user", "Xodimlar", OWNER], ["/hududlar", "truck", "Yetkazish hududlari", OWNER],
-    ["/tarix", "clock", "O'zgarishlar tarixi", OWNER], ["/sozlamalar", "sliders", "Sozlamalar", OWNER], ["/profil", "user", "Profil", ALL],
+    ["/tarix", "clock", "O'zgarishlar tarixi", OWNER], ["/zaxira", "box", "Zaxira nusxa", OWNER], ["/sozlamalar", "sliders", "Sozlamalar", OWNER], ["/profil", "user", "Profil", ALL],
   ]],
 ];
 /** Telefonda pastda turadigan bo'limlar */

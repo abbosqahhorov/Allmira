@@ -97,6 +97,12 @@ O'zbekcha manzil old qo'shimchasiz, ruscha `/ru/...`, inglizcha `/en/...`. Boshq
 - Yangi til: `src/lib/i18n/core.ts` dagi `LANGS` va `LANG_INFO`, keyin lug'atlarga ustun.
 - `npm run db:seed:translations` namuna matnlar tarjimasini yozadi.
 
+## Zaxira nusxa
+
+Har kecha soat 3 da (Toshkent) `/ishlar/zaxira` bazaning nusxasini oladi, saqlangan joyidan qayta o'qib tekshiradi va eskilarini tozalaydi. Jadval `vercel.json`da; boshqa serverda cron shu manzilni `Authorization: Bearer $CRON_SECRET` bilan chaqiradi. Fayllar Vercel Blob'da yoki `STORAGE_DIR/zaxira`da, egasi `/boshqaruv/zaxira`dan yuklab oladi.
+
+Qaytarish faqat yangi, bo'sh bazaga: `RESTORE_DATABASE_URL=... npm run db:restore -- allmira-....json.gz`, keyin `DATABASE_URL` o'sha bazaga o'zgartiriladi. Nusxa eski tuzilishda bo'lsa ham qaytadi: avval o'sha paytdagi migratsiyalar, keyin qolganlari bajariladi. `tests/backup.test.ts` buni haqiqiy ikkinchi bazada tekshiradi. Suratlar nusxaga kirmaydi.
+
 ## Hali yo'q
 
 Ikkinchi tasdiq kodi, xaridorning SMS bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalar.

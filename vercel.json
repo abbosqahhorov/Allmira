@@ -1,6 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "regions": ["fra1"],
-  "buildCommand": "npm run db:migrate && npm run db:seed -- --sinov && npm run db:seed:extras -- --sinov && npm run db:seed:sales -- --sinov && npm run db:seed:translations -- --sinov && npm run photos:index && npm run build"
+  "regions": [
+    "fra1"
+  ],
+  "buildCommand": "npm run db:migrate && npm run db:seed -- --sinov && npm run db:seed:extras -- --sinov && npm run db:seed:sales -- --sinov && npm run db:seed:translations -- --sinov && npm run photos:index && npm run build",
+  "crons": [
+    {
+      "path": "/ishlar/zaxira",
+      "schedule": "0 22 * * *"
+    }
+  ]
 }

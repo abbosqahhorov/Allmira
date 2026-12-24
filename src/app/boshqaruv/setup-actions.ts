@@ -6,6 +6,7 @@ import { UserError } from "@/lib/errors";
 import { OTHER_LANGS } from "@/lib/i18n/core";
 import type { Actor } from "@/server/actor";
 import { createAttribute, deleteBrand, deleteValue, moveValue, saveBrand, saveValue, setCategoryAttributes, type AttributeRole } from "@/server/attributes";
+import { backupNow } from "@/server/backup";
 import { closeSite, openSite, PASS_COOKIE } from "@/server/closed";
 import { saveLateMinutes } from "@/server/lateness";
 import { addVariants, changeCompanion, saveDetails, setVariantActive } from "@/server/product-setup";
@@ -119,6 +120,14 @@ export async function changeTranslations(_: FormResult, form: FormData) {
     });
     await saveTranslations(actor, rows);
     return "Saqlandi";
+  });
+}
+
+export async function takeBackup(): Promise<FormResult> {
+  return run(async (actor) => {
+    const state = await backupNow(actor);
+    if (!state.ok) throw new UserError("Nusxa olinmadi. Birozdan keyin qayta urining");
+    return "Nusxa olindi va tekshirildi";
   });
 }
 
