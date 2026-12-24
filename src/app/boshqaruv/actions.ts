@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
+import QRCode from "qrcode";
 import { db } from "@/db";
 import { products, productMedia, productVariants, staff, stock, stores, suppliers } from "@/db/schema";
 import { UserError } from "@/lib/errors";
@@ -16,20 +17,59 @@ import { changed, withChanges } from "@/server/changes";
 import { indexPhotos } from "@/server/photo-search";
 import { createProduct, getProductForAdmin, requireOwner, setProductStatus, updateProduct } from "@/server/products";
 import { clientIp } from "@/server/request";
-import { currentStaff, dropSessionCookie, openSession, requireStaff, sessionToken } from "@/server/session";
-import { audit, setPassword, signIn, signOut } from "@/server/staff-auth";
+import { confirmSecond, finishSignIn, startSecond, stopSecond } from "@/server/second-code";
+import { challengeToken, currentStaff, dropChallenge, dropSessionCookie, keepChallenge, openSession, requireStaff, sessionToken } from "@/server/session";
+import { audit, checkPassword, setPassword, signIn, signOut } from "@/server/staff-auth";
 import { receiveStock, setOnHand } from "@/server/stock";
 import { saveImage } from "@/server/storage";
 import { variantLabel, variantName } from "@/server/variants";
 import { amount, attempt, text, wholeNumber, type FormResult } from "./form-tools";
 
 export async function login(_: FormResult, form: FormData): Promise<FormResult> {
+  let next = "/boshqaruv";
   const result = await attempt(async () => {
-    const userAgent = (await headers()).get("user-agent") ?? "";
-    await openSession(await signIn(text(form, "login"), String(form.get("password") ?? ""), { ip: await clientIp(), userAgent }));
+    const entry = await signIn(text(form, "login"), String(form.get("password") ?? ""), await visit());
+    if ("token" in entry) await openSession(entry.token);
+    else { await keepChallenge(entry.challenge); next = "/boshqaruv/kirish/kod"; }
+    return "Kirdingiz";
+  });
+  if (result?.ok) redirect(next);
+  return result;
+}
+
+const visit = async () => ({ ip: await clientIp(), userAgent: (await headers()).get("user-agent") ?? "" });
+
+/** Kirishning ikkinchi qadami */
+export async function enterCode(_: FormResult, form: FormData): Promise<FormResult> {
+  const result = await attempt(async () => {
+    await openSession(await finishSignIn(await challengeToken(), text(form, "code"), await visit()));
+    await dropChallenge();
     return "Kirdingiz";
   });
   if (result?.ok) redirect("/boshqaruv");
+  return result;
+}
+
+export type SecondSetup = { qr?: string; secret?: string; link?: string; spares?: string[]; error?: string } | null;
+
+export async function setUpSecond(previous: SecondSetup, form: FormData): Promise<SecondSetup> {
+  const actor = await requireStaff();
+  let next: SecondSetup = null;
+  const result = await attempt(async () => {
+    if (text(form, "step") === "code") next = { spares: await confirmSecond(actor, text(form, "code"), await visit(), await sessionToken()) };
+    else {
+      const { secret, link } = await startSecond(actor, String(form.get("password") ?? ""), await visit());
+      next = { secret, link, qr: await QRCode.toString(link, { type: "svg", margin: 2 }) };
+    }
+    return "Tayyor";
+  });
+  return result?.error ? { ...previous, error: result.error } : next;
+}
+
+export async function turnOffSecond(_: FormResult, form: FormData): Promise<FormResult> {
+  const actor = await requireStaff();
+  const result = await attempt(async () => { await stopSecond(actor, text(form, "code"), await visit()); return "Ikkinchi kod o'chirildi"; });
+  revalidatePath("/boshqaruv/profil");
   return result;
 }
 
@@ -55,11 +95,10 @@ export async function changePassword(_: FormResult, form: FormData): Promise<For
     const next = String(form.get("next") ?? "");
     if (next !== String(form.get("repeat") ?? "")) throw new UserError("Yangi parol ikki joyda bir xil emas");
     // Eski parolni kirishdagi kabi tekshiramiz, urinishlar chegarasi ham o'sha
-    const probe = await signIn(row!.login, String(form.get("current") ?? ""), { ip: await clientIp(), userAgent: "" })
+    await checkPassword(row!.login, String(form.get("current") ?? ""), await visit())
       .catch((error: unknown) => {
         throw error instanceof UserError && error.message.startsWith("Login") ? new UserError("Hozirgi parol noto'g'ri") : error;
       });
-    await signOut(probe);
     await setPassword(actor.id, next, await sessionToken());
     return "Parol almashdi. Boshqa qurilmalardan chiqarildi";
   });

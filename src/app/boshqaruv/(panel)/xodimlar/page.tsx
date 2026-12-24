@@ -22,7 +22,7 @@ export default async function StaffPage() {
             <section key={p.id} className={`panel person ${p.isActive ? "" : "closed"}`}>
               <div className="person-head">
                 <i>{p.fullName.slice(0, 1)}</i>
-                <div><b>{p.fullName}{p.id === actor.id && ` (${t("siz")})`}</b><span className="muted">{t.say(STAFF_ROLE[p.role])}{p.store && `, ${p.store}`}. {t("Login")}: {p.login}{p.phone && `, ${formatPhone(p.phone)}`}</span><span className="muted">{t("Oxirgi kirgani:")} {p.lastSeen ? t.say(formatAgo(new Date(p.lastSeen))) : t("hali kirmagan")}</span></div>
+                <div><b>{p.fullName}{p.id === actor.id && ` (${t("siz")})`}</b><span className="muted">{t.say(STAFF_ROLE[p.role])}{p.store && `, ${p.store}`}. {t("Login")}: {p.login}{p.phone && `, ${formatPhone(p.phone)}`}</span><span className="muted">{t("Oxirgi kirgani:")} {p.lastSeen ? t.say(formatAgo(new Date(p.lastSeen))) : t("hali kirmagan")}. {p.second ? t("Ikkinchi kod yoqilgan") : t("Ikkinchi kod yoqilmagan")}</span></div>
                 <span className={`status ${p.isActive ? "active" : "cancelled"}`}>{p.isActive ? t("Kirishi ochiq") : t("Kirishi yopiq")}</span>
               </div>
               {p.id !== actor.id && (
@@ -32,6 +32,7 @@ export default async function StaffPage() {
                   <ActionForm action={changeStaff.bind(null, p.id)}>
                     <div className="buttons">
                       <button className="button soft" name="action" value="password">{t("Yangi parol berish")}</button>
+                      {p.second && <button className="button soft" name="action" value="second">{t("Ikkinchi kodni o'chirish")}</button>}
                       <button className={`button ${p.isActive ? "danger" : "soft"}`} name="action" value={p.isActive ? "close" : "open"}>{p.isActive ? t("Kirishni yopish") : t("Kirishni ochish")}</button>
                     </div>
                   </ActionForm>

@@ -20,7 +20,8 @@
     "db:seed:translations": "tsx scripts/seed-translations.ts",
     "db:seed:sales": "tsx scripts/seed-sales.ts",
     "photos:index": "tsx scripts/index-photos.ts",
-    "staff:create": "tsx scripts/create-owner.ts"
+    "staff:create": "tsx scripts/create-owner.ts",
+    "staff:kod": "tsx scripts/drop-second.ts"
   },
   "dependencies": {
     "@fontsource-variable/comfortaa": "^5.3.1",
@@ -40,6 +41,7 @@
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "read-excel-file": "^9.3.29",
@@ -50,6 +52,7 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",

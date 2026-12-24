@@ -295,4 +295,9 @@ export const STAFF_MESSAGES = {
   ],
   "Tarjima 10 000 belgidan oshmasin": ["Перевод не должен быть длиннее 10 000 символов", "A translation can't be longer than 10,000 characters"],
   "“{n}…” tarjimasida {m} turishi kerak": ["В переводе «{n}…» должно остаться {m}", "The translation of “{n}…” must contain {m}"],
+  "Kod noto'g'ri yoki eskirgan. Ilovadagi yangi kodni yozing": ["Код неверный или устарел. Введите новый код из приложения", "The code is wrong or expired. Enter the new code from the app"],
+  "Vaqt o'tib ketdi. Login va parolni qaytadan yozing": ["Время вышло. Введите логин и пароль заново", "Time ran out. Enter your login and password again"],
+  "Ikkinchi kod allaqachon yoqilgan": ["Второй код уже включён", "The second code is already on"],
+  "Ikkinchi kod o'chirildi": ["Второй код выключен", "The second code is off now"],
+  "Ikkinchi kod o'chirildi. Xodim endi faqat parol bilan kiradi": ["Второй код выключен. Сотрудник теперь входит только по паролю", "The second code is off. The staff member now signs in with just the password"],
 } as const satisfies Dictionary;

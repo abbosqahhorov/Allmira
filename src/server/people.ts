@@ -2,13 +2,13 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Tx } from "@/db";
-import { auditLog, customers, orders, staff, staffSessions, stores } from "@/db/schema";
+import { auditLog, customers, orders, staff, staffSecond, stores } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { normalizePhone, STAFF_ROLE, type StaffRole } from "@/lib/format";
 import { changed, withChanges } from "./changes";
 import { isManager, type Actor } from "./actor";
 import { isUniqueViolation, requireOwner } from "./products";
-import { audit, hashPassword } from "./staff-auth";
+import { audit, closeSessions, hashPassword } from "./staff-auth";
 
 // ---------------------------------------------------------------- Xodimlar
 
@@ -16,7 +16,7 @@ export const listStaff = () =>
   db
     .select({
       id: staff.id, login: staff.login, fullName: staff.fullName, phone: staff.phone, role: staff.role, storeId: staff.storeId,
-      isActive: staff.isActive, store: stores.name,
+      isActive: staff.isActive, store: stores.name, second: sql<boolean>`exists (select 1 from ${staffSecond} s where s.staff_id = staff.id and s.is_on)`,
       lastSeen: sql<string | null>`(select max(a.created_at) from ${auditLog} a where a.staff_id = staff.id and a.action = 'sign_in')`,
     })
     .from(staff)
@@ -58,7 +58,6 @@ export async function createStaff(actor: Actor, raw: z.input<typeof person> & z.
 }
 
 /** Lavozim o'zgarsa yoki kirish yopilsa, xodim hamma qurilmasidan chiqariladi */
-const closeSessions = (tx: Tx, staffId: number) => tx.delete(staffSessions).where(eq(staffSessions.staffId, staffId));
 
 async function lockOther(tx: Tx, actor: Actor, staffId: number) {
   requireOwner(actor);
@@ -102,6 +101,17 @@ export async function resetPassword(actor: Actor, staffId: number) {
     await audit(tx, actor.id, "password_reset", "staff", staffId, { name: row.fullName });
   });
   return password;
+}
+
+/** Xodim telefonini ham, zaxira kodlarini ham yo'qotganda. Egasining o'zi uchun: npm run staff:kod */
+export async function dropSecond(actor: Actor, staffId: number) {
+  await db.transaction(async (tx) => {
+    const row = await lockOther(tx, actor, staffId);
+    const gone = await tx.delete(staffSecond).where(eq(staffSecond.staffId, staffId)).returning();
+    if (!gone.length) throw new UserError("Ikkinchi kod yoqilmagan");
+    await closeSessions(tx, staffId);
+    await audit(tx, actor.id, "second_dropped", "staff", staffId, { name: row.fullName });
+  });
 }
 
 // ---------------------------------------------------------------- Mijozlar

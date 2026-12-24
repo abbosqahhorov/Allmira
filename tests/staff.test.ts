@@ -3,11 +3,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import * as t from "@/db/schema";
 import { createProduct, getProductForAdmin, setProductStatus, updateProduct } from "@/server/products";
-import { findSession, hashPassword, setPassword, signIn, signOut } from "@/server/staff-auth";
+import { findSession, hashPassword, setPassword, signIn as start, signOut, type Visit } from "@/server/staff-auth";
 import { fixture, type Fixture } from "./helpers";
 
 let f: Fixture;
 beforeEach(async () => { f = await fixture(); });
+const signIn = async (login: string, password: string, visit: Visit) => {
+  const entry = await start(login, password, visit);
+  if (!("token" in entry)) throw new Error("ikkinchi kod so'raldi");
+  return entry.token;
+};
 const context = { ip: "10.0.0.1", userAgent: "test" };
 
 describe("xodim kirishi", () => {

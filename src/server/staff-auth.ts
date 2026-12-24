@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lt, ne, sql } from "drizzle-orm";
 import { db, type Executor } from "@/db";
-import { auditLog, staff, staffSessions } from "@/db/schema";
+import { auditLog, staff, staffChallenges, staffSecond, staffSessions } from "@/db/schema";
 import { deviceName } from "@/lib/device";
 import { UserError } from "@/lib/errors";
 import type { Actor } from "./actor";
@@ -10,6 +10,10 @@ import { clearEvents, recordEvent, withinLimit } from "./limits";
 const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 export const SESSION_HOURS = 12;
 export const MIN_PASSWORD = 10;
+export const CHALLENGE_MINUTES = 10;
+
+export type Visit = { ip: string; userAgent: string };
+type User = typeof staff.$inferSelect;
 
 const derive = (password: string, salt: Buffer) =>
   new Promise<Buffer>((resolve, reject) =>
@@ -33,7 +37,8 @@ async function verifyPassword(password: string, stored: string) {
 const dummyHash = `${Buffer.alloc(16).toString("base64")}:${Buffer.alloc(32).toString("base64")}`;
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export async function signIn(login: string, password: string, context: { ip: string; userAgent: string }) {
+/** Login va parolni tekshiradi, hech narsa ochmaydi. Xatolar soni cheklangan */
+export async function checkPassword(login: string, password: string, context: Visit): Promise<User> {
   const name = login.trim().toLowerCase();
   const loginKey = `login:${name}:${context.ip}`;
   const ipKey = `login-ip:${context.ip}`;
@@ -53,14 +58,31 @@ export async function signIn(login: string, password: string, context: { ip: str
     throw new UserError("Login yoki parol noto'g'ri");
   }
   await clearEvents(loginKey);
+  return user;
+}
+
+/** Ikkinchi kod yoqilgan bo'lsa kirish hali ochilmaydi: challenge bilan kod so'raladi (second-code.ts) */
+export async function signIn(login: string, password: string, context: Visit): Promise<{ token: string } | { challenge: string }> {
+  const user = await checkPassword(login, password, context);
+  const [second] = await db.select({ isOn: staffSecond.isOn }).from(staffSecond).where(eq(staffSecond.staffId, user.id));
+  if (!second?.isOn) return { token: await openFor(user.id, context) };
+  const challenge = randomBytes(32).toString("base64url");
+  await db.delete(staffChallenges).where(lt(staffChallenges.expiresAt, sql`now()`));
+  await db.insert(staffChallenges).values({
+    tokenHash: hashToken(challenge), staffId: user.id, expiresAt: sql`now() + make_interval(mins => ${CHALLENGE_MINUTES})`,
+  });
+  return { challenge };
+}
+
+export async function openFor(staffId: number, context: Visit, note?: string) {
   const token = randomBytes(32).toString("base64url");
   await db.insert(staffSessions).values({
     tokenHash: hashToken(token),
-    staffId: user.id,
+    staffId,
     userAgent: context.userAgent.slice(0, 300),
     expiresAt: sql`now() + make_interval(hours => ${SESSION_HOURS})`,
   });
-  await audit(db, user.id, "sign_in", "staff", user.id, from);
+  await audit(db, staffId, "sign_in", "staff", staffId, { device: deviceName(context.userAgent), ip: context.ip, note });
   return token;
 }
 
@@ -99,14 +121,18 @@ export async function endSession(actor: Actor, id: string) {
   await audit(db, actor.id, "session_closed", "staff", row.staffId, { device: deviceName(row.userAgent) });
 }
 
+/** Kodi kutilayotgan kirishlar ham yopiladi */
+export async function closeSessions(ex: Executor, staffId: number, keepToken = "") {
+  await ex.delete(staffSessions).where(and(eq(staffSessions.staffId, staffId), ne(staffSessions.tokenHash, hashToken(keepToken))));
+  await ex.delete(staffChallenges).where(eq(staffChallenges.staffId, staffId));
+}
+
 /** Parol almashganda boshqa qurilmalardagi kirishlar yopiladi */
 export async function setPassword(staffId: number, password: string, keepToken = "") {
   const passwordHash = await hashPassword(password);
   await db.transaction(async (tx) => {
     await tx.update(staff).set({ passwordHash }).where(eq(staff.id, staffId));
-    await tx
-      .delete(staffSessions)
-      .where(and(eq(staffSessions.staffId, staffId), ne(staffSessions.tokenHash, hashToken(keepToken))));
+    await closeSessions(tx, staffId, keepToken);
     await audit(tx, staffId, "password_changed", "staff", staffId);
   });
 }

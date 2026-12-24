@@ -80,6 +80,25 @@ export const staffSessions = pgTable("staff_sessions", {
   expiresAt: at("expires_at").notNull(),
 }, (t) => [index("staff_sessions_staff_idx").on(t.staffId)]);
 
+/** Kirishdagi ikkinchi kod (Google Authenticator kabi ilova). isOn bo'lmaguncha sozlash tugamagan */
+export const staffSecond = pgTable("staff_second", {
+  staffId: integer("staff_id").primaryKey().references(() => staff.id, { onDelete: "cascade" }),
+  secret: text("secret").notNull(),
+  isOn: boolean("is_on").notNull().default(false),
+  /** Oxirgi ishlatilgan kodning vaqt oralig'i: bitta kod ikki marta o'tmaydi */
+  lastStep: integer("last_step").notNull().default(0),
+  /** Telefon yo'qolganda ishlatiladigan bir martalik kodlarning izlari */
+  spareHashes: text("spare_hashes").array().notNull().default(sql`'{}'`),
+  createdAt: createdAt(),
+}).enableRLS();
+
+/** Paroli to'g'ri kelgan, ikkinchi kodi kutilayotgan kirish */
+export const staffChallenges = pgTable("staff_challenges", {
+  tokenHash: text("token_hash").primaryKey(),
+  staffId: integer("staff_id").notNull().references(() => staff.id, { onDelete: "cascade" }),
+  expiresAt: at("expires_at").notNull(),
+}, (t) => [index("staff_challenges_staff_idx").on(t.staffId)]).enableRLS();
+
 /** Kirish va buyurtma urinishlarini cheklash uchun hisob */
 export const rateEvents = pgTable("rate_events", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),

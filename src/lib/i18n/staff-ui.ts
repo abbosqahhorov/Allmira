@@ -219,13 +219,27 @@ export const STAFF_UI = {
   "Bo'sh tovar yo'q": ["Свободных товаров нет", "No available products"],
   "{name}, {n} ta bor": ["{name}, есть {n} шт.", "{name}, {n} available"],
   "Jo'natish": ["Отправить", "Send"],
+  "Ikkinchi kod yoqildi. Boshqa qurilmalardan chiqarildi.": ["Второй код включён. На других устройствах выполнен выход.", "The second code is on. Other devices were signed out."],
+  "Bu kodlarni hozir qog'ozga yozib oling.": ["Запишите эти коды на бумагу сейчас.", "Write these codes down on paper now."],
+  "Telefon yo'qolsa, ular bilan kirasiz. Har biri bir marta ishlaydi va qayta ko'rsatilmaydi.": ["С ними вы войдёте, если потеряете телефон. Каждый работает один раз, и больше они не показываются.", "They let you in if you lose the phone. Each works once, and they are not shown again."],
+  "Yozib oldim": ["Записал(а)", "I wrote them down"],
+  "Telefonga Google Authenticator yoki shunga o'xshash ilovani o'rnating.": ["Установите на телефон Google Authenticator или похожее приложение.", "Install Google Authenticator or a similar app on your phone."],
+  "Ilovada kod qo'shishni bosib, shu suratni kameraga ko'rsating.": ["В приложении нажмите «добавить код» и наведите камеру на эту картинку.", "In the app, choose to add a code and point the camera at this picture."],
+  "Ilovada chiqqan 6 raqamni pastga yozing.": ["Введите ниже 6 цифр из приложения.", "Enter the 6 digits from the app below."],
+  "Ilova uchun QR kod": ["QR-код для приложения", "QR code for the app"],
+  "Shu telefonning o'zidan kirgan bo'lsangiz:": ["Если вы открыли это на самом телефоне:", "If you are on that phone right now:"],
+  "ilovada ochish": ["открыть в приложении", "open in the app"],
+  "Yoki kalitni qo'lda yozing:": ["Или введите ключ вручную:", "Or type the key by hand:"],
+  "Ilovadagi kod": ["Код из приложения", "Code from the app"],
+  "Ikkinchi kodni yoqish": ["Включить второй код", "Turn on second code"],
+  "Yoqish": ["Включить", "Turn on"],
 } as const satisfies Dictionary;
 
 /** Shu oynalarda ishlatiladigan, tarjimasi boshqa ro'yxatda turgan yozuvlar */
 export const STAFF_UI_SHARED = [
   "{day}gacha", "{n} ta", "{n} ta tovar", "5 dan {value}", "Almashtiradigan tovar yo'q", "Almashtirish", "Arzonlashtirish", "Asosiy rang", "Bahosi {x}, {n} ta sharh", "Bepul",
   "Boshqa razmer yoki rang", "Bu razmer yo'q", "Bu tovarning boshqa razmeri yo'q.", "Buyurtma, mijoz, yetkazish va murojaatlar. Foyda va olingan narxni ko'rmaydi.", "Chegirma",
-  "Chegirma rangi", "Do'konni tanlang", "Faqat o'ziga biriktirilgan buyurtmalar.", "Hammasini ko'radi va o'zgartiradi.", "Hudud", "Internet uzildi. Qayta bosing",
+  "Chegirma rangi", "Do'konni tanlang", "Faqat o'ziga biriktirilgan buyurtmalar.", "Hammasini ko'radi va o'zgartiradi.", "Hozirgi parol", "Hudud", "Internet uzildi. Qayta bosing",
   "Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi", "Jami", "Kamaytirish", "Karta, olganda", "Ko'cha, uy, xonadon", "Ko'paytirish", "Kuryer kelsin",
   "Mo'ljal (ixtiyoriy)", "Muddati o'tgan yoki so'rov allaqachon ochilgan.", "Naqd, olganda", "Narx va belgilar", "Narxi", "Narxi va vaqtini operator qo'ng'iroqda aytadi", "Nechta",
   "Nima bo'ldi", "Nimaga almashtiramiz", "Nomi", "O'z do'konidagi buyurtma, qoldiq, almashtirish, ko'chirish va sanoq.", "Och rang bo'lsin", "Pulni qaytarish", "Qayerda",

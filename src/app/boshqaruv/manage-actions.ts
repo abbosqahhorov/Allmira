@@ -13,7 +13,7 @@ import {
   changeCollectionProduct, createAd, createCategory, removeDiscount, reprice, saveBanner, saveCategory, saveCollection, saveZone, toggleBanner, updateAd,
 } from "@/server/marketing";
 import { placeOrder, type checkoutSchema } from "@/server/orders";
-import { createStaff, resetPassword, saveCustomerNote, setStaffActive, updateStaff } from "@/server/people";
+import { createStaff, dropSecond, resetPassword, saveCustomerNote, setStaffActive, updateStaff } from "@/server/people";
 import { requireStaff } from "@/server/session";
 import { endSession } from "@/server/staff-auth";
 import { saveImage } from "@/server/storage";
@@ -79,6 +79,7 @@ export async function changeStaff(id: number, _: FormResult, form: FormData) {
       case "close": await setStaffActive(actor, id, false); return "Kirish yopildi, hamma qurilmasidan chiqarildi";
       case "open": await setStaffActive(actor, id, true); return "Kirish ochildi";
       case "password": return `Yangi parol: ${await resetPassword(actor, id)}. Hozir yozib oling, boshqa ko'rsatilmaydi`;
+      case "second": await dropSecond(actor, id); return "Ikkinchi kod o'chirildi. Xodim endi faqat parol bilan kiradi";
       default: throw new UserError("Noma'lum amal");
     }
   });

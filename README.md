@@ -59,6 +59,7 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Naqd pul buyurtmani olib borgan kuryerning hisobiga tushadi. Kam topshirsa, farqi qarz bo'lib qoladi.
 - Excel'dan yuklashda bitta qatori xato tovar butunlay kutadi, bazada shu nomli tovar bor bo'lsa qayta ochilmaydi. Yuklangani qoralama bo'ladi.
 - Do'konning o'z shtrix-kodi 20 bilan boshlanadigan EAN-13. Zavod kodi bo'lsa, u saqlanadi.
+- Ikkinchi kod (ixtiyoriy, har xodim Profilda yoqadi): telefon ilovasidagi 30 soniyalik kod, `src/server/second-code.ts`. Telefon yo'qolsa zaxira kod, u ham bo'lmasa egasi Xodimlarda o'chiradi, egasining o'ziniki uchun `npm run staff:kod -- login`. Zaxira nusxaga tushmaydi, baza qaytarilgach qayta yoqiladi.
 - Xodimning kirishi yopilsa, paroli yoki lavozimi o'zgarsa, u hamma qurilmasidan chiqariladi.
 - Narx va jami har doim serverda bazadan hisoblanadi.
 - Har boshqaruv sahifasi va amali `requireStaff` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
