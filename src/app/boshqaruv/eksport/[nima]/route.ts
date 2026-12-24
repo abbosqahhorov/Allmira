@@ -2,7 +2,9 @@ import { formatPhone, ORDER_STATUS, PAYMENT_METHOD, tashkentDay } from "@/lib/fo
 import { listOrders } from "@/server/admin-orders";
 import { sampleFile } from "@/server/import";
 import { listCustomers } from "@/server/people";
-import { buildSection, readPeriod, SECTIONS, type SectionId } from "@/server/analytics";
+import { can, isManager } from "@/server/actor";
+import { names, readFilter } from "@/server/breakdown";
+import { sectionFor, readPeriod, SECTIONS, type SectionId } from "@/server/analytics";
 import { reportFile } from "@/server/report-file";
 import { currentStaff } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
@@ -24,15 +26,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ nima
   const actor = await currentStaff();
   if (!actor) return Response.redirect(new URL("/boshqaruv/kirish", request.url));
   const { nima } = await params;
-  const owner = actor.role === "owner";
-  if (nima === "namuna" && owner) {
+  const exports = can(actor, "eksport");
+  if (nima === "namuna" && can(actor, "tovar_ozgartirish")) {
     return new Response(await sampleFile(), {
       headers: xlsx("allmira-tovarlar-namuna"),
     });
   }
   const t = await getT(), head = (...names: string[]) => names.map(t.say);
   let rows: Cell[][];
-  if (nima === "buyurtmalar" && (owner || actor.role === "operator")) {
+  if (nima === "buyurtmalar" && isManager(actor)) {
     const orders = await listOrders(actor, {}, 10_000);
     rows = [
       head("Raqam", "Vaqt", "Holat", "Mijoz", "Telefon", "Tovarlar", "Olish", "Do'kon", "Manzil", "Kuryer", "To'lov", "Jami, so'm"),
@@ -41,15 +43,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ nima
         o.deliveryType === "pickup" ? t("Do'kondan") : t("Yetkazish"), o.store, o.address, o.courier ?? "", t.say(PAYMENT_METHOD[o.paymentMethod]), o.total,
       ]),
     ];
-  } else if (nima === "mijozlar" && owner) {
+  } else if (nima === "mijozlar" && exports && can(actor, "mijozlar")) {
     const customers = await listCustomers("", 50_000);
     rows = [head("Mijoz", "Telefon", "Buyurtmalar", "Olgan tovarlari, so'm", "Izoh"), ...customers.map((c) => [c.name, formatPhone(c.phone).slice(1), c.orders, c.spent, c.note])];
-  } else if (nima === "hisobot" && owner) {
+  } else if (nima === "hisobot" && exports && can(actor, "hisobot")) {
     const query = Object.fromEntries(new URL(request.url).searchParams), { period } = readPeriod(query);
     const all = Object.keys(SECTIONS) as SectionId[], one = all.find((id) => id === query.bolim);
-    const picked = one ? [one] : all, sections = [];
+    const picked = one ? [one] : all, sections = [], filter = one === "qayerda" ? readFilter(query, await names()) : undefined;
     // Navbat bilan: bazaga bir paytda o'nlab so'rov yuborilmaydi
-    for (const id of picked) sections.push({ name: SECTIONS[id], ...(await buildSection(id, period)) });
+    for (const id of picked) sections.push({ name: SECTIONS[id], ...(await sectionFor(actor, id, period, filter)) });
     return new Response(await reportFile(t, period, sections), { headers: xlsx(`allmira-hisobot-${one ?? "hammasi"}-${period.from}-${period.to}`) });
   } else {
     return new Response(t("Topilmadi"), { status: 404 });

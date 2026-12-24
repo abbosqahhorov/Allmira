@@ -11,7 +11,8 @@ import { formatNumber } from "@/lib/format";
 import { getStores } from "@/server/catalog";
 import { getProductForAdmin, listProductsForAdmin } from "@/server/products";
 import { getProductSetup } from "@/server/product-setup";
-import { requireStaff } from "@/server/session";
+import { can } from "@/server/actor";
+import { requireRight } from "@/server/session";
 import { correctStock, publishProduct, removePhoto, saveProduct, uploadPhotos } from "../../../actions";
 import { addProductVariants, editCompanion, editDetails, showVariant } from "../../../setup-actions";
 import { getT } from "@/server/staff-i18n";
@@ -20,7 +21,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Tovar") })
 
 export default async function ProductAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  const actor = await requireRight("tovar_korish"), edits = can(actor, "tovar_ozgartirish");
   const id = Number((await params).id);
   const product = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getProductForAdmin(id) : null;
   if (!product) notFound();
@@ -39,6 +40,7 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
   ]);
   const label = (variantId: number) => product.variants.find((v) => v.id === variantId)?.label;
   const shownPrice = (price: number, sale: number | null) => (sale ? t("{som} (chegirmasiz {som2})", { som: t.som(sale), som2: t.som(price) }) : t.som(price));
+  const prices = can(actor, "narx");
   const live = product.status === "active";
 
   return (
@@ -48,10 +50,12 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
         <div className="buttons">
           <Link className="button soft" href={`/boshqaruv/tovarlar/yorliq?tovar=${id}`}>{t("Yorliq")}</Link>
           {live && <Link className="button soft" href={`/tovar/${product.slug}`} target="_blank">{t("Saytda ko'rish")}</Link>}
-          <ActionForm action={publishProduct.bind(null, id, live ? "hidden" : "active")}><button className={`button ${live ? "danger" : ""}`}>{live ? t("Yashirish") : t("Saytga chiqarish")}</button></ActionForm>
+          {edits && <ActionForm action={publishProduct.bind(null, id, live ? "hidden" : "active")}><button className={`button ${live ? "danger" : ""}`}>{live ? t("Yashirish") : t("Saytga chiqarish")}</button></ActionForm>}
         </div>
       </div>
 
+      {/* Faqat ko'rish huquqi borda hamma maydon va tugma o'chiq turadi */}
+      <fieldset className="plain stack" disabled={!edits}>
       <section className="panel stack">
         <h2>{t("Suratlar")}</h2>
         {product.media.length > 0 && (
@@ -86,8 +90,8 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
                 {product.variants.map((v) => (
                   <tr key={v.id}>
                     <td>{v.label}<input type="hidden" name="variantId" value={v.id} /></td>
-                    <td><input name={`price-${v.id}`} defaultValue={formatNumber(v.price)} inputMode="numeric" required aria-label={t("{label}, narxi", { label: v.label })} /></td>
-                    <td><input name={`sale-${v.id}`} defaultValue={v.salePrice ? formatNumber(v.salePrice) : ""} inputMode="numeric" placeholder={t("Yo'q")} aria-label={t("{label}, chegirma narxi", { label: v.label })} /></td>
+                    <td><input name={`price-${v.id}`} defaultValue={formatNumber(v.price)} inputMode="numeric" required readOnly={!prices} aria-label={t("{label}, narxi", { label: v.label })} /></td>
+                    <td><input name={`sale-${v.id}`} defaultValue={v.salePrice ? formatNumber(v.salePrice) : ""} inputMode="numeric" placeholder={t("Yo'q")} readOnly={!prices} aria-label={t("{label}, chegirma narxi", { label: v.label })} /></td>
                     <td><input name={`barcode-${v.id}`} defaultValue={v.barcode ?? ""} aria-label={t("{label}, shtrix-kod", { label: v.label })} /></td>
                   </tr>
                 ))}
@@ -166,8 +170,10 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
         </ActionForm>
       </section>
 
+      </fieldset>
+
       <section className="panel">
-        <div className="page-head"><h2>{t("Qoldiq")}</h2><Link className="link" href="/boshqaruv/kirim/yangi">{t("Kirim qilish")}</Link></div>
+        <div className="page-head"><h2>{t("Qoldiq")}</h2>{can(actor, "kirim") && <Link className="link" href="/boshqaruv/kirim/yangi">{t("Kirim qilish")}</Link>}</div>
         <div className="scroll-x">
           <table className="table">
             <thead><tr><th>{t("Variant")}</th>{stores.map((s) => <th key={s.id} className="number">{s.name}</th>)}</tr></thead>
@@ -184,7 +190,7 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
             </tbody>
           </table>
         </div>
-        <details>
+        {can(actor, "sanoq_tasdiq") && <details>
           <summary className="link">{t("Sonini qo'lda tuzatish")}</summary>
           <div className="stack">
             {product.variants.map((v) => stores.map((s) => (
@@ -197,7 +203,7 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
               </ActionForm>
             )))}
           </div>
-        </details>
+        </details>}
       </section>
 
       <section className="panel">

@@ -7,6 +7,7 @@ import { and, eq, inArray, like } from "drizzle-orm";
 import { db } from "../src/db";
 import * as t from "../src/db/schema";
 import { slugify } from "../src/lib/format";
+import { REGIONS } from "../src/lib/regions";
 
 // Vercel yig'ayotganda (--sinov) faqat sinov saytida ishlaydi: haqiqiy do'konga namuna sharh tushmasin
 if (process.argv.includes("--sinov") && process.env.NAMUNA !== "1") process.exit(0);
@@ -118,7 +119,10 @@ await db.transaction(async (tx) => {
   // Birinchi namunadagi ikki umumiy hudud o'rniga. Bazada boshqa hudud bo'lsa, tegilmaydi
   const zones = await tx.select({ name: t.deliveryZones.name }).from(t.deliveryZones);
   if (zones.every((z) => z.name.endsWith("(namuna)"))) {
-    await tx.insert(t.deliveryZones).values(ZONES.map(([name, price, daysMin, daysMax], i) => ({ name, price, daysMin, daysMax, sort: 10 + i })));
+    await tx.insert(t.deliveryZones).values(ZONES.map(([name, price, daysMin, daysMax], i) => {
+      const [, district] = name.split("Toshkent, ");
+      return { name, region: district ? "Toshkent shahri" : name in REGIONS ? name : "", district: district ? `${district} tumani` : "", price, daysMin, daysMax, sort: 10 + i };
+    }));
     await tx.update(t.deliveryZones).set({ isActive: false }).where(and(like(t.deliveryZones.name, "%(namuna)"), eq(t.deliveryZones.isActive, true)));
   }
 });

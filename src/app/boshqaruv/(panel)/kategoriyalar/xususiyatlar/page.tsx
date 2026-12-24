@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/admin/form";
 import { Icon } from "@/components/icon";
 import { swatchStyle } from "@/components/shop/card";
 import { listAttributes } from "@/server/attributes";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { addAttribute, editValue } from "../../../setup-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -11,7 +11,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Rang, razm
 
 export default async function AttributesPage({ searchParams }: { searchParams: Promise<{ x?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("tovar_ozgartirish");
   const rows = await listAttributes();
   const { x } = await searchParams;
   const current = rows.find((r) => String(r.id) === x) ?? rows[0];

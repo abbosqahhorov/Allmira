@@ -3,7 +3,7 @@ import { ReceiptForm } from "@/components/admin/receipt-form";
 import { tashkentDay } from "@/lib/format";
 import { listVariants } from "@/server/admin-orders";
 import { getStores } from "@/server/catalog";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { listSuppliers } from "@/server/suppliers";
 import { getT } from "@/server/staff-i18n";
 
@@ -11,7 +11,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Yangi kiri
 
 export default async function NewReceiptPage({ searchParams }: { searchParams: Promise<{ variant?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("kirim");
   const { variant } = await searchParams;
   const [stores, variants, suppliers] = await Promise.all([getStores(), listVariants(), listSuppliers()]);
   return (

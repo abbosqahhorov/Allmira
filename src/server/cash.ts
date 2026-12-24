@@ -5,7 +5,7 @@ import { db, type Executor } from "@/db";
 import { cashHandovers, payments, staff, stores } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { formatSom } from "@/lib/format";
-import { worksAt, type Actor } from "./actor";
+import { need, worksAt, type Actor } from "./actor";
 import { audit } from "./staff-auth";
 
 /** Kuryer mijozlardan olgan naqd pul va do'konga topshirgani. Kam topshirsa, farqi qarz bo'lib turadi */
@@ -24,7 +24,7 @@ async function balances(ex: Executor, courierId?: number) {
   return rows.map((r) => ({ ...r, owes: r.collected - r.handed }));
 }
 
-export const listCourierCash = async () => (await balances(db)).filter((c) => c.isActive || c.owes);
+export const listCourierCash = async (courierId?: number, ex: Executor = db) => (await balances(ex, courierId)).filter((c) => c.isActive || c.owes);
 export const courierOwes = async (courierId: number) => (await balances(db, courierId))[0]?.owes ?? 0;
 
 const schema = z.object({
@@ -35,6 +35,7 @@ const schema = z.object({
 });
 
 export async function acceptCash(actor: Actor, raw: z.input<typeof schema>) {
+  need(actor, "kassa");
   const input = schema.parse(raw);
   if (!worksAt(actor, input.storeId)) throw new UserError("Pulni faqat o'z do'koningizda qabul qilasiz");
   return db.transaction(async (tx) => {

@@ -6,6 +6,7 @@ import { UserError } from "@/lib/errors";
 import { formatPhone } from "@/lib/format";
 import { finishLogin, findCustomer, startLogin } from "@/server/customer-auth";
 import { closeCustomerSession, closeOtherSessions, currentCustomer, openCustomerSession, pendingLogin, savePendingLogin } from "@/server/customer-session";
+import { muteCart } from "@/server/cart-reminders";
 import { muteOrderNews } from "@/server/customer-news";
 import { sayError } from "@/server/i18n";
 import { clientIp } from "@/server/request";
@@ -51,6 +52,12 @@ export async function signOutOthers() {
 export async function switchOrderNews(on: boolean) {
   const customer = await currentCustomer();
   if (customer) await muteOrderNews({ id: customer.id }, !on);
+  revalidatePath("/", "layout");
+}
+
+export async function switchCartNews(on: boolean) {
+  const customer = await currentCustomer();
+  if (customer) await muteCart({ id: customer.id }, !on);
   revalidatePath("/", "layout");
 }
 

@@ -47,7 +47,7 @@ describe("xaridorning Telegram orqali kirishi", () => {
     const { id } = await order(f);
     const customer = await findCustomer(await signIn(7, "998901234567"));
     const [placed] = await db.select().from(t.orders).where(eq(t.orders.id, id));
-    expect(customer).toEqual({ id: placed!.customerId, name: "Malika", phone: "+998901234567" });
+    expect(customer).toEqual({ id: placed!.customerId, name: "Malika", phone: "+998901234567", cartMuted: false });
     // Ikkinchi qurilmada raqam qayta so'ralmaydi
     const secret = await startLogin("1.1.1.1");
     await open(7, secret);

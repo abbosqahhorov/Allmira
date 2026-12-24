@@ -4,7 +4,7 @@ import { formatNumber } from "@/lib/format";
 import { isManager } from "@/server/actor";
 import { listCourierCash, listHandovers } from "@/server/cash";
 import { getStores } from "@/server/catalog";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { takeCash } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -12,7 +12,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Kuryerlard
 
 export default async function CashPage() {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("kassa");
   const [couriers, handovers, allStores] = await Promise.all([listCourierCash(), listHandovers(), getStores()]);
   const manager = isManager(actor);
   const stores = manager ? allStores : allStores.filter((s) => s.id === actor.storeId);

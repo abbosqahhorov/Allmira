@@ -29,7 +29,7 @@ describe("sharhlar", () => {
 
     const [review] = await db.select().from(t.reviews);
     expect(review).toMatchObject({ customerName: "Malika", status: "pending", isSample: false });
-    await expect(moderateReview(f.sellerA, review!.id, "published", "")).rejects.toThrow("operator");
+    await expect(moderateReview(f.sellerA, review!.id, "published", "")).rejects.toThrow("ruxsat");
     await moderateReview(f.owner, review!.id, "published", "Rahmat!");
     expect(await getProductReviews(f.productId)).toMatchObject([{ rating: 5, reply: "Rahmat!" }]);
     await moderateReview(f.owner, review!.id, "hidden", "");

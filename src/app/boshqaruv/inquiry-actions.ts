@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { saveContacts } from "@/server/contacts";
 import { markHandled } from "@/server/inquiries";
 import { answerQuestion, moderateReview } from "@/server/reviews";
-import { requireStaff } from "@/server/session";
+import { requireRight, requireStaff } from "@/server/session";
 import { saveStore } from "@/server/stores";
 import { attempt, text, type FormResult } from "./form-tools";
 
@@ -12,7 +12,7 @@ import { attempt, text, type FormResult } from "./form-tools";
 const refresh = () => revalidatePath("/", "layout");
 
 export async function replyQuestion(id: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner", "operator");
+  const actor = await requireRight("murojaatlar");
   const result = await attempt(async () => {
     const isPublic = form.get("isPublic") === "on";
     await answerQuestion(actor, id, text(form, "answer"), isPublic);
@@ -23,7 +23,7 @@ export async function replyQuestion(id: number, _: FormResult, form: FormData): 
 }
 
 export async function decideReview(id: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner", "operator");
+  const actor = await requireRight("murojaatlar");
   const result = await attempt(async () => {
     const show = text(form, "action") === "publish";
     await moderateReview(actor, id, show ? "published" : "hidden", text(form, "reply"));
@@ -34,7 +34,7 @@ export async function decideReview(id: number, _: FormResult, form: FormData): P
 }
 
 export async function closeInquiry(id: number, _: FormResult, _form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner", "operator");
+  const actor = await requireRight("murojaatlar");
   const result = await attempt(async () => {
     await markHandled(actor, id);
     return "Yopildi";
@@ -54,7 +54,7 @@ export async function updateContacts(_: FormResult, form: FormData): Promise<For
 }
 
 export async function updateStore(id: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("dokonlar");
   const result = await attempt(async () => {
     const name = await saveStore(actor, id, {
       name: text(form, "name"), address: text(form, "address"), landmark: text(form, "landmark"),

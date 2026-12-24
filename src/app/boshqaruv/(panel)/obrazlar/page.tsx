@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { listLooks } from "@/server/looks";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { editLook } from "../../site-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -10,7 +10,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Obrazlar")
 
 export default async function LooksPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const rows = await listLooks();
   return (
     <>

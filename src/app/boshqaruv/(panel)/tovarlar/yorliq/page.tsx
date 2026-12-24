@@ -3,14 +3,14 @@ import { giveBarcodes } from "@/app/boshqaruv/import-actions";
 import { ActionForm } from "@/components/admin/form";
 import { LabelSheet } from "@/components/admin/label-sheet";
 import { listLabels, MAX_LABEL_PRODUCTS } from "@/server/labels";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Yorliq chop etish") });
 
 export default async function LabelsPage({ searchParams }: { searchParams: Promise<{ tovar?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("tovar_korish");
   const { tovar } = await searchParams;
   const asked = [...new Set(String(tovar ?? "").split(",").map(Number).filter((n) => Number.isSafeInteger(n) && n > 0 && n < 2 ** 31))];
   const ids = asked.slice(0, MAX_LABEL_PRODUCTS);

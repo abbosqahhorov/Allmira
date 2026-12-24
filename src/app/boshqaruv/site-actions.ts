@@ -6,14 +6,14 @@ import { UserError } from "@/lib/errors";
 import type { HomeSection, TextPart } from "@/lib/page-texts";
 import type { Theme } from "@/lib/theme";
 import { deleteLook, saveLook, showLook } from "@/server/looks";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { resetPageText, saveHomeSections, saveLogo, savePageText, savePicture, saveTheme } from "@/server/site";
 import { saveImage } from "@/server/storage";
 import type { Actor } from "@/server/actor";
 import { attempt, text, type FormResult } from "./form-tools";
 
 async function run(work: (actor: Actor) => Promise<string>): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("sayt");
   const result = await attempt(() => work(actor));
   revalidatePath("/", "layout");
   return result;

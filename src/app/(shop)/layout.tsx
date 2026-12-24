@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { AddedDrawer } from "@/components/shop/added";
+import { CartKeeper } from "@/components/shop/cart-keeper";
 import { ClosedPage } from "@/components/shop/closed";
 import { BottomNav, Header, Languages } from "@/components/shop/header";
 import { OfflineNotice } from "@/components/shop/offline";
@@ -12,6 +13,7 @@ import { Toaster } from "@/components/shop/toast";
 import { Visit } from "@/components/shop/visit";
 import { getCategories, getCollections } from "@/server/catalog";
 import { getClosedFor } from "@/server/closed";
+import { currentCustomer } from "@/server/customer-session";
 import { getContacts } from "@/server/contacts";
 import { getMyZone } from "@/server/prefs";
 import { getSearchCodes } from "@/server/seo";
@@ -41,8 +43,8 @@ export async function generateViewport() {
 
 export default async function ShopLayout({ children }: { children: ReactNode }) {
   const t = await getT();
-  const [categories, allCollections, contacts, zone, look, { parts: texts }] = await Promise.all([
-    getCategories(), getCollections(), getContacts(), getMyZone(), getShownLook(), getShownText("umumiy"),
+  const [categories, allCollections, contacts, zone, look, { parts: texts }, customer] = await Promise.all([
+    getCategories(), getCollections(), getContacts(), getMyZone(), getShownLook(), getShownText("umumiy"), currentCustomer(),
   ]);
   const logo = <Logo text={look.logoText} image={look.logoImage} />;
   const collections = allCollections.map(({ slug, name }) => ({ slug, name }));
@@ -58,6 +60,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       {closed && <p className="offline">Sayt xaridorlarga yopiq, uni faqat siz ko'ryapsiz. <a href="/boshqaruv/sozlamalar"><u>Sozlamalar</u></a></p>}
       <Suspense><Header logo={logo} categories={categories} collections={collections} zone={zone?.name ?? null} /></Suspense>
       <OfflineNotice />
+      {customer && <CartKeeper />}
       <main>{children}</main>
       <footer className="footer">
         <div className="wrap footer-telegram">

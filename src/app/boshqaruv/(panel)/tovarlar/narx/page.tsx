@@ -2,14 +2,14 @@ import Link from "next/link";
 import { RepriceForm } from "@/components/admin/reprice-form";
 import { tashkentDay } from "@/lib/format";
 import { listProductsForAdmin } from "@/server/products";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Narxni birdan o'zgartirish") });
 
 export default async function RepricePage({ searchParams }: { searchParams: Promise<{ tovar?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("narx");
   const ids = new Set(String((await searchParams).tovar ?? "").split(",").map(Number));
   const products = (await listProductsForAdmin()).filter((p) => ids.has(p.id));
   return (

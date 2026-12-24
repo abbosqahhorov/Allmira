@@ -2,7 +2,7 @@ import Link from "next/link";
 import { OrderTable } from "@/components/admin/order-table";
 import { orderStatus } from "@/db/schema";
 import { addDays, ORDER_STATUS, tashkentDay } from "@/lib/format";
-import { isManager } from "@/server/actor";
+import { can, isManager } from "@/server/actor";
 import { countByStatus, listOrders } from "@/server/admin-orders";
 import { getStores } from "@/server/catalog";
 import { requireStaff } from "@/server/session";
@@ -31,7 +31,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <>
       <div className="page-head">
         <h1>{t("Buyurtmalar")}</h1>
-        {manager && <div className="buttons"><a className="button soft" href="/boshqaruv/eksport/buyurtmalar" download>{t("Excel'ga olish")}</a><Link className="button" href="/boshqaruv/buyurtmalar/yangi">{t("Yangi buyurtma")}</Link></div>}
+        <div className="buttons">{manager && <a className="button soft" href="/boshqaruv/eksport/buyurtmalar" download>{t("Excel'ga olish")}</a>}{can(actor, "buyurtma_ochish") && <Link className="button" href="/boshqaruv/buyurtmalar/yangi">{t("Yangi buyurtma")}</Link>}</div>
       </div>
       <nav className="tabs" aria-label={t("Holat")}>
         <Link href={link()} aria-current={status ? undefined : "page"}>{t("Hammasi")}</Link>

@@ -122,7 +122,7 @@ describe("almashtirish", () => {
     await expect(requestExchange({ token }, ask())).rejects.toThrow("nuqsoni");
     await db.update(t.orders).set({ statusAt: new Date(Date.now() - 16 * 86_400_000) });
     await expect(requestExchange({ token }, ask({ reason: "Nuqsoni bor" }))).rejects.toThrow("muddati o'tgan");
-    await expect(requestExchange({ actor: f.courier, orderId: id }, ask())).rejects.toThrow("topilmadi");
+    await expect(requestExchange({ actor: f.courier, orderId: id }, ask())).rejects.toThrow("ruxsatingiz yo");
     expect(await requestExchange({ actor: f.owner, orderId: id }, ask())).toBeGreaterThan(0);
   });
 

@@ -39,7 +39,7 @@ async function setup() {
 describe("xususiyat va kategoriya", () => {
   it("qiymat takrorlanmaydi, tartibi suriladi, ishlatilgani o'chmaydi", async () => {
     const s = await setup();
-    await expect(saveValue(f.sellerA, s.size, null, { value: "L", swatch: null })).rejects.toThrow("egasi");
+    await expect(saveValue(f.sellerA, s.size, null, { value: "L", swatch: null })).rejects.toThrow("ruxsat");
     await expect(saveValue(f.owner, s.size, null, { value: "m", swatch: null })).rejects.toThrow("ro'yxatda bor");
     await moveValue(f.owner, await s.id(s.size, "M"), -1);
     const all = await listAttributes();

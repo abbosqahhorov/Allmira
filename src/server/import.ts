@@ -13,8 +13,8 @@ import { UserError } from "@/lib/errors";
 import { normalizeSearch, slugify } from "@/lib/format";
 import { IMPORT_COLUMNS, MAX_IMPORT_ROWS, type ImportCheck, type ImportField, type ImportProblem, type ImportRow } from "@/lib/import";
 import { swatchFor } from "@/lib/swatches";
-import type { Actor } from "./actor";
-import { isUniqueViolation, requireOwner, setActor } from "./products";
+import { need, type Actor } from "./actor";
+import { isUniqueViolation, setActor } from "./products";
 import { audit } from "./staff-auth";
 import { receiveStock } from "./stock";
 
@@ -209,13 +209,13 @@ async function plan(ex: Executor, rows: ImportRow[], acceptNew: boolean) {
 }
 
 export async function checkImport(actor: Actor, rows: ImportRow[], acceptNew: boolean): Promise<ImportCheck> {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   return (await plan(db, rowsSchema.parse(rows) as ImportRow[], acceptNew)).check;
 }
 
 /** Tayyor tovarlarni qoralama qilib ochadi. Qaytgan qiymat: qo'shilgan tovarlar soni */
 export async function importProducts(actor: Actor, input: { rows: ImportRow[]; acceptNew: boolean; storeId: number | null }) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const rows = rowsSchema.parse(input.rows) as ImportRow[];
   try {
     return await db.transaction(async (tx) => {

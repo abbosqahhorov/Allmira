@@ -3,7 +3,8 @@ import { Shell, type NavGroup } from "@/components/admin/shell";
 import { KeepStaffPush } from "@/components/admin/staff-push";
 import type { IconName } from "@/components/icon";
 import { STAFF_ROLE, type StaffRole } from "@/lib/format";
-import { isManager } from "@/server/actor";
+import { canOpen } from "@/lib/rights";
+import { can, isManager } from "@/server/actor";
 import { countByStatus } from "@/server/admin-orders";
 import { getAttention } from "@/server/attention";
 import { countRequested } from "@/server/exchanges";
@@ -11,32 +12,28 @@ import { countInquiries, totalInquiries } from "@/server/inquiries";
 import { requireStaff } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
-const ALL: StaffRole[] = ["owner", "operator", "seller", "courier"];
-const WORKS: StaffRole[] = ["owner", "operator", "seller"];
-const MANAGERS: StaffRole[] = ["owner", "operator"];
-const OWNER: StaffRole[] = ["owner"];
-
-const NAV: [string, [string, IconName, string, StaffRole[]][]][] = [
+/** Kimga ko'rinishi src/lib/rights.ts dagi PAGE_RIGHT da */
+const NAV: [string, [string, IconName, string][]][] = [
   ["Kunlik ish", [
-    ["", "home", "Kunlik holat", ALL], ["/buyurtmalar", "bag", "Buyurtmalar", ALL], ["/yetkazish", "truck", "Yetkazish", MANAGERS],
-    ["/kassa", "wallet", "Kuryerlardagi pul", WORKS], ["/almashtirish", "exchange", "Almashtirish", WORKS],
+    ["", "home", "Kunlik holat"], ["/buyurtmalar", "bag", "Buyurtmalar"], ["/yetkazish", "truck", "Yetkazish"],
+    ["/kassa", "wallet", "Kuryerlardagi pul"], ["/almashtirish", "exchange", "Almashtirish"],
   ]],
   ["Tovar va qoldiq", [
-    ["/tovarlar", "tag", "Tovarlar", OWNER], ["/kirim", "receive", "Kirimlar", OWNER], ["/qoldiq", "box", "Qoldiq", WORKS],
-    ["/kochirish", "list", "Ko'chirish", WORKS], ["/sanoq", "check", "Inventarizatsiya", WORKS], ["/kategoriyalar", "grid", "Kategoriyalar", OWNER],
+    ["/tovarlar", "tag", "Tovarlar"], ["/kirim", "receive", "Kirimlar"], ["/qoldiq", "box", "Qoldiq"],
+    ["/kochirish", "list", "Ko'chirish"], ["/sanoq", "check", "Inventarizatsiya"], ["/kategoriyalar", "grid", "Kategoriyalar"],
   ]],
-  ["Mijozlar", [["/mijozlar", "users", "Mijozlar", MANAGERS], ["/murojaatlar", "message", "Murojaatlar", MANAGERS]]],
+  ["Mijozlar", [["/mijozlar", "users", "Mijozlar"], ["/murojaatlar", "message", "Murojaatlar"]]],
   ["Savdo", [
-    ["/toplamlar", "grid", "To'plamlar", OWNER], ["/chegirmalar", "tag", "Chegirmalar", OWNER],
-    ["/reklama", "megaphone", "Reklama", OWNER], ["/hisobot", "chart", "Hisobot", OWNER], ["/tashriflar", "users", "Saytga tashriflar", OWNER],
+    ["/toplamlar", "grid", "To'plamlar"], ["/chegirmalar", "tag", "Chegirmalar"], ["/promo", "tag", "Promo-kodlar"], ["/bonus", "gift", "Bonus va eslatma"],
+    ["/reklama", "megaphone", "Reklama"], ["/hisobot", "chart", "Hisobot"], ["/tashriflar", "users", "Saytga tashriflar"],
   ]],
   ["Sayt bezagi", [
-    ["/korinish", "sliders", "Sayt ko'rinishi", OWNER], ["/matnlar", "message", "Sayt matnlari", OWNER], ["/tarjimalar", "message", "Tarjimalar", OWNER], ["/bannerlar", "image", "Bannerlar", OWNER], ["/obrazlar", "heart", "Obrazlar", OWNER],
-    ["/topilish", "search", "Google va AI", OWNER],
+    ["/korinish", "sliders", "Sayt ko'rinishi"], ["/matnlar", "message", "Sayt matnlari"], ["/tarjimalar", "message", "Tarjimalar"], ["/bannerlar", "image", "Bannerlar"], ["/obrazlar", "heart", "Obrazlar"],
+    ["/topilish", "search", "Google va AI"],
   ]],
   ["Sozlamalar", [
-    ["/dokonlar", "store", "Do'konlar", OWNER], ["/xodimlar", "user", "Xodimlar", OWNER], ["/hududlar", "truck", "Yetkazish hududlari", OWNER],
-    ["/tarix", "clock", "O'zgarishlar tarixi", OWNER], ["/zaxira", "box", "Zaxira nusxa", OWNER], ["/sozlamalar", "sliders", "Sozlamalar", OWNER], ["/profil", "user", "Profil", ALL],
+    ["/dokonlar", "store", "Do'konlar"], ["/xodimlar", "user", "Xodimlar"], ["/hududlar", "truck", "Yetkazish hududlari"],
+    ["/tarix", "clock", "O'zgarishlar tarixi"], ["/zaxira", "box", "Zaxira nusxa"], ["/sozlamalar", "sliders", "Sozlamalar"], ["/profil", "user", "Profil"],
   ]],
 ];
 /** Telefonda pastda turadigan bo'limlar */
@@ -49,20 +46,19 @@ const DOCK: Record<StaffRole, string[]> = {
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const actor = await requireStaff();
-  const works = actor.role !== "courier";
   const [counts, requested, waiting, attention] = await Promise.all([
-    countByStatus(actor), works ? countRequested(actor) : 0, isManager(actor) ? countInquiries().then(totalInquiries) : 0, getAttention(actor),
+    countByStatus(actor), can(actor, "almashtirish") ? countRequested(actor) : 0, can(actor, "murojaatlar") ? countInquiries().then(totalInquiries) : 0, getAttention(actor),
   ]);
   const t = await getT();
   const badges: Record<string, number | undefined> = { "/buyurtmalar": counts.new, "/almashtirish": requested, "/murojaatlar": waiting };
   const groups: NavGroup[] = NAV
     .map(([title, links]) => ({
       title: t.say(title),
-      links: links.filter(([, , , roles]) => roles.includes(actor.role)).map(([href, icon, name]) => ({ href: `/boshqaruv${href}`, icon, name: t.say(name), badge: badges[href] })),
+      links: links.filter(([href]) => canOpen(actor, href)).map(([href, icon, name]) => ({ href: `/boshqaruv${href}`, icon, name: t.say(name), badge: badges[href] })),
     }))
     .filter((g) => g.links.length);
   return (
-    <Shell groups={groups} bottom={DOCK[actor.role].map((h) => `/boshqaruv${h}`)} user={{ name: actor.fullName, role: t.say(STAFF_ROLE[actor.role]) }} alerts={attention.length} search={isManager(actor)}>
+    <Shell groups={groups} bottom={DOCK[actor.role].filter((h) => canOpen(actor, h)).map((h) => `/boshqaruv${h}`)} user={{ name: actor.fullName, role: t.say(STAFF_ROLE[actor.role]) }} alerts={attention.length} search={isManager(actor)}>
       <KeepStaffPush />
       {children}
     </Shell>

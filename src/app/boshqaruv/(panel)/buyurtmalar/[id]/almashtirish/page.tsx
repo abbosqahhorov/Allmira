@@ -5,7 +5,7 @@ import { getOrderForStaff } from "@/server/admin-orders";
 import { getStores } from "@/server/catalog";
 import { getExchangeOptions } from "@/server/exchanges";
 import { canSeeOrder } from "@/server/orders";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { openExchange } from "../../../../stock-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -13,7 +13,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Almashtiri
 
 export default async function NewExchangePage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("almashtirish");
   const id = Number((await params).id);
   const data = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getOrderForStaff(id) : null;
   if (!data || !canSeeOrder(actor, data.order)) notFound();

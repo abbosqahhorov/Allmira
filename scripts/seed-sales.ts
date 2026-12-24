@@ -9,6 +9,7 @@ import { and, asc, eq, inArray, like } from "drizzle-orm";
 import { db } from "../src/db";
 import * as t from "../src/db/schema";
 import { addDays, tashkentDay } from "../src/lib/format";
+import { REGIONS } from "../src/lib/regions";
 import { acceptCash, listCourierCash } from "../src/server/cash";
 import { assignCourier, changeStatus, deliveryPrice, placeOrder, quoteCart } from "../src/server/orders";
 
@@ -16,6 +17,8 @@ if (process.argv.includes("--sinov") && process.env.NAMUNA !== "1") process.exit
 
 const PHONE = "+9989000000";
 const PEOPLE = ["Dilfuza", "Sevara", "Nodira", "Kamola", "Umida", "Madina", "Zarina", "Gulnora", "Shahnoza", "Feruza", "Aziza", "Laylo"];
+/** Hudud bitta tumanga bog'lanmagan bo'lsa, namuna buyurtmalar shu joylarga tarqaladi */
+const AWAY = ["Toshkent shahri", "Samarqand viloyati", "Toshkent shahri", "Farg'ona viloyati"];
 /** Necha kun oldin, tovarlar, oxirgi holat. "do'kon": o'zi olib ketgan */
 type Plan = [daysAgo: number, slugs: string[], end: "delivered" | "failed" | "in_transit" | "picked" | "confirmed" | "new", pickup?: boolean];
 const PLAN: Plan[] = [
@@ -36,6 +39,10 @@ async function main() {
   const people = await db.select().from(t.staff).where(eq(t.staff.isActive, true)).orderBy(asc(t.staff.id));
   const owner = people.find((p) => p.role === "owner"), courier = people.find((p) => p.role === "courier" && p.fullName.startsWith("Namuna"));
   const [zone] = await db.select().from(t.deliveryZones).where(eq(t.deliveryZones.isActive, true)).orderBy(asc(t.deliveryZones.sort)).limit(1);
+  const place = (n: number) => {
+    const region = zone!.region || AWAY[n % AWAY.length]!, districts = REGIONS[region]!;
+    return { region, district: zone!.district || districts[n % districts.length]! };
+  };
   if (done || !owner || !courier || !zone) return;
 
   const slugs = [...new Set(PLAN.flatMap(([, list]) => list))];
@@ -70,7 +77,7 @@ async function main() {
     const phone = `${PHONE}${String(1 + (n % PEOPLE.length)).padStart(2, "0")}`;
     const { id } = await placeOrder({
       checkoutKey: randomUUID(), items: pickup ? items.slice(0, 1) : items, name: PEOPLE[n % PEOPLE.length]!, phone, comment: "Namuna buyurtma",
-      deliveryType: pickup ? "pickup" : "delivery", zoneId: pickup ? null : zone.id, address: pickup ? "" : "Namuna ko'chasi, 1-uy", landmark: "",
+      deliveryType: pickup ? "pickup" : "delivery", zoneId: pickup ? null : zone.id, address: pickup ? "" : "Namuna ko'chasi, 1-uy", landmark: "", ...(pickup ? {} : place(n)),
       deliveryDate: pickup ? null : addDays(tashkentDay(), zone.daysMin), storeId: pickup ? storeId : null,
       paymentMethod: n % 3 === 2 ? "card" : "cash", giftWrap: false, expectedTotal: total + (pickup ? 0 : deliveryPrice(zone, total)),
     }, { ip: "namuna", staffId: owner.id, source: n % 4 === 1 ? "phone" : "site", adCode: ad && n % 5 === 0 ? ad.code : null });

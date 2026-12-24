@@ -1,6 +1,6 @@
 import { ActionForm } from "@/components/admin/form";
 import { getStores } from "@/server/catalog";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { updateStore } from "../../inquiry-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -8,7 +8,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Do'konlar"
 
 export default async function StoresPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("dokonlar");
   const stores = await getStores();
   return (
     <>

@@ -6,8 +6,8 @@ import {
 } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { changed, withChanges } from "./changes";
-import type { Actor } from "./actor";
-import { getVariantAxes, requireOwner, setActor } from "./products";
+import { need, type Actor } from "./actor";
+import { getVariantAxes, setActor } from "./products";
 import { audit } from "./staff-auth";
 import { variantLabel } from "./variants";
 
@@ -20,7 +20,7 @@ const variantsSchema = z.object({
 
 /** Belgilangan rang va razmerlarning tovarda yo'q juftliklarini ochadi. Nechta ochilganini qaytaradi */
 export async function addVariants(actor: Actor, productId: number, raw: z.input<typeof variantsSchema>) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const input = variantsSchema.parse(raw);
   return db.transaction(async (tx) => {
     // Qulf: ikki marta bosilsa ham, bir xil variant ikkitalashmaydi
@@ -69,7 +69,7 @@ export async function addVariants(actor: Actor, productId: number, raw: z.input<
 
 /** Yashirilgan razmer saytda va kirimda chiqmaydi, eski buyurtmalarda qoladi */
 export async function setVariantActive(actor: Actor, productId: number, variantId: number, isActive: boolean) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   await db.transaction(async (tx) => {
     const own = await tx.select({ id: productVariants.id, isActive: productVariants.isActive, name: sql<string>`${products.name} || ', ' || ${variantLabel}` }).from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))
@@ -125,7 +125,7 @@ const detailsSchema = z.object({
 });
 
 export async function saveDetails(actor: Actor, productId: number, raw: z.input<typeof detailsSchema>) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const input = detailsSchema.parse(raw);
   const [product] = await db.select().from(products).where(eq(products.id, productId));
   if (!product) throw new UserError("Tovar topilmadi");
@@ -157,7 +157,7 @@ export async function saveDetails(actor: Actor, productId: number, raw: z.input<
 // ---------------------------------------------------------------- Birga olsangiz
 
 export async function changeCompanion(actor: Actor, productId: number, companionId: number, add: boolean) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const pair = and(eq(productCompanions.productId, productId), eq(productCompanions.companionId, companionId));
   if (!add) return void await db.delete(productCompanions).where(pair);
   if (companionId === productId) throw new UserError("Boshqa tovarni tanlang");

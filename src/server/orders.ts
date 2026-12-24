@@ -10,9 +10,13 @@ import { UserError } from "@/lib/errors";
 import {
   addDays, formatSom, lineTotal, normalizePhone, ORDER_STATUS, tashkentDay, type OrderStatus,
 } from "@/lib/format";
-import { isManager, type Actor } from "./actor";
+import { bonusLimit, splitOffers } from "@/lib/offers";
+import { isPlace, placeOf } from "@/lib/regions";
+import { can, isManager, need, type Actor } from "./actor";
+import { bonusBalance, earnBonus, getBonusRules, returnBonus, takeBonus } from "./bonus";
 import { recordEvent, withinLimit } from "./limits";
 import { currentPrice } from "./pricing";
+import { findPromo } from "./promo";
 import { releaseStock, reserveStock, sellReserved } from "./stock";
 
 // ---------------------------------------------------------------- Savat
@@ -121,11 +125,16 @@ export const checkoutSchema = z
     zoneId: z.number().int().nullable(),
     address: z.string().trim().max(300),
     landmark: z.string().trim().max(200),
+    /** Hudud bir nechta viloyat yoki tumanni qamrasa, xaridor tanlagani */
+    region: z.string().max(60).default(""),
+    district: z.string().max(60).default(""),
     deliveryDate: z.iso.date().nullable(),
     storeId: z.number().int().nullable(),
     paymentMethod: z.enum(["cash", "card"]),
     giftWrap: z.boolean(),
     comment: z.string().trim().max(1000),
+    promoCode: z.string().trim().max(40).default(""),
+    useBonus: z.boolean().default(false),
     /** Mijoz ekranda ko'rgan jami. Bazadagidan farq qilsa, avval mijozga ko'rsatiladi */
     expectedTotal: z.number().int(),
   })
@@ -160,7 +169,7 @@ function allocate(cart: CartLine[], storeIds: number[]) {
 
 export async function placeOrder(
   raw: z.input<typeof checkoutSchema>,
-  context: { ip: string; adCode?: string | null; source?: "site" | "app" | "phone"; /** Telefonda buyurtma olgan operator */ staffId?: number },
+  context: { ip: string; adCode?: string | null; source?: "site" | "app" | "phone"; /** Telefonda buyurtma olgan operator */ staffId?: number; /** Kabinetiga kirgan xaridor. Bonusni faqat u yoki operator sarflaydi */ customerId?: number | null },
 ) {
   const input = checkoutSchema.parse(raw);
   if (!input.items.length) throw new UserError("Savat bo'sh");
@@ -202,6 +211,7 @@ export async function placeOrder(
 
     const itemsTotal = cart.reduce((sum, l) => sum + l.lineTotal, 0);
     let delivery = 0;
+    let place = { region: "", district: "" };
     if (input.deliveryType === "delivery") {
       const [zone] = await tx
         .select()
@@ -213,10 +223,9 @@ export async function placeOrder(
         throw new UserError("Yetkazish kunini qaytadan tanlang");
       }
       delivery = deliveryPrice(zone, itemsTotal);
-    }
-    const total = itemsTotal + delivery;
-    if (total !== input.expectedTotal) {
-      throw new UserError(`Narx o'zgardi, yangi jami ${formatSom(total)}. Tekshirib, qaytadan tasdiqlang`);
+      place = placeOf(zone, input);
+      // Hududning o'zida viloyat yozilmagan bo'lsa ham, xaridor tanlagan bo'lishi shart
+      if (!isPlace(place)) throw new UserError("Viloyat va tumanni tanlang");
     }
 
     const [customer] = await tx
@@ -227,6 +236,20 @@ export async function placeOrder(
         set: { name: sql`case when ${customers.name} = '' then excluded.name else ${customers.name} end` },
       })
       .returning({ id: customers.id });
+
+    // Promo-kod avval, bonus undan qolganiga: ikkalasi birga ham ishlaydi
+    const found = input.promoCode ? await findPromo(tx, input.promoCode, cart, customer!.id, true) : null;
+    const promoTotal = found?.discount ?? 0;
+    let bonus = 0;
+    if (input.useBonus) {
+      if (!context.staffId && context.customerId !== customer!.id) throw new UserError("Bonus faqat kabinetingizga ulangan raqamga berilgan buyurtmada ishlaydi");
+      bonus = bonusLimit(await getBonusRules(tx), itemsTotal - promoTotal, await bonusBalance(customer!.id, tx));
+    }
+    const total = itemsTotal - promoTotal - bonus + delivery;
+    if (total !== input.expectedTotal) {
+      throw new UserError(`Narx o'zgardi, yangi jami ${formatSom(total)}. Tekshirib, qaytadan tasdiqlang`);
+    }
+    const off = splitOffers(cart, found?.promo ?? null, promoTotal, bonus);
 
     const [ad] = context.adCode
       ? await tx.select({ id: adLinks.id }).from(adLinks).where(eq(adLinks.code, context.adCode))
@@ -245,10 +268,14 @@ export async function placeOrder(
         zoneId: isDelivery ? input.zoneId : null,
         address: isDelivery ? input.address : "",
         landmark: isDelivery ? input.landmark : "",
+        ...place,
         deliveryDate: isDelivery ? input.deliveryDate : null,
         storeId: mainStoreId,
         itemsTotal,
         deliveryPrice: delivery,
+        promoId: found?.promo.id ?? null,
+        promoDiscount: promoTotal,
+        bonusUsed: bonus,
         total,
         paymentMethod: input.paymentMethod,
         giftWrap: input.giftWrap,
@@ -258,7 +285,7 @@ export async function placeOrder(
       .returning({ id: orders.id, token: orders.token });
 
     await tx.insert(orderItems).values(
-      allocated.map(({ line, storeId }) => ({
+      allocated.map(({ line, storeId }, i) => ({
         orderId: order!.id,
         variantId: line.variantId,
         storeId,
@@ -269,8 +296,12 @@ export async function placeOrder(
         regularPrice: line.regularPrice,
         price: line.price,
         lineTotal: line.lineTotal,
+        ...off[i]!,
       })),
     );
+    if (await takeBonus(tx, "spend", bonus, { customerId: customer!.id, orderId: order!.id, staffId: context.staffId }) !== bonus) {
+      throw new UserError("Bonusingiz o'zgardi. Tekshirib, qaytadan tasdiqlang");
+    }
     await reserveItems(tx, allocated.map(({ line, storeId }) => ({ variantId: line.variantId, qty: line.qty, storeId })));
     await tx.insert(orderEvents).values({ orderId: order!.id, status: "new", staffId: context.staffId ?? null });
     await tx.insert(payments).values({ orderId: order!.id, method: input.paymentMethod, amount: total });
@@ -320,6 +351,7 @@ export function canSeeOrder(actor: Actor, order: Pick<OrderRow, "storeId" | "cou
 
 export function canChangeStatus(actor: Actor, order: OrderRow, to: OrderStatus) {
   if (!canSeeOrder(actor, order) || !nextStatuses(order).includes(to)) return false;
+  if (to === "cancelled") return can(actor, "buyurtma_bekor");
   if (isManager(actor)) return true;
   if (actor.role === "courier") return to === "delivered" || to === "failed";
   return to === "picked" || to === "ready" || (to === "delivered" && order.deliveryType === "pickup");
@@ -355,6 +387,7 @@ export async function changeStatus(
       // Tovar hali kuryerda: do'kon qabul qilgandan keyin bo'shaydi
       if (order.status === "failed") patch.returnPending = true;
       else await releaseItems(tx, items);
+      await returnBonus(tx, order);
       await tx.update(payments).set({ status: "failed" }).where(and(eq(payments.orderId, orderId), eq(payments.status, "pending")));
     }
     if (to === "delivered") {
@@ -373,6 +406,7 @@ export async function changeStatus(
         .set({ status: "paid", paidAt: new Date(), receivedBy: (order.deliveryType === "delivery" && order.courierId) || actor.id, ...(extra.paidWith && { method: extra.paidWith }) })
         .where(and(eq(payments.orderId, orderId), eq(payments.status, "pending")));
       if (extra.paidWith) patch.paymentMethod = extra.paidWith;
+      await earnBonus(tx, order);
     }
 
     await tx.update(orders).set({ ...patch, status: to, statusAt: new Date() }).where(eq(orders.id, orderId));
@@ -394,12 +428,8 @@ export async function acceptReturn(actor: Actor, orderId: number) {
   });
 }
 
-function requireManager(actor: Actor) {
-  if (!isManager(actor)) throw new UserError("Bunga ruxsatingiz yo'q");
-}
-
 export async function assignCourier(actor: Actor, orderId: number, courierId: number) {
-  requireManager(actor);
+  need(actor, "buyurtma_kuryer");
   await db.transaction(async (tx) => {
     const { order } = await lockOrder(tx, orderId, actor);
     if (order.deliveryType !== "delivery" || !["new", "confirmed", "picked", "failed"].includes(order.status)) {
@@ -417,7 +447,7 @@ export async function assignCourier(actor: Actor, orderId: number, courierId: nu
 
 /** Buyurtmani boshqa do'kondan yig'ish. Yangi do'konda hammasi bo'lishi shart */
 export async function moveToStore(actor: Actor, orderId: number, storeId: number) {
-  requireManager(actor);
+  need(actor, "buyurtma_kuryer");
   await db.transaction(async (tx) => {
     const { order, items } = await lockOrder(tx, orderId, actor);
     if (order.status !== "new" && order.status !== "confirmed") throw new UserError("Yig'ilgan buyurtma do'konini o'zgartirib bo'lmaydi");

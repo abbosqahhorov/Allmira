@@ -7,7 +7,7 @@ import {
 import { UserError } from "@/lib/errors";
 import { slugify } from "@/lib/format";
 import { changed, withChanges, type Change } from "./changes";
-import type { Actor } from "./actor";
+import { need, type Actor } from "./actor";
 import { audit } from "./staff-auth";
 import { variantLabel } from "./variants";
 
@@ -57,7 +57,7 @@ export const newProductSchema = z.object({
 });
 
 export async function createProduct(actor: Actor, raw: z.input<typeof newProductSchema>) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const input = newProductSchema.parse(raw);
   const axes = await getVariantAxes(input.categoryId);
   const chosen = axes.map((axis) => {
@@ -106,7 +106,7 @@ function sameForAll(list: { change: Change; label: string }[], total: number): C
 }
 
 export async function updateProduct(actor: Actor, productId: number, raw: z.input<typeof productEditSchema>) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const input = productEditSchema.parse(raw);
   try {
     await db.transaction(async (tx) => {
@@ -117,6 +117,8 @@ export async function updateProduct(actor: Actor, productId: number, raw: z.inpu
       await tx.update(products).set({ name: input.name, description: input.description }).where(eq(products.id, productId));
       for (const { id, ...patch } of input.variants) {
         // Yangi chegirma eski chegirma muddatini meros qilib olmaydi
+        const own = old.find((v) => v.id === id);
+        if (own && (own.price !== patch.price || own.salePrice !== patch.salePrice)) need(actor, "narx");
         const keep = sql`${productVariants.salePrice} is not distinct from ${patch.salePrice}`;
         await tx.update(productVariants).set({
           ...patch,
@@ -145,7 +147,7 @@ export function isUniqueViolation(error: unknown): boolean {
 }
 
 export async function setProductStatus(actor: Actor, productId: number, status: "active" | "hidden") {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   await db.transaction(async (tx) => {
     if (status === "active") {
       const [photos] = await tx.select({ n: count() }).from(productMedia).where(eq(productMedia.productId, productId));

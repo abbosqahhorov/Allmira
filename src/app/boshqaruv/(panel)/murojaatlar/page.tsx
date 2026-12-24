@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/admin/form";
 import { Stars } from "@/components/shop/stars";
 import { formatPhone } from "@/lib/format";
 import { countInquiries, listMessages, listQuestions, listRestock, listReviews } from "@/server/inquiries";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { closeInquiry, decideReview, replyQuestion } from "../../inquiry-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -110,7 +110,7 @@ const TABS = [
 
 export default async function InquiriesPage({ searchParams }: { searchParams: Promise<{ tur?: string }> }) {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator");
+  const actor = await requireRight("murojaatlar");
   const { tur } = await searchParams;
   const counts = await countInquiries();
   const [id, , , List] = TABS.find((x) => x[0] === tur) ?? TABS[0];

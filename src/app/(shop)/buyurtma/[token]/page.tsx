@@ -106,7 +106,9 @@ export default async function OrderPage({ params, searchParams }: Props) {
         <dl className="facts">
           {order.deliveryType === "pickup"
             ? <div><dt>{t("Do'kondan olish")}</dt><dd>{tr(store.name)}{store.address && `, ${tr(store.address)}`}</dd></div>
-            : <div><dt>{t("Yetkazish")}</dt><dd>{order.address}{order.deliveryDate && <><br />{t.day(order.deliveryDate)}</>}</dd></div>}
+            : <div><dt>{t("Yetkazish")}</dt><dd>{[order.region, order.district, order.address].filter(Boolean).join(", ")}{order.deliveryDate && <><br />{t.day(order.deliveryDate)}</>}</dd></div>}
+          {order.promoDiscount > 0 && <div><dt>{t("Promo-kod")}</dt><dd>−{t.som(order.promoDiscount)}</dd></div>}
+          {order.bonusUsed > 0 && <div><dt>{t("Bonusdan")}</dt><dd>−{t.som(order.bonusUsed)}</dd></div>}
           <div><dt>{t("Yetkazish narxi")}</dt><dd>{order.deliveryPrice ? t.som(order.deliveryPrice) : t("Bepul")}</dd></div>
           <div><dt>{t("To'lov")}</dt><dd>{t(PAYMENT_METHOD[order.paymentMethod])}</dd></div>
           {order.giftWrap && <div><dt>{t("Sovg'a")}</dt><dd>{t("O'rab beriladi")}</dd></div>}
@@ -123,6 +125,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
           {exchange.priceDifference !== 0 && exchange.status !== "rejected" && (
             <p>{exchange.priceDifference > 0 ? t("Qo'shimcha to'lov") : t("Sizga qaytadi")}: <b>{t.som(Math.abs(exchange.priceDifference))}</b></p>
           )}
+          {exchange.bonusBack > 0 && exchange.status !== "rejected" && <p>{t("Bonusingizga qaytadi")}: <b>{t.som(exchange.bonusBack)}</b></p>}
           {(exchange.status === "requested" || exchange.status === "approved") && <CancelExchange action={cancelExchange.bind(null, token, exchange.id)} />}
         </section>
       ))}

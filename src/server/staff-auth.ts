@@ -93,7 +93,7 @@ export async function openFor(staffId: number, context: Visit, note?: string) {
 /** Xodim har so'rovda bazadan tekshiriladi: ishdan ketgan odamning kirishi darhol yopiladi */
 export async function findSession(token: string): Promise<Actor | null> {
   const [row] = await db
-    .select({ id: staff.id, fullName: staff.fullName, role: staff.role, storeId: staff.storeId, lang: staff.lang })
+    .select({ id: staff.id, fullName: staff.fullName, role: staff.role, storeId: staff.storeId, lang: staff.lang, rights: staff.rights })
     .from(staffSessions)
     .innerJoin(staff, eq(staff.id, staffSessions.staffId))
     .where(and(

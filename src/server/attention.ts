@@ -4,8 +4,9 @@ import { db } from "@/db";
 import { inquiries, orders, productQuestions, products, productVariants, reviews, stock, stockCounts, stores, transferItems, transfers } from "@/db/schema";
 import type { IconName } from "@/components/icon";
 import { formatAgo, formatSom } from "@/lib/format";
+import { canOpen } from "@/lib/rights";
 import { countFailedSignIns } from "./activity";
-import { isManager, type Actor } from "./actor";
+import { can, isManager, type Actor } from "./actor";
 import { isLate, visibleTo } from "./admin-orders";
 import { backupProblem } from "./backup";
 import { listCourierCash } from "./cash";
@@ -37,7 +38,11 @@ export const stockLevels = () =>
 const n = async (query: PromiseLike<{ n: number }[]>) => (await query)[0]?.n ?? 0;
 
 /** Bosh oynadagi "E'tibor bering" va bildirishnomalar sahifasi */
-export const getAttention = cache(async (actor: Actor): Promise<Attention[]> => {
+export const getAttention = cache(async (actor: Actor): Promise<Attention[]> =>
+  // Ocholmaydigan bo'limi haqida xabar ham kerak emas
+  (await collect(actor)).filter((a) => canOpen(actor, a.href.replace("/boshqaruv", "").match(/^\/\w+/)?.[0] ?? "")));
+
+async function collect(actor: Actor): Promise<Attention[]> {
   const list: Attention[] = [];
   const late = await db
     .select({ id: orders.id, at: orders.createdAt, name: orders.customerName })
@@ -78,7 +83,7 @@ export const getAttention = cache(async (actor: Actor): Promise<Attention[]> => 
   if (pending) list.push({ icon: "heart", href: "/boshqaruv/murojaatlar?tur=sharhlar", title: `${pending} ta yangi sharh`, text: "Tekshirib, saytga chiqaring" });
   if (messages) list.push({ icon: "message", href: "/boshqaruv/murojaatlar?tur=xabarlar", title: `${messages} ta xabar`, text: "Aloqa va ish arizalari" });
   for (const m of missing) list.push({ icon: "list", href: "/boshqaruv/kochirish", title: `№ ${m.id} ko'chirishda farq bor`, text: `${m.n} ta kam kelgan`, urgent: true });
-  if (actor.role === "owner") for (const c of counts) list.push({ icon: "check", href: `/boshqaruv/sanoq/${c.id}`, title: "Sanoqni tasdiqlash kerak", text: c.store });
+  if (can(actor, "sanoq_tasdiq")) for (const c of counts) list.push({ icon: "check", href: `/boshqaruv/sanoq/${c.id}`, title: "Sanoqni tasdiqlash kerak", text: c.store });
   const wrong = actor.role === "owner" ? await countFailedSignIns() : 0;
   if (wrong >= 5) list.push({ icon: "user", href: "/boshqaruv/tarix?bolim=kirishlar", title: `${wrong} marta xato parol bilan kirishga urinilgan`, text: "Oxirgi bir kun ichida. Xodimlardan so'rab ko'ring", urgent: true });
   const money = cash.reduce((sum, c) => sum + Math.max(0, c.owes), 0);
@@ -86,4 +91,4 @@ export const getAttention = cache(async (actor: Actor): Promise<Attention[]> => 
   const out = levels.filter((v) => v.free <= 0).length, low = levels.filter((v) => v.free > 0 && v.free <= LOW_STOCK).length;
   if (out || low) list.push({ icon: "box", href: `/boshqaruv/qoldiq?tur=${out ? "yoq" : "kam"}`, title: `${out} ta razmer tugagan`, text: `Yana ${low} tasi tugayapti` });
   return list;
-});
+}

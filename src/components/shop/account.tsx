@@ -19,6 +19,7 @@ const MENU: [string, IconName, UiKey][] = [
   ["/kabinet", "user", "Kabinet"],
   ["/kabinet/buyurtmalar", "bag", "Buyurtmalarim"],
   ["/kabinet/xabarlar", "bell", "Xabarlar"],
+  ["/kabinet/bonus", "wallet", "Bonusim"],
   ["/sevimlilar", "heart", "Sevimlilar"],
   ["/kabinet/razmerlarim", "ruler", "Razmerlarim"],
   ["/kabinet/manzillar", "store", "Manzillarim"],
@@ -83,7 +84,7 @@ function useOrders() {
 }
 const FINISHED = ["delivered", "cancelled"];
 
-export function AccountHome({ prefs, customer, canSignIn }: { prefs: Prefs; customer: Account | null; canSignIn: boolean }) {
+export function AccountHome({ prefs, customer, canSignIn, bonus }: { bonus: number; prefs: Prefs; customer: Account | null; canSignIn: boolean }) {
   const t = useT();
   const profile = useProfile() ?? customer;
   const { orders } = useOrders();
@@ -94,6 +95,7 @@ export function AccountHome({ prefs, customer, canSignIn }: { prefs: Prefs; cust
   const tiles: [string, IconName, string, string][] = [
     ["/kabinet/buyurtmalar", "bag", t("Buyurtmalarim"), orders?.length ? t("{n} ta", { n: orders.length }) : t("Hali yo'q")],
     ["/kabinet/xabarlar", "bell", t("Xabarlar"), unread ? t("{n} ta yangi", { n: unread }) : t("Buyurtma va narx yangiliklari")],
+    ["/kabinet/bonus", "wallet", t("Bonusim"), bonus ? t("{n} bonus", { n: bonus.toLocaleString("ru-RU") }) : t("Har xariddan yig'iladi")],
     ["/sevimlilar", "heart", t("Sevimlilar"), favorites ? t("{n} ta tovar", { n: favorites }) : t("Hali bo'sh")],
     ["/kabinet/razmerlarim", "ruler", t("Razmerlarim"), [prefs.adult && t("Men {adult}", { adult: prefs.adult }), prefs.child && t("bolam {child}", { child: prefs.child })].filter(Boolean).join(", ") || t("Belgilanmagan")],
     ["/kabinet/manzillar", "store", t("Manzillarim"), addresses ? t("{n} ta manzil", { n: addresses }) : t("Hali yo'q")],

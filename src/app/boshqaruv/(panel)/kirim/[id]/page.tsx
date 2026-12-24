@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatNumber, lineTotal } from "@/lib/format";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getReceipt } from "@/server/suppliers";
 import { getT } from "@/server/staff-i18n";
 
@@ -10,7 +10,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Kirim") })
 
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("kirim");
   const id = Number((await params).id);
   const receipt = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getReceipt(id) : null;
   if (!receipt) notFound();

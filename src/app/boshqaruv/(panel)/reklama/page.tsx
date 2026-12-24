@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/admin/form";
 import { AD_PARAM } from "@/lib/ads";
 import { formatNumber } from "@/lib/format";
 import { listAds } from "@/server/marketing";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { addAd, editAd } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -12,7 +12,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Reklama ha
 
 export default async function AdsPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("reklama");
   const ads = await listAds();
   const sum = (pick: (a: (typeof ads)[number]) => number) => ads.reduce((n, a) => n + pick(a), 0);
   const spend = sum((a) => a.ad.spend), revenue = sum((a) => a.revenue);

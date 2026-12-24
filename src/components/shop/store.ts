@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Place } from "@/lib/regions";
 import { tell } from "./tell";
 
 /** Savat va sevimlilar brauzerda turadi. Narx saqlanmaydi, u har safar serverdan olinadi. */
@@ -111,7 +112,13 @@ const addresses = createStore<SavedAddress>("allmira-manzil", (v): v is SavedAdd
 export const useAddresses = addresses.use;
 export const saveAddresses = (list: SavedAddress[]) => addresses.write(list.slice(0, 10));
 
+/** Oxirgi buyurtmadagi viloyat va tuman */
+const NOWHERE: Place = { region: "", district: "" };
+const lastPlace = createStore<Place>("allmira-joy", (v): v is Place => typeof v === "object" && v !== null && "region" in v && "district" in v && isText(v.region) && isText(v.district));
+export const usePlace = () => lastPlace.use()[0] ?? NOWHERE;
+export const savePlace = (value: Place) => lastPlace.write([value]);
+
 /** Umumiy kompyuterda: ism, manzil, buyurtma va sevimlilar shu qurilmadan o'chadi */
 export function forgetMe() {
-  for (const list of [cart, favorites, seen, myOrders, noticesRead, profile, addresses]) list.write([]);
+  for (const list of [cart, favorites, seen, myOrders, noticesRead, profile, addresses, lastPlace]) list.write([]);
 }

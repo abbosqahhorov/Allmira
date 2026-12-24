@@ -3,9 +3,10 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { StockScan } from "@/components/admin/stock-scan";
 import { normalizeSearch } from "@/lib/format";
+import { can } from "@/server/actor";
 import { LOW_STOCK, stockLevels } from "@/server/attention";
 import { getStores } from "@/server/catalog";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { correctStock } from "../../actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -13,7 +14,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Qoldiq") }
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ tur?: string; q?: string }> }) {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("qoldiq");
   const { tur, q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 80) : "";
   const [all, stores] = await Promise.all([stockLevels(), getStores()]);
@@ -24,13 +25,13 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     .filter((v) => !words || normalizeSearch(`${v.name} ${v.label ?? ""} ${v.barcode ?? ""}`).includes(words))
     .sort((a, b) => (tab === "yoq" ? b.waiting - a.waiting : 0));
   const groups = [...Map.groupBy(rows, (r) => r.productId).values()].slice(0, 60);
-  const owner = actor.role === "owner";
+  const fixes = can(actor, "sanoq_tasdiq"), opens = can(actor, "tovar_korish");
   const link = (t: string) => `/boshqaruv/qoldiq?${new URLSearchParams({ ...(t && { tur: t }), ...(query && { q: query }) })}`;
   return (
     <>
       <div className="page-head">
         <h1>{t("Qoldiq")}</h1>
-        <div className="buttons"><Link className="button soft" href="/boshqaruv/kochirish">{t("Ko'chirish")}</Link><Link className="button soft" href="/boshqaruv/sanoq">{t("Sanash")}</Link>{owner && <Link className="button" href="/boshqaruv/kirim/yangi">{t("Kirim qilish")}</Link>}</div>
+        <div className="buttons"><Link className="button soft" href="/boshqaruv/kochirish">{t("Ko'chirish")}</Link><Link className="button soft" href="/boshqaruv/sanoq">{t("Sanash")}</Link>{can(actor, "kirim") && <Link className="button" href="/boshqaruv/kirim/yangi">{t("Kirim qilish")}</Link>}</div>
       </div>
       <nav className="tabs" aria-label={t("Qoldiq turi")}>
         {[["", t("Hammasi"), all.length], ["kam", t("Tugayapti"), low.length], ["yoq", t("Tugagan"), out.length]].map(([id, name, n]) => (
@@ -46,7 +47,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <section key={p.productId} className="panel">
             <div className="stock-head">
               {p.image ? <Image className="thumb" src={p.image} alt="" width={88} height={108} /> : <span className="thumb" />}
-              <div><h2>{owner ? <Link href={`/boshqaruv/tovarlar/${p.productId}`}>{p.name}</Link> : p.name}</h2><span className="muted">{t("Jami {n} ta sotuvda", { n: variants.reduce((n, v) => n + Math.max(0, v.free), 0) })}</span></div>
+              <div><h2>{opens ? <Link href={`/boshqaruv/tovarlar/${p.productId}`}>{p.name}</Link> : p.name}</h2><span className="muted">{t("Jami {n} ta sotuvda", { n: variants.reduce((n, v) => n + Math.max(0, v.free), 0) })}</span></div>
             </div>
             <div className="scroll-x">
               <table className="table flat stock-table">
@@ -62,7 +63,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 </tbody>
               </table>
             </div>
-            {owner && (
+            {fixes && (
               <details>
                 <summary className="link">{t("Sonini qo'lda tuzatish")}</summary>
                 <StockFix variants={variants.map((v) => ({ id: v.id, label: v.label ?? t("Bitta variant"), byStore: v.byStore }))} stores={stores} />

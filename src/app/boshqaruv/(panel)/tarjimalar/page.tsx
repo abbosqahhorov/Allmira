@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { OTHER_LANGS, type OtherLang } from "@/lib/i18n/core";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { countMissing, listPhrases, TEXT_GROUPS, type TextGroup } from "@/server/translations";
 import { changeTranslations } from "../../setup-actions";
 import { getT } from "@/server/staff-i18n";
@@ -13,7 +13,7 @@ const NAMES: Record<OtherLang, string> = { ru: "Ruscha", en: "Inglizcha" };
 
 export default async function TranslationsPage({ searchParams }: { searchParams: Promise<{ qism?: string; hammasi?: string; sahifa?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const query = await searchParams;
   const group: TextGroup = query.qism && Object.hasOwn(TEXT_GROUPS, query.qism) ? (query.qism as TextGroup) : "tovarlar";
   const all = query.hammasi === "1";

@@ -5,7 +5,7 @@ import { UserError } from "@/lib/errors";
 import type { ImportCheck, ImportRow } from "@/lib/import";
 import { checkImport, importProducts, readProductFile } from "@/server/import";
 import { assignBarcodes } from "@/server/labels";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 import { attempt, type FormResult } from "./form-tools";
 
@@ -18,7 +18,7 @@ async function translated(check: ImportCheck): Promise<ImportCheck> {
 type Checked = { rows: ImportRow[]; check: ImportCheck };
 
 export async function checkProductFile(form: FormData): Promise<Partial<Checked> & { error?: string }> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   let checked: Checked | undefined;
   const result = await attempt(async () => {
     const file = form.get("file");
@@ -31,14 +31,14 @@ export async function checkProductFile(form: FormData): Promise<Partial<Checked>
 }
 
 export async function checkProductRows(rows: ImportRow[], acceptNew: boolean): Promise<{ check?: ImportCheck; error?: string }> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   let check: ImportCheck | undefined;
   const result = await attempt(async () => { check = await translated(await checkImport(actor, rows, acceptNew === true)); return "Tekshirildi"; });
   return result?.error ? { error: result.error } : { check };
 }
 
 export async function addProductRows(rows: ImportRow[], acceptNew: boolean, storeId: number): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   const result = await attempt(async () => {
     const added = await importProducts(actor, { rows, acceptNew: acceptNew === true, storeId: Number.isSafeInteger(storeId) && storeId > 0 ? storeId : null });
     return `${added} ta tovar qoralamaga qo'shildi`;
@@ -48,7 +48,7 @@ export async function addProductRows(rows: ImportRow[], acceptNew: boolean, stor
 }
 
 export async function giveBarcodes(productIds: number[], _: FormResult): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   const result = await attempt(async () => `${await assignBarcodes(actor, productIds)} ta kod berildi`);
   revalidatePath("/boshqaruv/tovarlar", "layout");
   return result;

@@ -87,6 +87,9 @@ export async function translateAll(texts: string[]): Promise<Tr> {
   return trFor(lang, new Map([...await loadShort(lang), ...rows.map((r) => [r.source, r.text] as const)]));
 }
 
+/** Sahifadan tashqarida: xaridorga yuboriladigan xabar */
+export const translatorFor = async (lang: Lang): Promise<Tr> => (lang === "uz" ? (text) => text : trFor(lang, await loadShort(lang)));
+
 /** Hamma til tarjimoni: qidiruvda xaridor qaysi tilda yozsa ham topiladi */
 export const translators = cache(() => Promise.all(OTHER_LANGS.map(async (lang) => trFor(lang, await loadShort(lang)))));
 

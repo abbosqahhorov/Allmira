@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { orderItems, orders, productQuestions, products, productVariants, reviews } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { isManager, type Actor } from "./actor";
+import { isManager, need, type Actor } from "./actor";
 import { ownItems } from "./exchanges";
 import { audit } from "./staff-auth";
 
@@ -60,7 +60,7 @@ export async function writeReview(token: string, orderItemId: number, raw: z.inp
 }
 
 export async function moderateReview(actor: Actor, id: number, status: "published" | "hidden", reply: string) {
-  if (!isManager(actor)) throw new UserError("Buni egasi yoki operator qiladi");
+  need(actor, "murojaatlar");
   const changed = await db
     .update(reviews)
     .set({ status, reply: reply.slice(0, 1000) || null, handledBy: actor.id })
@@ -81,7 +81,7 @@ export const getPublicQuestions = (productId: number) =>
     .limit(10);
 
 export async function answerQuestion(actor: Actor, id: number, answer: string, isPublic: boolean) {
-  if (!isManager(actor)) throw new UserError("Buni egasi yoki operator qiladi");
+  need(actor, "murojaatlar");
   if (answer.length < 2) throw new UserError("Javobni yozing");
   const changed = await db
     .update(productQuestions)

@@ -2,6 +2,17 @@ import type { Dictionary } from "./core";
 
 /** Serverdan xaridorga qaytadigan xabarlar. {…} o'rnida har xil son yoki nom keladi */
 export const MESSAGES = {
+  "Viloyat va tumanni tanlang": ["Выберите область и район", "Choose a region and district"],
+  "Bonus faqat kabinetingizga ulangan raqamga berilgan buyurtmada ishlaydi": ["Бонусы работают только в заказе на номер, привязанный к вашему кабинету", "Bonus only works when you order with the phone number linked to your account"],
+  "Bonusingiz o'zgardi. Tekshirib, qaytadan tasdiqlang": ["Ваши бонусы изменились. Проверьте и подтвердите ещё раз", "Your bonus has changed. Please check and confirm again"],
+  "Bunday promo-kod yo'q": ["Такого промокода нет", "This promo code does not exist"],
+  "Promo-kod muddati tugagan": ["Срок промокода истёк", "This promo code has expired"],
+  "Bu promo-kod tugadi": ["Этот промокод закончился", "This promo code has run out"],
+  "Siz bu promo-kodni ishlatib bo'lgansiz": ["Вы уже использовали этот промокод", "You have already used this promo code"],
+  "Bu kod faqat birinchi xarid uchun": ["Этот код только для первой покупки", "This code is for a first order only"],
+  "Bu kod chegirmadagi tovarlarga ishlamaydi": ["Этот код не действует на товары со скидкой", "This code does not work on items already on sale"],
+  "Bu kod {som}dan boshlab ishlaydi": ["Этот код действует от {som}", "This code works from {som}"],
+  "Juda ko'p urinish. Bir soatdan keyin urining": ["Слишком много попыток. Попробуйте через час", "Too many attempts. Try again in an hour"],
   "Saytni yangilayapmiz. Birozdan keyin buyurtma bering, savatingiz saqlanib turibdi": ["Мы обновляем сайт. Оформите заказ чуть позже, корзина сохранена", "We are updating the site. Please order a little later, your cart is saved"],
   "Surat tanlang": ["Выберите фото", "Choose a photo"],
   "Surat juda katta. Boshqasini tanlang": ["Фото слишком большое. Выберите другое", "The photo is too large. Choose another one"],

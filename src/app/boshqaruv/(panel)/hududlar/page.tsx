@@ -1,7 +1,8 @@
 import { ActionForm } from "@/components/admin/form";
+import { ZonePlace } from "@/components/admin/zone-place";
 import { formatNumber } from "@/lib/format";
 import { listZones } from "@/server/marketing";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { editZone } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -13,6 +14,7 @@ const Fields = async ({ zone }: { zone?: Zone }) => {
   return (
     <>
       <label className="field"><span>{t("Hudud nomi")}</span><input name="name" required maxLength={120} defaultValue={zone?.name} placeholder={t("Toshkent, Yakkasaroy")} /></label>
+      <ZonePlace region={zone?.region} district={zone?.district} />
       <div className="two">
         <label className="field"><span>{t("Narxi, so'm (bepul: 0)")}</span><input name="price" inputMode="numeric" required defaultValue={zone && formatNumber(zone.price)} /></label>
         <label className="field"><span>{t("Necha so'mdan bepul (ixtiyoriy)")}</span><input name="freeFrom" inputMode="numeric" defaultValue={zone?.freeFrom ? formatNumber(zone.freeFrom) : ""} placeholder={t("Bepul yo'q")} /></label>
@@ -25,7 +27,7 @@ const Fields = async ({ zone }: { zone?: Zone }) => {
 
 export default async function ZonesPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("dokonlar");
   const zones = await listZones();
   return (
     <>
@@ -36,7 +38,7 @@ export default async function ZonesPage() {
             {zones.map((z) => (
               <li key={z.id}>
                 <details>
-                  <summary className="zone-line"><b>{z.name}</b><span>{z.price ? t.som(z.price) : t("Bepul")}, {t.days(z)}{z.freeFrom && `, ${t("{som}dan bepul", { som: t.som(z.freeFrom) })}`}</span><span className={`status ${z.isActive ? "active" : "hidden"}`}>{z.isActive ? t("Yetkaziladi") : t("Yopiq")}</span></summary>
+                  <summary className="zone-line"><b>{z.name}</b><span>{[z.region, z.district].filter(Boolean).join(", ") || t("Viloyatni xaridor tanlaydi")}. {z.price ? t.som(z.price) : t("Bepul")}, {t.days(z)}{z.freeFrom && `, ${t("{som}dan bepul", { som: t.som(z.freeFrom) })}`}</span><span className={`status ${z.isActive ? "active" : "hidden"}`}>{z.isActive ? t("Yetkaziladi") : t("Yopiq")}</span></summary>
                   <ActionForm action={editZone.bind(null, z.id)}><Fields zone={z} /><label className="check"><input type="checkbox" name="isActive" defaultChecked={z.isActive} /> {t("Bu hududga yetkaziladi")}</label><button className="button">{t("Saqlash")}</button></ActionForm>
                 </details>
               </li>

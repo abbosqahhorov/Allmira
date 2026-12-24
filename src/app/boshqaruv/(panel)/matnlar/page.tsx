@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { PAGE_TEXTS, pageDefinition, type PageTextId } from "@/lib/page-texts";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getPageText } from "@/server/site";
 import { getT } from "@/server/staff-i18n";
 
@@ -9,7 +9,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Sayt matnl
 
 export default async function TextsPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const rows = await Promise.all((Object.keys(PAGE_TEXTS) as PageTextId[]).map(async (id) => ({ id, page: pageDefinition(id), text: await getPageText(id) })));
   return (
     <>

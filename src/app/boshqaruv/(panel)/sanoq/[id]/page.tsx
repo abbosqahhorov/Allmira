@@ -4,7 +4,8 @@ import { ActionForm } from "@/components/admin/form";
 import { COUNT_STATUS } from "@/lib/format";
 import { listVariants } from "@/server/admin-orders";
 import { getCount } from "@/server/counts";
-import { requireStaff } from "@/server/session";
+import { can } from "@/server/actor";
+import { requireRight } from "@/server/session";
 import { updateCount } from "../../../stock-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -15,14 +16,14 @@ const TONE = { counting: "", submitted: "new", approved: "delivered", cancelled:
 
 export default async function CountPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("qoldiq");
   const id = Number((await params).id);
   const data = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getCount(actor, id) : null;
   if (!data) notFound();
   const { count, items } = data;
   const act = updateCount.bind(null, count.id);
   const counting = count.status === "counting";
-  const owner = actor.role === "owner";
+  const owner = can(actor, "sanoq_tasdiq");
   const listed = new Set(items.map((i) => i.variantId));
   const others = counting ? (await listVariants()).filter((v) => !listed.has(v.id)) : [];
   const differences = items.filter((i) => i.counted !== null && i.counted !== i.expected);

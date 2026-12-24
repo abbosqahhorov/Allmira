@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EXCHANGE_STATUS } from "@/lib/format";
 import { listExchanges } from "@/server/exchanges";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { EXCHANGE_TONE } from "@/lib/exchange";
 import { getT } from "@/server/staff-i18n";
 
@@ -9,7 +9,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Almashtiri
 
 export default async function ExchangesPage({ searchParams }: { searchParams: Promise<{ holat?: string }> }) {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("almashtirish");
   const all = (await searchParams).holat === "hammasi";
   const rows = await listExchanges(actor, !all);
   return (

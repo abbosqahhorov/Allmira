@@ -10,7 +10,7 @@ import { addCountItem, approveCount, cancelCount, recount, saveCount, startCount
 import { approveExchange, completeExchange, rejectExchange, requestExchange } from "@/server/exchanges";
 import { tellExchange } from "@/server/customer-news";
 import { eveningLink, sendEveningNow, unlinkOwner } from "@/server/evening";
-import { requireStaff } from "@/server/session";
+import { requireRight, requireStaff } from "@/server/session";
 import { connectBot, disconnectBot, linkGroup } from "@/server/telegram";
 import { acceptTransfer, cancelTransfer, createTransfer } from "@/server/transfers";
 import { attempt, text, wholeNumber, type FormResult } from "./form-tools";
@@ -24,7 +24,7 @@ const lines = (form: FormData) => {
 // ---------------------------------------------------------------- Ko'chirish
 
 export async function sendTransfer(_: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("qoldiq");
   const result = await attempt(async () => {
     const id = await createTransfer(actor, {
       fromStoreId: Number(form.get("fromStoreId")), toStoreId: Number(form.get("toStoreId")), note: text(form, "note"), lines: lines(form),
@@ -36,7 +36,7 @@ export async function sendTransfer(_: FormResult, form: FormData): Promise<FormR
 }
 
 export async function updateTransfer(transferId: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("qoldiq");
   const result = await attempt(async () => {
     if (text(form, "action") === "cancel") {
       await cancelTransfer(actor, transferId);
@@ -54,7 +54,7 @@ export async function updateTransfer(transferId: number, _: FormResult, form: Fo
 // ---------------------------------------------------------------- Inventarizatsiya
 
 export async function openCount(_: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("qoldiq");
   let id = 0;
   const result = await attempt(async () => {
     id = await startCount(actor, { storeId: Number(form.get("storeId")), categoryId: Number(form.get("categoryId")) || null });
@@ -65,7 +65,7 @@ export async function openCount(_: FormResult, form: FormData): Promise<FormResu
 }
 
 export async function updateCount(countId: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("qoldiq");
   const result = await attempt(async () => {
     switch (text(form, "action")) {
       case "save":
@@ -107,7 +107,7 @@ export async function updateCount(countId: number, _: FormResult, form: FormData
 // ---------------------------------------------------------------- Almashtirish
 
 export async function openExchange(orderId: number, input: ExchangeRequest): Promise<{ error: string } | null> {
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("almashtirish");
   let id = 0;
   const result = await attempt(async () => {
     id = await requestExchange({ actor, orderId }, input);
@@ -119,7 +119,7 @@ export async function openExchange(orderId: number, input: ExchangeRequest): Pro
 }
 
 export async function updateExchange(exchangeId: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("almashtirish");
   const result = await attempt(async () => {
     switch (text(form, "action")) {
       case "approve":

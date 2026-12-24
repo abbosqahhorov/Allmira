@@ -1,7 +1,12 @@
 import { sql, type SQL } from "drizzle-orm";
 import { addDays, ORDER_SOURCE, PAYMENT_METHOD, STAFF_ROLE, tashkentDay, type StaffRole } from "@/lib/format";
-import { staffResults } from "./activity";
-import { between, courierResults, failReasons, ledger, rows, salesByDay, slowProducts, sumSales, type DaySales, type Period } from "./reports";
+import { ACTION, ENTITY, ORDER_ACTION } from "@/lib/activity-names";
+import { SIGN_ACTIONS, staffResults } from "./activity";
+import { can, type Actor } from "./actor";
+import { BONUS_KIND } from "./bonus";
+import { breakdown, channelName, names, placeName, sellerName, sorted, type Filter, type Sum } from "./breakdown";
+import { BOUGHT, SENT } from "./cart-reminders";
+import { between, courierResults, failReasons, ledger, ledgerItems as sold, pieces as countPieces, rows, salesByDay, slowProducts, sumSales, type DaySales, type Period } from "./reports";
 import { visitReport } from "./visits";
 
 /** word: tarjima qilinadigan yozuv, text: baza nomi, u o'zgarmaydi */
@@ -18,7 +23,7 @@ export type Table = {
 export type Kpi = { name: string; value: number | null; kind: Kind; before?: number | null; lessIsBetter?: boolean; note?: string };
 export type Section = { kpis: Kpi[]; days?: DaySales[]; tables: Table[] };
 
-export const SECTIONS = { savdo: "Savdo", tovarlar: "Tovarlar", mijozlar: "Mijozlar", xodimlar: "Xodimlar", yetkazish: "Yetkazish", reklama: "Reklama va sayt" } as const;
+export const SECTIONS = { savdo: "Savdo", qayerda: "Qayerda nima sotildi", tovarlar: "Tovarlar", mijozlar: "Mijozlar", xodimlar: "Xodimlar", yetkazish: "Yetkazish", reklama: "Reklama va sayt", bonus: "Bonus va promo" } as const;
 export type SectionId = keyof typeof SECTIONS;
 
 // ---------------------------------------------------------------- Davr
@@ -45,23 +50,9 @@ const share = (part: number, whole: number) => (whole ? (part / whole) * 100 : n
 const per = (sum: number, n: number) => (n ? Math.round(sum / n) : null);
 const num = (x: unknown) => Number(x ?? 0);
 
-/**
- * Sotilgan tovarlar donalab: almashtirilgani ayirilgan, o'rniga berilgani qo'shilgan. Yig'indisi reports.ts dagi savdoga teng.
- * Tortib sotiladigan tovarda har qator bitta deb sanaladi.
- */
-const sold = sql`(
-  select o.status_at as at, i.order_id, i.store_id, i.variant_id, i.qty, i.line_total as revenue, coalesce(i.cost_total, 0) as cost, i.regular_price > i.price as discounted
-  from order_items i join orders o on o.id = i.order_id where o.status = 'delivered' and i.exchange_id is null
-  union all
-  select e.completed_at, null, e.store_id, i.variant_id, i.qty, i.line_total, coalesce(i.cost_total, 0), i.regular_price > i.price
-  from order_items i join exchanges e on e.id = i.exchange_id where e.status = 'completed'
-  union all
-  select e.completed_at, null, e.store_id, i.variant_id, -x.qty, -round(i.line_total::numeric * x.qty / i.qty), -coalesce(x.returned_cost, 0), i.regular_price > i.price
-  from exchange_items x join exchanges e on e.id = x.exchange_id join order_items i on i.id = x.order_item_id where e.status = 'completed'
-)`;
 /** Kilogramm yoki metrlab sotiladigan tovar bazada gramm va santimetrda turadi */
 const scale = sql`(case p.unit when 'gram' then 1000 else 100 end)`;
-const pieces = sql`coalesce(sum(case when p.unit = 'piece' then w.qty else sign(w.qty) end), 0)`;
+const pieces = countPieces(sql`w`, sql`p`);
 const soldBy = (period: Period) => sql`${sold} w join product_variants v on v.id = w.variant_id join products p on p.id = v.product_id where ${between(sql`w.at`, period)}`;
 
 // ---------------------------------------------------------------- Savdo
@@ -76,7 +67,7 @@ async function openedOrders(period: Period) {
 
 async function salesSection(period: Period): Promise<Section> {
   const opened = (column: SQL) => rows(sql`
-    select ${column} as key, count(*) n, count(*) filter (where o.status = 'delivered') delivered, coalesce(sum(o.items_total) filter (where o.status = 'delivered'), 0) revenue
+    select ${column} as key, count(*) n, count(*) filter (where o.status = 'delivered') delivered, coalesce(sum(o.items_total - o.promo_discount - o.bonus_used) filter (where o.status = 'delivered'), 0) revenue
     from orders o where ${between(sql`o.created_at`, period)} group by 1 order by 2 desc`);
   const local = sql`o.created_at at time zone 'Asia/Tashkent'`;
   const [days, daysBefore, now, before, stores, categories, prices, payment, source, hours, weekdays] = await Promise.all([
@@ -119,6 +110,121 @@ async function salesSection(period: Period): Promise<Section> {
   };
 }
 const WEEK = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"];
+
+// ---------------------------------------------------------------- Qayerda nima sotildi
+
+/** Har do'kon, viloyat, xodim va kanalda eng ko'p ketgan shuncha tovar */
+const BEST = 5;
+const SOLD: Column[] = [{ name: "Sotilgan", kind: "count" }, { name: "Savdo", kind: "som" }, { name: "Foyda", kind: "som" }, { name: "Foyda ulushi", kind: "percent" }];
+const soldCells = (r: Sum) => { const profit = r.revenue - r.cost; return [r.n, r.revenue, profit, share(profit, r.revenue)]; };
+
+async function whereSection(period: Period, filter: Filter): Promise<Section> {
+  const [now, before, list] = await Promise.all([
+    breakdown(period, filter, ["all", "product", "variant", "store", "region", "place", "seller", "channel", "storeProduct", "regionProduct", "sellerProduct", "channelProduct"]),
+    breakdown(previous(period), filter, ["all"]), names(),
+  ]);
+  const none: Sum = { n: 0, revenue: 0, cost: 0, orders: 0 };
+  const total = now("all")[0] ?? none, old = before("all")[0] ?? none, sort = filter.tartib;
+  const products = sorted(now("product"), sort), variants = sorted(now("variant"), sort);
+  const [titles, values] = await Promise.all([
+    products.length ? rows(sql`select id, name from products where id in (${sql.join(products.map((r) => sql`${r.product}`), sql`, `)})`) : [],
+    variants.length ? rows(sql`select vv.variant_id, a.value, t.is_visual from variant_values vv join attribute_values a on a.id = vv.value_id join attributes t on t.id = a.attribute_id
+      where vv.variant_id in (${sql.join(variants.map((r) => sql`${r.variant}`), sql`, `)}) order by t.is_visual desc, t.id`) : [],
+  ]);
+  const title = new Map(titles.map((r) => [num(r.id), String(r.name)])), valuesOf = Map.groupBy(values, (r) => num(r.variant_id));
+  const shop = (id: number | null) => list.shops.find((s) => s.id === id)?.name ?? "";
+  const link = (r: { product: number | null }) => `/boshqaruv/tovarlar/${r.product}`;
+  const empty = "Bu davrda savdo bo'lmagan.", orders: Column = { name: "Buyurtmalar", kind: "count" };
+  /** Rang va razmer bo'yicha: variantlar yig'indisi */
+  const byValue = (visual: boolean) => {
+    const sums = new Map<string, Sum>();
+    for (const v of variants) for (const x of valuesOf.get(v.variant!) ?? []) if (x.is_visual === visual) {
+      const s = sums.get(String(x.value)) ?? { ...none };
+      sums.set(String(x.value), { n: s.n + v.n, revenue: s.revenue + v.revenue, cost: s.cost + v.cost, orders: 0 });
+    }
+    return sorted([...sums].map(([name, s]) => ({ name, ...s })), sort).map((r) => [r.name, ...soldCells(r)]);
+  };
+  const cut = (name: string, column: string, kind: Kind, found: (Sum & { name: string })[], note?: string): Table =>
+    ({ title: name, bar: 2, empty, note, columns: [{ name: column, kind }, ...SOLD, orders], rows: sorted(found, sort).map((r) => [r.name, ...soldCells(r), r.orders]) });
+  /** Avval katta do'kon yoki joy, uning ichida eng ko'p ketgan tovarlar */
+  const best = <R extends Sum & { product: number | null }>(name: string, column: string, kind: Kind, found: R[], nameOf: (r: R) => string): Table => {
+    const groups = sorted([...Map.groupBy(found, nameOf)].map(([group, items]) => ({ group, items, ...items.reduce((s, r) => ({ n: s.n + r.n, revenue: s.revenue + r.revenue, cost: s.cost + r.cost, orders: 0 }), none) })), sort);
+    const picked = groups.flatMap((g) => sorted(g.items, sort).filter((r) => r.n > 0).slice(0, BEST).map((r) => ({ group: g.group, r })));
+    return { title: name, empty, note: "Har biridan eng ko'p ketgan 5 ta tovar.", columns: [{ name: column, kind }, { name: "Tovar", kind: "text" }, ...SOLD.slice(0, 3)], rows: picked.map(({ group, r }) => [group, title.get(r.product!) ?? "", ...soldCells(r).slice(0, 3)]) };
+  };
+  return {
+    kpis: [
+      { name: "Sotilgan tovar", value: total.n, before: old.n, kind: "count" },
+      { name: "Savdo", value: total.revenue, before: old.revenue, kind: "som", note: "Yetkazish puli kirmaydi" },
+      { name: "Foyda", value: total.revenue - total.cost, before: old.revenue - old.cost, kind: "som", note: "Savdodan olingan narx ayirilgani" },
+      { name: "Topshirilgan buyurtma", value: total.orders, before: old.orders, kind: "count" },
+    ],
+    tables: [
+      { title: "Eng ko'p ketayotgan tovarlar", bar: 1, empty, columns: [{ name: "Tovar", kind: "text" }, ...SOLD, orders], rows: products.map((r) => [title.get(r.product!) ?? "", ...soldCells(r), r.orders]), links: products.map(link) },
+      { title: "Razmeri va rangi bilan", empty, columns: [{ name: "Tovar", kind: "text" }, { name: "Rangi va razmeri", kind: "text" }, ...SOLD], rows: variants.map((r) => [title.get(r.product!) ?? "", (valuesOf.get(r.variant!) ?? []).map((x) => x.value).join(", "), ...soldCells(r)]), links: variants.map(link) },
+      { title: "Qaysi razmer ko'p ketyapti", bar: 1, empty, columns: [{ name: "Razmer", kind: "text" }, ...SOLD], rows: byValue(false) },
+      { title: "Qaysi rang ko'p ketyapti", bar: 1, empty, columns: [{ name: "Rang", kind: "text" }, ...SOLD], rows: byValue(true) },
+      cut("Qaysi do'kondan sotildi", "Do'kon", "text", now("store").map((r) => ({ ...r, name: shop(r.store) }))),
+      cut("Qayerga sotildi", "Viloyat", "word", now("region").map((r) => ({ ...r, name: placeName(r.region) }))),
+      { title: "Qaysi tumanga, qaysi do'kondan", empty, columns: [{ name: "Viloyat", kind: "word" }, { name: "Tuman yoki shahar", kind: "text" }, { name: "Do'kon", kind: "text" }, ...SOLD.slice(0, 3), orders], rows: sorted(now("place"), sort).map((r) => [placeName(r.region), r.district || null, shop(r.store), ...soldCells(r).slice(0, 3), r.orders]) },
+      cut("Kim sotdi", "Xodim", "word", now("seller").map((r) => ({ ...r, name: sellerName(list, r.seller) })), SELLER_NOTE),
+      cut("Qaysi yo'l bilan sotildi", "Qayerdan", "word", now("channel").map((r) => ({ ...r, name: channelName(list, r.channel) }))),
+      best("Har do'konda ko'p ketgani", "Do'kon", "text", now("storeProduct"), (r) => shop(r.store)),
+      best("Har viloyatda ko'p ketgani", "Viloyat", "word", now("regionProduct"), (r) => placeName(r.region)),
+      best("Har xodim ko'p sotgani", "Xodim", "word", now("sellerProduct"), (r) => sellerName(list, r.seller)),
+      best("Har yo'ldan ko'p ketgani", "Qayerdan", "word", now("channelProduct"), (r) => channelName(list, r.channel)),
+    ],
+  };
+}
+const SELLER_NOTE = "Telefonda buyurtmani ochgan, saytdan kelganida esa uni tasdiqlagan xodim sotgan hisoblanadi.";
+
+// ---------------------------------------------------------------- Bonus va promo-kod
+
+async function bonusSection(period: Period): Promise<Section> {
+  const paid = sql`(o.items_total - o.promo_discount - o.bonus_used)`;
+  // Almashtirish hisobga olinmaydi: chegirma buyurtma berilgan paytda ishlaydi
+  const cost = sql`(select coalesce(sum(i.cost_total), 0) from order_items i where i.order_id = o.id and i.exchange_id is null)`;
+  const done = (when: Period) => sql`o.status = 'delivered' and ${between(sql`o.status_at`, when)}`;
+  const summary = async (when: Period) => {
+    const [r] = await rows(sql`select count(*) n, count(*) filter (where promo_discount > 0) promo_n, count(*) filter (where bonus_used > 0) bonus_n, coalesce(sum(promo_discount), 0) promo, coalesce(sum(bonus_used), 0) bonus,
+      coalesce(sum(${paid}), 0) revenue, coalesce(sum(${paid}) filter (where promo_discount > 0 or bonus_used > 0), 0) with_offer from orders o where ${done(when)}`);
+    return { n: num(r!.n), promoN: num(r!.promo_n), bonusN: num(r!.bonus_n), promo: num(r!.promo), bonus: num(r!.bonus), revenue: num(r!.revenue), withOffer: num(r!.with_offer) };
+  };
+  const [now, before, [state], kinds, groups, codes, reminders] = await Promise.all([
+    summary(period), summary(previous(period)),
+    rows(sql`select coalesce(sum(left_amount) filter (where expires_at is null or expires_at > now()), 0) alive, count(distinct customer_id) filter (where left_amount > 0 and (expires_at is null or expires_at > now())) people,
+      coalesce(sum(left_amount) filter (where expires_at <= now() and ${between(sql`expires_at`, period)}), 0) expired from bonus_entries`),
+    rows(sql`select kind, amount > 0 as given, count(*) n, count(distinct customer_id) people, sum(amount) amount from bonus_entries where ${between(sql`created_at`, period)} group by 1, 2 order by abs(sum(amount)) desc`),
+    rows(sql`select (o.promo_discount > 0) promo, (o.bonus_used > 0) bonus, count(*) n, sum(${paid}) revenue, sum(o.promo_discount + o.bonus_used) given, sum(${cost}) cost from orders o where ${done(period)} group by 1, 2 order by 1, 2`),
+    rows(sql`select c.code, count(*) filter (where ${between(sql`o.created_at`, period)}) opened, count(*) filter (where ${done(period)}) n, coalesce(sum(o.promo_discount) filter (where ${done(period)}), 0) given,
+        coalesce(sum(${paid}) filter (where ${done(period)}), 0) revenue, coalesce(sum(${cost}) filter (where ${done(period)}), 0) cost,
+        count(*) filter (where ${done(period)} and not exists (select 1 from orders b where b.customer_id = o.customer_id and b.status <> 'cancelled' and b.id < o.id)) fresh
+      from promo_codes c join orders o on o.promo_id = c.id group by c.id having count(*) filter (where ${between(sql`o.created_at`, period)} or ${done(period)}) > 0 order by 5 desc, 2 desc`),
+    rows(sql`select page, sum(views) n from page_views where page in (${SENT}, ${BOUGHT}) and day between ${period.from}::date and ${period.to}::date group by 1`),
+  ]);
+  const reminded = (page: string) => num(reminders.find((r) => r.page === page)?.n);
+  const groupName = (r: Record<string, unknown>) => (r.promo && r.bonus ? "Promo-kod va bonus bilan" : r.promo ? "Promo-kod bilan" : r.bonus ? "Bonus bilan" : "Chegirmasiz, bonussiz");
+  return {
+    kpis: [
+      { name: "Promo-kod chegirmasi", value: now.promo, before: before.promo, kind: "som", note: "Topshirilgan buyurtmalarda" },
+      { name: "Ishlatilgan bonus", value: now.bonus, before: before.bonus, kind: "som", note: "Topshirilgan buyurtmalarda" },
+      { name: "Promo yoki bonus bilan savdo", value: share(now.withOffer, now.revenue), before: share(before.withOffer, before.revenue), kind: "percent", note: "Shu davrdagi savdodan" },
+      { name: "Mijozlardagi bonus", value: num(state!.alive), kind: "som", note: "Hozir ishlatsa bo'ladigani" },
+      { name: "Bonusi bor mijoz", value: num(state!.people), kind: "count" },
+      { name: "Kuygan bonus", value: num(state!.expired), kind: "som", note: "Muddati shu davrda tugagan" },
+      { name: "Savat eslatmasi", value: reminded(SENT), kind: "count", note: "Yuborilgan xabarlar" },
+      { name: "Eslatmadan keyin buyurtma", value: reminded(BOUGHT), kind: "count", note: "Uch kun ichida" },
+    ],
+    tables: [
+      { title: "Savdo va foydaga ta'siri", bar: 3, empty: "Bu davrda savdo bo'lmagan.", note: "O'rtacha xaridni solishtiring: promo yoki bonus bilan ko'proq olinsa, chegirma o'zini oqlaydi. Buyurtma topshirilgan paytdagi hisob, keyingi almashtirish kirmaydi.",
+        columns: [{ name: "Buyurtma turi", kind: "word" }, { name: "Topshirilgan", kind: "count" }, { name: "O'rtacha xarid", kind: "som" }, { name: "Savdo", kind: "som" }, { name: "Berilgan chegirma", kind: "som" }, { name: "Foyda", kind: "som" }, { name: "Foyda ulushi", kind: "percent" }, { name: "Chegirmasiz foyda", kind: "som" }],
+        rows: groups.map((r) => { const revenue = num(r.revenue), profit = revenue - num(r.cost); return [groupName(r), num(r.n), per(revenue, num(r.n)), revenue, num(r.given), profit, share(profit, revenue), profit + num(r.given)]; }) },
+      { title: "Promo-kodlar natijasi", bar: 5, empty: "Bu davrda promo-kod ishlatilmagan.", columns: [{ name: "Kod", kind: "text" }, { name: "Ochilgan buyurtma", kind: "count" }, { name: "Topshirilgan", kind: "count" }, { name: "Yangi mijoz", kind: "count" }, { name: "Berilgan chegirma", kind: "som" }, { name: "Savdo", kind: "som" }, { name: "Foyda", kind: "som" }],
+        rows: codes.map((r) => [String(r.code), num(r.opened), num(r.n), num(r.fresh), num(r.given), num(r.revenue), num(r.revenue) - num(r.cost)]) },
+      { title: "Bonus harakati", empty: "Bu davrda bonus berilmagan va ishlatilmagan.", columns: [{ name: "Nima bo'ldi", kind: "word" }, { name: "Necha marta", kind: "count" }, { name: "Mijozlar", kind: "count" }, { name: "Bonus", kind: "count" }], rows: kinds.map((r) => [BONUS_KIND[r.kind as keyof typeof BONUS_KIND], num(r.n), num(r.people), num(r.amount)]) },
+    ],
+  };
+}
 
 // ---------------------------------------------------------------- Tovarlar
 
@@ -204,7 +310,7 @@ async function productSection(period: Period): Promise<Section> {
 const ASLEEP = 60;
 
 async function customerSection(period: Period): Promise<Section> {
-  const bought = sql`(select o.customer_id, o.id, o.items_total, o.status_at, o.zone_id, row_number() over (partition by o.customer_id order by o.status_at, o.id) nth from orders o where o.status = 'delivered')`;
+  const bought = sql`(select o.customer_id, o.id, (o.items_total - o.promo_discount - o.bonus_used) as items_total, o.status_at, o.zone_id, row_number() over (partition by o.customer_id order by o.status_at, o.id) nth from orders o where o.status = 'delivered')`;
   const summary = async (when: Period) => {
     const [r] = await rows(sql`select count(distinct customer_id) buyers, count(distinct customer_id) filter (where nth = 1) fresh, coalesce(sum(items_total), 0) revenue,
       count(*) orders, coalesce(sum(items_total) filter (where nth > 1), 0) again from ${bought} b where ${between(sql`b.status_at`, when)}`);
@@ -242,10 +348,17 @@ async function customerSection(period: Period): Promise<Section> {
 // ---------------------------------------------------------------- Xodimlar
 
 async function staffSection(period: Period): Promise<Section> {
-  const [people, confirms, reactions] = await Promise.all([
+  const signs = sql.join(SIGN_ACTIONS.map((x) => sql`${x}`), sql`, `);
+  const [people, confirms, sales, list, deeds, reactions] = await Promise.all([
     staffResults(period),
-    rows(sql`select s.id, s.full_name as name, count(*) n, avg(extract(epoch from e.created_at - o.created_at) / 60) minutes, count(*) filter (where o.status = 'cancelled') cancelled, coalesce(sum(o.items_total) filter (where o.status = 'delivered'), 0) revenue
+    rows(sql`select s.id, s.full_name as name, count(*) n, avg(extract(epoch from e.created_at - o.created_at) / 60) minutes, count(*) filter (where o.status = 'cancelled') cancelled, coalesce(sum(o.items_total - o.promo_discount - o.bonus_used) filter (where o.status = 'delivered'), 0) revenue
       from order_events e join orders o on o.id = e.order_id join staff s on s.id = e.staff_id where e.status = 'confirmed' and ${between(sql`e.created_at`, period)} group by s.id order by 3 desc`),
+    breakdown(period, {}, ["seller"]), names(),
+    rows(sql`select s.id, s.full_name as name, x.action, x.entity, x.n from (
+        select a.staff_id, a.action, min(a.entity) entity, count(*) n from audit_log a where a.action not in (${signs}) and ${between(sql`a.created_at`, period)} group by 1, 2
+        union all select e.staff_id, 'order:' || e.status, 'order', count(distinct e.order_id) from order_events e where ${between(sql`e.created_at`, period)}
+          and not exists (select 1 from order_events b where b.order_id = e.order_id and b.status = e.status and b.id < e.id) group by 1, 2
+      ) x join staff s on s.id = x.staff_id order by s.full_name, x.n desc`),
     Promise.all([period, previous(period)].map(async (when) => {
       const [r] = await rows(sql`select avg(extract(epoch from e.created_at - o.created_at) / 60) minutes, count(*) n from order_events e join orders o on o.id = e.order_id where e.status = 'confirmed' and ${between(sql`e.created_at`, when)}`);
       return { minutes: r!.minutes === null ? null : Math.round(num(r!.minutes)), n: num(r!.n) };
@@ -261,6 +374,9 @@ async function staffSection(period: Period): Promise<Section> {
         rows: people.map((r) => [r.name, STAFF_ROLE[r.role as StaffRole], r.signIns, r.orders, r.delivered, r.stock, r.changes]), links: people.map((r) => `/boshqaruv/tarix?kim=${r.id}`) },
       { title: "Buyurtmani kim tasdiqlagan", bar: 1, empty: "Bu davrda buyurtma tasdiqlanmagan.", columns: [{ name: "Xodim", kind: "text" }, { name: "Tasdiqlagan", kind: "count" }, { name: "O'rtacha vaqt", kind: "minutes" }, { name: "Keyin bekor bo'lgan", kind: "count" }, { name: "Topshirilganlar savdosi", kind: "som" }],
         rows: confirms.map((r) => [String(r.name), num(r.n), Math.round(num(r.minutes)), num(r.cancelled), num(r.revenue)]), links: confirms.map((r) => `/boshqaruv/tarix?kim=${r.id}`) },
+      { title: "Kim qancha sotdi", bar: 2, empty: "Bu davrda savdo bo'lmagan.", note: SELLER_NOTE, columns: [{ name: "Xodim", kind: "word" }, ...SOLD, { name: "Buyurtmalar", kind: "count" }], rows: sorted(sales("seller"), "savdo").map((r) => [sellerName(list, r.seller), ...soldCells(r), r.orders]) },
+      { title: "Kim nima qildi", empty: "Bu davrda ish yozilmagan.", note: "Xodim nomini bossangiz, har bir ishi vaqti bilan ochiladi.", columns: [{ name: "Xodim", kind: "text" }, { name: "Bo'lim", kind: "word" }, { name: "Nima qildi", kind: "word" }, { name: "Necha marta", kind: "count" }],
+        rows: deeds.map((r) => { const action = String(r.action); return [String(r.name), ENTITY[r.entity as keyof typeof ENTITY] ?? null, action.startsWith("order:") ? ORDER_ACTION[action.slice(6)]! : ACTION[action] ?? action, num(r.n)]; }), links: deeds.map((r) => `/boshqaruv/tarix?kim=${r.id}`) },
     ],
   };
 }
@@ -281,7 +397,7 @@ async function deliverySection(period: Period): Promise<Section> {
       group by o.id having ${between(sql`min(b.created_at)`, period)}) x where m is not null`).then(([r]) => [name, r!.minutes === null ? null : Math.round(num(r!.minutes)), num(r!.n)]);
   const [now, before, couriers, zones, steps, failed, cancelled] = await Promise.all([
     summary(period), summary(previous(period)), courierResults(period),
-    rows(sql`select z.name, count(*) n, count(*) filter (where o.status = 'delivered') delivered, count(*) filter (where o.status = 'cancelled') cancelled, coalesce(sum(o.items_total) filter (where o.status = 'delivered'), 0) revenue, coalesce(sum(o.delivery_price) filter (where o.status = 'delivered'), 0) fee
+    rows(sql`select z.name, count(*) n, count(*) filter (where o.status = 'delivered') delivered, count(*) filter (where o.status = 'cancelled') cancelled, coalesce(sum(o.items_total - o.promo_discount - o.bonus_used) filter (where o.status = 'delivered'), 0) revenue, coalesce(sum(o.delivery_price) filter (where o.status = 'delivered'), 0) fee
       from orders o join delivery_zones z on z.id = o.zone_id where ${between(sql`o.created_at`, period)} group by z.id order by 2 desc, z.sort`),
     Promise.all([step("Tushganidan tasdiqlanguncha", ["new"], ["confirmed"]), step("Tasdiqlangandan yig'ilguncha", ["confirmed"], ["picked"]), step("Yig'ilgandan kuryer olib ketguncha", ["picked"], ["in_transit"]), step("Kuryer olganidan topshirilguncha", ["in_transit"], ["delivered"])]),
     failReasons(period, 50),
@@ -312,8 +428,8 @@ async function adSection(period: Period): Promise<Section> {
     rows(sql`select a.id, a.name, a.channel, a.spend,
         (select count(*) from ad_visits x where x.ad_link_id = a.id and ${between(sql`x.created_at`, period)}) visits,
         (select count(*) from orders o where o.ad_link_id = a.id and o.status <> 'cancelled' and ${between(sql`o.created_at`, period)}) orders,
-        (select coalesce(sum(i.line_total), 0) from orders o join order_items i on i.order_id = o.id and i.exchange_id is null where o.ad_link_id = a.id and o.status = 'delivered' and ${between(sql`o.status_at`, period)}) revenue,
-        (select coalesce(sum(i.line_total - coalesce(i.cost_total, 0)), 0) from orders o join order_items i on i.order_id = o.id and i.exchange_id is null where o.ad_link_id = a.id and o.status = 'delivered') profit
+        (select coalesce(sum(i.line_total - i.promo_off - i.bonus_off), 0) from orders o join order_items i on i.order_id = o.id and i.exchange_id is null where o.ad_link_id = a.id and o.status = 'delivered' and ${between(sql`o.status_at`, period)}) revenue,
+        (select coalesce(sum(i.line_total - i.promo_off - i.bonus_off - coalesce(i.cost_total, 0)), 0) from orders o join order_items i on i.order_id = o.id and i.exchange_id is null where o.ad_link_id = a.id and o.status = 'delivered') profit
       from ad_links a order by revenue desc, a.id desc`),
   ]);
   const steps: [string, number][] = [["Saytga kirgan", now.visitors], ["Tovar sahifasini ochgan", now.steps.product], ["Savatga qo'shgan", now.steps.cart], ["Buyurtma sahifasiga o'tgan", now.steps.checkout], ["Buyurtma bergan", now.steps.ordered]];
@@ -335,5 +451,23 @@ async function adSection(period: Period): Promise<Section> {
   };
 }
 
-const BUILD: Record<SectionId, (period: Period) => Promise<Section>> = { savdo: salesSection, tovarlar: productSection, mijozlar: customerSection, xodimlar: staffSection, yetkazish: deliverySection, reklama: adSection };
-export const buildSection = (id: SectionId, period: Period) => BUILD[id](period);
+const BUILD: Record<SectionId, (period: Period, filter: Filter) => Promise<Section>> = { savdo: salesSection, qayerda: whereSection, tovarlar: productSection, mijozlar: customerSection, xodimlar: staffSection, yetkazish: deliverySection, reklama: adSection, bonus: bonusSection };
+export const buildSection = (id: SectionId, period: Period, filter: Filter = { tartib: "soni" }) => BUILD[id](period, filter);
+
+/** Olingan narx yoki foydani ko'rsatadigan ustun va ko'rsatkichlar. Yangi shunday ustun qo'shilsa, shu yerga ham yoziladi */
+const COST = ["Foyda", "Foyda ulushi", "Sof natija", "Ombordagi pul", "Chegirmasiz foyda"];
+
+/** Xodimga ruxsat berilgan ko'rinishi: olingan narxni ko'rmaydiganga foyda ustunlari umuman yuborilmaydi */
+export async function sectionFor(actor: Actor, id: SectionId, period: Period, filter?: Filter): Promise<Section> {
+  const section = await buildSection(id, period, filter?.tartib === "foyda" && !can(actor, "tannarx") ? { ...filter, tartib: "soni" } : filter);
+  if (can(actor, "tannarx")) return section;
+  return {
+    kpis: section.kpis.filter((k) => !COST.includes(k.name)),
+    // Kunlik chizmada tannarx bor, u brauzerga ketmasin
+    days: section.days?.map((d) => ({ ...d, cost: 0 })),
+    tables: section.tables.map((t) => {
+      const keep = t.columns.map((c) => !COST.includes(c.name)), bar = t.bar !== undefined && keep[t.bar] ? keep.slice(0, t.bar).filter(Boolean).length : undefined;
+      return { ...t, bar, columns: t.columns.filter((_, i) => keep[i]), rows: t.rows.map((r) => r.filter((_, i) => keep[i])) };
+    }),
+  };
+}

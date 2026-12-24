@@ -4,7 +4,7 @@ import { DEVICES } from "@/lib/device";
 import { formatNumber } from "@/lib/format";
 import { LANG_INFO, type Lang } from "@/lib/i18n/core";
 import { lastDays } from "@/server/reports";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 import { visitReport } from "@/server/visits";
 
@@ -12,7 +12,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Saytga tas
 
 export default async function VisitsPage({ searchParams }: { searchParams: Promise<{ kun?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("reklama");
   const n = (await searchParams).kun === "30" ? 30 : 7;
   const r = await visitReport(lastDays(n));
   const empty = t("Bu davrda tashrif bo'lmagan.");

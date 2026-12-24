@@ -1,5 +1,6 @@
 import { normalizePhone } from "@/lib/format";
 import { isOther, localPath } from "@/lib/i18n/core";
+import { muteCart } from "./cart-reminders";
 import { muteOrderNews } from "./customer-news";
 import { confirmPhone, LOGIN_MINUTES, openLogin } from "./customer-auth";
 import { tFor } from "./i18n";
@@ -42,6 +43,10 @@ async function talk(message: Message, telegramId: string) {
   if (message.text === "/stop") {
     await muteOrderNews({ telegramId }, true);
     return sendToUser(telegramId, t("Buyurtma xabarlari to'xtatildi. Qayta yoqish uchun /start deb yozing."));
+  }
+  if (message.text === "/eslatma_kerakmas") {
+    await muteCart({ telegramId }, true);
+    return sendToUser(telegramId, t("Savat eslatmasi endi kelmaydi. Buyurtma xabarlari kelaveradi."));
   }
   if (message.text === "/start" && await muteOrderNews({ telegramId }, false)) return sendToUser(telegramId, t("Buyurtma xabarlari yoqildi."));
   const startCode = message.text?.match(/^\/start ([\w-]{32})$/)?.[1];

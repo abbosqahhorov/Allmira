@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { formatPhone } from "@/lib/format";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { listSuppliers } from "@/server/suppliers";
 import { editSupplier } from "../../../setup-actions";
 import { getT } from "@/server/staff-i18n";
@@ -21,7 +21,7 @@ const Fields = async ({ s }: { s?: { name: string; phone: string; note: string }
 
 export default async function SuppliersPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("kirim");
   const rows = await listSuppliers();
   return (
     <>

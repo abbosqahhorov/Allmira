@@ -4,7 +4,7 @@ import { OrderTable } from "@/components/admin/order-table";
 import { Icon } from "@/components/icon";
 import { formatNumber, ORDER_STATUS, tashkentDay, weekday, type OrderStatus } from "@/lib/format";
 import { countByStatus, listOrders, OPEN_STATUSES } from "@/server/admin-orders";
-import { isManager } from "@/server/actor";
+import { can, isManager } from "@/server/actor";
 import { getAttention } from "@/server/attention";
 import { courierOwes, listCourierCash } from "@/server/cash";
 import { lastDays, salesByDay } from "@/server/reports";
@@ -23,7 +23,7 @@ function compare(t: StaffT, now: number, before: number) {
 export default async function DashboardPage() {
   const t = await getT();
   const actor = await requireStaff();
-  const manager = isManager(actor), owner = actor.role === "owner", courier = actor.role === "courier";
+  const manager = isManager(actor), courier = actor.role === "courier";
   const [counts, attention, orders, days, cash, own] = await Promise.all([
     countByStatus(actor), getAttention(actor), listOrders(actor, manager ? {} : { statuses: OPEN_STATUSES }, manager ? 8 : 50),
     manager ? salesByDay(lastDays(7)) : [], manager ? listCourierCash() : [], courier ? courierOwes(actor.id) : 0,
@@ -34,7 +34,7 @@ export default async function DashboardPage() {
     <>
       <div className="page-head">
         <h1>{courier ? t("Bugungi yo'lim") : t("Kunlik holat")}</h1>
-        <div className="buttons"><span className="muted">{t.say(weekday(day))}, {t.day(day)}</span>{manager && <Link className="button" href="/boshqaruv/buyurtmalar/yangi">{t("Yangi buyurtma")}</Link>}</div>
+        <div className="buttons"><span className="muted">{t.say(weekday(day))}, {t.day(day)}</span>{can(actor, "buyurtma_ochish") && <Link className="button" href="/boshqaruv/buyurtmalar/yangi">{t("Yangi buyurtma")}</Link>}</div>
       </div>
       <div className="flow">
         {FLOW.filter((s) => !courier || s === "picked" || s === "in_transit").map((s) => (
@@ -45,14 +45,14 @@ export default async function DashboardPage() {
       {today && (
         <Kpis items={[
           { name: t("Bugungi savdo"), value: t.som(today.revenue), note: [t("{n} ta topshirilgan buyurtma", { n: today.orders }), compare(t, today.revenue, yesterday?.revenue ?? 0)].filter(Boolean).join(", ") },
-          ...(owner ? [{ name: t("Bugungi foyda"), value: t.som(today.revenue - today.cost), note: t("Faqat egasiga ko'rinadi") }] : []),
+          ...(can(actor, "tannarx") ? [{ name: t("Bugungi foyda"), value: t.som(today.revenue - today.cost), note: t("Savdodan olingan narx ayirilgani") }] : []),
           { name: t("Kuryerlardagi pul"), value: t.som(cash.reduce((sum, c) => sum + Math.max(0, c.owes), 0)), note: t("Do'konga hali topshirilmagan") },
         ]} />
       )}
       <div className={days.length ? "columns wide-main" : "stack"}>
         {days.length > 0 && (
           <section className="panel">
-            <div className="panel-head"><h2>{t("7 kunlik savdo, million so'm")}</h2>{owner && <Link className="link" href="/boshqaruv/hisobot">{t("Hisobot")} <Icon name="right" /></Link>}</div>
+            <div className="panel-head"><h2>{t("7 kunlik savdo, million so'm")}</h2>{can(actor, "hisobot") && <Link className="link" href="/boshqaruv/hisobot">{t("Hisobot")} <Icon name="right" /></Link>}</div>
             <DayBars days={days} />
           </section>
         )}

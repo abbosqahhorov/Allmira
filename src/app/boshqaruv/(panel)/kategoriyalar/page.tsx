@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { Icon } from "@/components/icon";
 import { listCategoriesForAdmin } from "@/server/marketing";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { addCategory } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -10,7 +10,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Kategoriya
 
 export default async function CategoriesPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("tovar_ozgartirish");
   const rows = await listCategoriesForAdmin();
   const roots = rows.filter((r) => r.c.parentId === null);
   return (

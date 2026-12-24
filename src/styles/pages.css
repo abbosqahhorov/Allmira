@@ -533,3 +533,8 @@ dialog.catalog-menu { margin: 110px auto auto; width: min(1160px, calc(100% - 40
 .going { position: fixed; inset: 0 0 auto; z-index: 90; height: 3px; background: var(--accent); transform-origin: left; animation: going 6s cubic-bezier(0.1, 0.7, 0.2, 1) 0.15s both; pointer-events: none; }
 @keyframes going { from { transform: scaleX(0); } to { transform: scaleX(0.92); } }
 .order-steps + p { margin-top: 14px; }
+
+.bonus-card { display: grid; gap: 2px; background: var(--tint); }
+.bonus-card b { font-size: 40px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; }
+.earn { padding: 10px 14px; border-radius: calc(10px * var(--round)); background: var(--tint); font-size: 15px; }
+.plain-list { display: grid; gap: 8px; }

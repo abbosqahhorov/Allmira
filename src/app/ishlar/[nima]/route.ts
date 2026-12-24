@@ -1,12 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
 import { makeBackup } from "@/server/backup";
+import { remindCarts } from "@/server/cart-reminders";
 import { sendEvening } from "@/server/evening";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /** Belgilangan soatda o'zi bajariladigan ishlar. Jadvali vercel.json'da, boshqa serverda cron shu manzilni chaqiradi */
-const JOBS: Record<string, () => Promise<{ ok: boolean }>> = { zaxira: makeBackup, hisobot: sendEvening };
+const JOBS: Record<string, () => Promise<{ ok: boolean }>> = { zaxira: makeBackup, hisobot: sendEvening, savat: remindCarts };
 
 function allowed(request: Request) {
   const secret = process.env.CRON_SECRET;

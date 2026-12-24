@@ -7,7 +7,7 @@ import { ThemeEditor } from "@/components/admin/theme-editor";
 import { Icon } from "@/components/icon";
 import { cleanTheme } from "@/lib/theme";
 import { getCategories } from "@/server/catalog";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { DEFAULT_ABOUT_IMAGE, getHomeSections, getSiteLook } from "@/server/site";
 import { changeLogo, changePicture } from "../../site-actions";
 import { getT } from "@/server/staff-i18n";
@@ -18,7 +18,7 @@ const FILE = { name: "image", type: "file", accept: "image/jpeg,image/png,image/
 
 export default async function LookPage({ searchParams }: { searchParams: Promise<{ tur?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const { tur } = await searchParams;
   const [tab] = TABS.find(([id]) => id === tur) ?? TABS[0];
   const look = await getSiteLook();

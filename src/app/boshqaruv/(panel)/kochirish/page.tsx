@@ -3,7 +3,7 @@ import { TransferForm } from "@/components/admin/transfer-form";
 import { TRANSFER_STATUS } from "@/lib/format";
 import { isManager } from "@/server/actor";
 import { getStores } from "@/server/catalog";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { listFreeStock, listTransfers } from "@/server/transfers";
 import { updateTransfer } from "../../stock-actions";
 import { getT } from "@/server/staff-i18n";
@@ -12,7 +12,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Ko'chirish
 
 export default async function TransfersPage() {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("qoldiq");
   const [stores, free, transfers] = await Promise.all([getStores(), listFreeStock(actor), listTransfers(actor)]);
   const open = transfers.filter((t) => t.transfer.status === "sent");
   const closed = transfers.filter((t) => t.transfer.status !== "sent");

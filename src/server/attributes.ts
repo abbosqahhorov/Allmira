@@ -6,8 +6,8 @@ import { UserError } from "@/lib/errors";
 import { slugify } from "@/lib/format";
 import { swatchFor } from "@/lib/swatches";
 import { changed, withChanges } from "./changes";
-import type { Actor } from "./actor";
-import { isUniqueViolation, requireOwner } from "./products";
+import { need, type Actor } from "./actor";
+import { isUniqueViolation } from "./products";
 import { audit } from "./staff-auth";
 
 /** Bir xil nom ikkinchi marta yozilsa, bazaning xatosi o'rniga tushunarli gap chiqadi */
@@ -51,7 +51,7 @@ const attributeSchema = z.object({
 });
 
 export async function createAttribute(actor: Actor, raw: z.input<typeof attributeSchema>) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const input = attributeSchema.parse(raw);
   const same = await db.select({ id: attributes.id }).from(attributes).where(sql`lower(${attributes.name}) = lower(${input.name})`);
   if (same.length) throw new UserError("Bunday xususiyat bor");
@@ -68,7 +68,7 @@ const valueSchema = z.object({
 
 /** Yangi qiymat ro'yxat oxiriga tushadi. Nomi o'zgarsa, hamma tovarda birdan o'zgaradi */
 export async function saveValue(actor: Actor, attributeId: number, id: number | null, raw: z.input<typeof valueSchema>) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const input = valueSchema.parse(raw);
   const [attribute] = await db.select().from(attributes).where(eq(attributes.id, attributeId));
   if (!attribute || attribute.type !== "choice") throw new UserError("Xususiyat topilmadi");
@@ -93,7 +93,7 @@ export async function saveValue(actor: Actor, attributeId: number, id: number | 
 
 /** Razmerlar saytda shu tartibda chiqadi: XS ni S dan oldinga surish mumkin */
 export async function moveValue(actor: Actor, id: number, step: -1 | 1) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   await db.transaction(async (tx) => {
     const [value] = await tx.select().from(attributeValues).where(eq(attributeValues.id, id));
     if (!value) throw new UserError("Ro'yxatda topilmadi");
@@ -108,7 +108,7 @@ export async function moveValue(actor: Actor, id: number, step: -1 | 1) {
 }
 
 export async function deleteValue(actor: Actor, id: number) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const value = (await listAttributes()).flatMap((a) => a.values).find((v) => v.id === id);
   if (!value) throw new UserError("Ro'yxatda topilmadi");
   if (value.products) throw new UserError(`“${value.value}” ${value.products} ta tovarda ishlatilgan, o'chirib bo'lmaydi`);
@@ -143,7 +143,7 @@ const setupSchema = z.array(z.object({
  * Tovari bor turda tanlanadiganlar o'zgarmaydi, aks holda eski tovarlarning razmeri yoki rangi yo'qoladi.
  */
 export async function setCategoryAttributes(actor: Actor, categoryId: number, raw: z.input<typeof setupSchema>) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const input = setupSchema.parse(raw).filter((a) => a.role !== "none");
   await db.transaction(async (tx) => {
     const [category] = await tx.select().from(categories).where(eq(categories.id, categoryId)).for("update");
@@ -185,7 +185,7 @@ export const listBrands = () =>
     .orderBy(asc(brands.name));
 
 export async function saveBrand(actor: Actor, id: number | null, raw: string) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const name = z.string().trim().min(1, "Brend nomini yozing").max(80).parse(raw);
   const [before] = id ? await db.select().from(brands).where(eq(brands.id, id)) : [];
   const rows = await unique("Bu brend ro'yxatda bor", () =>
@@ -195,7 +195,7 @@ export async function saveBrand(actor: Actor, id: number | null, raw: string) {
 }
 
 export async function deleteBrand(actor: Actor, id: number) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const brand = (await listBrands()).find((b) => b.id === id);
   if (!brand) throw new UserError("Brend topilmadi");
   if (brand.products) throw new UserError(`Bu brendda ${brand.products} ta tovar bor. Avval tovarlardan olib tashlang`);

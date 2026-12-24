@@ -20,7 +20,7 @@ import { indexPhotos } from "@/server/photo-search";
 import { createProduct, getProductForAdmin, requireOwner, setProductStatus, updateProduct } from "@/server/products";
 import { clientIp } from "@/server/request";
 import { confirmSecond, finishSignIn, startSecond, stopSecond } from "@/server/second-code";
-import { challengeToken, currentStaff, dropChallenge, dropSessionCookie, keepChallenge, openSession, requireStaff, sessionToken } from "@/server/session";
+import { challengeToken, currentStaff, dropChallenge, dropSessionCookie, keepChallenge, openSession, requireRight, requireStaff, sessionToken } from "@/server/session";
 import { audit, checkPassword, setPassword, signIn, signOut } from "@/server/staff-auth";
 import { receiveStock, setOnHand } from "@/server/stock";
 import { saveImage } from "@/server/storage";
@@ -145,7 +145,7 @@ export async function updateOrder(orderId: number, _: FormResult, form: FormData
 // ---------------------------------------------------------------- Tovarlar
 
 export async function addProduct(_: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   let id = 0;
   const result = await attempt(async () => {
     id = await createProduct(actor, {
@@ -162,7 +162,7 @@ export async function addProduct(_: FormResult, form: FormData): Promise<FormRes
 }
 
 export async function saveProduct(productId: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   const result = await attempt(async () => {
     await updateProduct(actor, productId, {
       name: text(form, "name"),
@@ -181,7 +181,7 @@ export async function saveProduct(productId: number, _: FormResult, form: FormDa
 }
 
 export async function publishProduct(productId: number, status: "active" | "hidden", _: FormResult): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   const result = await attempt(async () => {
     await setProductStatus(actor, productId, status);
     return status === "active" ? "Tovar saytga chiqdi" : "Tovar saytdan yashirildi";
@@ -191,7 +191,7 @@ export async function publishProduct(productId: number, status: "active" | "hidd
 }
 
 export async function uploadPhotos(productId: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   const result = await attempt(async () => {
     const product = await getProductForAdmin(productId);
     if (!product) throw new UserError("Tovar topilmadi");
@@ -214,7 +214,7 @@ export async function uploadPhotos(productId: number, _: FormResult, form: FormD
 }
 
 export async function removePhoto(productId: number, mediaId: number, _: FormResult): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("tovar_ozgartirish");
   const result = await attempt(async () => {
     const product = await getProductForAdmin(productId);
     if (product?.status === "active" && product.media.filter((m) => m.kind === "photo").length <= 1) {
@@ -229,9 +229,8 @@ export async function removePhoto(productId: number, mediaId: number, _: FormRes
 }
 
 export async function correctStock(variantId: number, storeId: number, _: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("sanoq_tasdiq");
   const result = await attempt(async () => {
-    requireOwner(actor);
     const onHand = amount(form, "onHand");
     const note = text(form, "note");
     await db.transaction(async (tx) => {
@@ -248,7 +247,7 @@ export async function correctStock(variantId: number, storeId: number, _: FormRe
 }
 
 export async function addReceipt(_: FormResult, form: FormData): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireRight("kirim");
   const result = await attempt(async () => {
     const storeId = Number(form.get("storeId"));
     if (!storeId) throw new UserError("Do'konni tanlang");

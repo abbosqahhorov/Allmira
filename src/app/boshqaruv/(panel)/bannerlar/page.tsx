@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { getCategories, getCollections } from "@/server/catalog";
 import { BANNER_THEMES, lastDay, listBanners } from "@/server/marketing";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { tashkentDay } from "@/lib/format";
 import { editBanner } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
@@ -33,7 +33,7 @@ async function Fields({ banner, targets, nextSort }: { banner?: Banner; targets:
 
 export default async function BannersPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const [banners, categories, collections] = await Promise.all([listBanners(), getCategories(), getCollections()]);
   const targets: [string, string][] = [
     ["/chegirmalar", t("Chegirmalar")], ["/katalog", t("Butun katalog")], ["/toplamlar", t("Hamma to'plamlar")], ["/dokonlar", t("Do'konlar")],

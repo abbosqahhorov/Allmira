@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ProductList } from "@/components/admin/product-list";
 import { normalizeSearch, productCode } from "@/lib/format";
 import { listProductsForAdmin } from "@/server/products";
-import { requireStaff } from "@/server/session";
+import { can } from "@/server/actor";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Tovarlar") });
@@ -19,7 +20,7 @@ const TABS: [string, string, (p: Product) => boolean][] = [
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ tur?: string; q?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  const edits = can(await requireRight("tovar_korish"), "tovar_ozgartirish");
   const { tur, q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 80) : "";
   const all = await listProductsForAdmin();
@@ -28,7 +29,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const products = all.filter((p) => matches(p) && (!words || normalizeSearch(`${p.name} ${p.category} ${productCode(p.id)}`).includes(words)));
   return (
     <>
-      <div className="page-head"><h1>{t("Tovarlar")}</h1><div className="buttons"><Link className="button soft" href="/boshqaruv/tovarlar/excel">{t("Excel'dan yuklash")}</Link><Link className="button" href="/boshqaruv/tovarlar/yangi">{t("Tovar qo'shish")}</Link></div></div>
+      <div className="page-head"><h1>{t("Tovarlar")}</h1>{edits && <div className="buttons"><Link className="button soft" href="/boshqaruv/tovarlar/excel">{t("Excel'dan yuklash")}</Link><Link className="button" href="/boshqaruv/tovarlar/yangi">{t("Tovar qo'shish")}</Link></div>}</div>
       <nav className="tabs" aria-label={t("Holat")}>
         {TABS.map(([id, name, match]) => <Link key={id} href={`?${new URLSearchParams({ ...(id && { tur: id }), ...(query && { q: query }) })}`} aria-current={id === tab ? "page" : undefined}>{t.say(name)} <span>{all.filter(match).length}</span></Link>)}
       </nav>

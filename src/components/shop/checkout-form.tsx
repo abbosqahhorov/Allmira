@@ -2,18 +2,20 @@
 
 import Image from "next/image";
 import { Fragment, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
-import { submitOrder } from "@/app/(shop)/actions";
+import { getOffers, submitOrder } from "@/app/(shop)/actions";
+import { OfferFields, OfferRows, PlaceFields, useOffers } from "../offers";
+import type { Place } from "@/lib/regions";
 import { addDays, formatPhone, normalizePhone } from "@/lib/format";
 import { Icon } from "../icon";
 import { EmptyCart, LoadFailed } from "./cart-view";
-import { clearCart, rememberOrder, saveProfile, useAddresses, useProfile } from "./store";
+import { clearCart, rememberOrder, savePlace, saveProfile, useAddresses, usePlace, useProfile } from "./store";
 import { sumLines, useQuote } from "./use-quote";
 import { useRouter, useT } from "./i18n";
 
-type Zone = { id: number; name: string; price: number; freeFrom: number | null; daysMin: number; daysMax: number };
+type Zone = { id: number; name: string; region: string; district: string; price: number; freeFrom: number | null; daysMin: number; daysMax: number };
 type Store = { id: number; name: string; hours: string };
 
-export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]; stores: Store[]; today: string; myZoneId: number | null }) {
+export function CheckoutForm({ zones, stores, today, myZoneId, signedIn }: { zones: Zone[]; stores: Store[]; today: string; myZoneId: number | null; signedIn: boolean }) {
   const t = useT();
   const router = useRouter();
   const [attempt, setAttempt] = useState(0);
@@ -32,6 +34,10 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
+  const lastPlace = usePlace();
+  const [pickedPlace, setPlace] = useState<Place | null>(null);
+  const place = pickedPlace ?? lastPlace;
+  const offers = useOffers(`${JSON.stringify(items)}|${attempt}`, (code) => getOffers(items, code));
 
   if (done) return <p role="status">{t("Buyurtma ochilmoqda")}</p>;
   if (failed) return <LoadFailed />;
@@ -41,6 +47,7 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
   const zone = zones.find((z) => z.id === zoneId);
   const itemsTotal = sumLines(lines);
   const delivery = pickup || !zone || (zone.freeFrom !== null && itemsTotal >= zone.freeFrom) ? 0 : zone.price;
+  const total = itemsTotal - offers.off + delivery;
   const hasAll = (id: number) => lines.every((l) => (l.availableByStore[id] ?? 0) >= l.qty);
   const days = zone ? Array.from({ length: zone.daysMax - zone.daysMin + 1 }, (_, i) => addDays(today, zone.daysMin + i)) : [];
 
@@ -59,6 +66,7 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
       phone: text("phone"),
       deliveryType: pickup ? "pickup" : "delivery",
       zoneId: pickup ? null : zoneId,
+      ...(pickup ? {} : place),
       address: text("address"),
       landmark: text("landmark"),
       deliveryDate: pickup ? null : text("deliveryDate") || null,
@@ -66,11 +74,13 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
       paymentMethod: text("paymentMethod") === "card" ? "card" : "cash",
       giftWrap: data.has("giftWrap"),
       comment: text("comment"),
-      expectedTotal: itemsTotal + delivery,
+      ...offers.input,
+      expectedTotal: total,
     }).catch(() => ({ error: t("Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi"), fields: undefined }));
     if ("token" in result) {
       setDone(true);
       rememberOrder(result.token);
+      if (!pickup) savePlace(place);
       saveProfile({ name: text("name").trim(), phone: text("phone").trim() });
       clearCart();
       router.replace(`/buyurtma/${result.token}?yangi=1`);
@@ -139,8 +149,9 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
                     {zones.map((z) => <option key={z.id} value={z.id}>{z.name}, {t.som(z.price)}</option>)}
                   </select>
                 </label>
-                {field("address", t("Tuman, ko'cha, uy, xonadon"), { autoComplete: "street-address", maxLength: 300, defaultValue: home?.address })}
+                {field("address", t("Ko'cha, uy, xonadon"), { autoComplete: "street-address", maxLength: 300, defaultValue: home?.address })}
               </div>
+              <PlaceFields zone={zone} value={place} onChange={setPlace} />
               {field("landmark", t("Mo'ljal (ixtiyoriy)"), { maxLength: 200, placeholder: t("Masalan: maktab ro'parasi"), defaultValue: home?.landmark })}
               <p><b>{t("Qaysi kuni kelsin?")}</b></p>
               <div className="three">
@@ -175,10 +186,13 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
         <dl>
           <div><dt>{t("Tovarlar")}</dt><dd>{t.som(itemsTotal)}</dd></div>
           <div><dt>{pickup ? t("Do'kondan olish") : t("Yetkazish")}</dt><dd>{delivery ? t.som(delivery) : t("Bepul")}</dd></div>
-          <div className="total"><dt>{t("Jami")}</dt><dd>{t.som(itemsTotal + delivery)}</dd></div>
+          <OfferRows promo={offers.promo} bonus={offers.bonus} code={offers.offers?.code} />
+          <div className="total"><dt>{t("Jami")}</dt><dd>{t.som(total)}</dd></div>
         </dl>
+        <OfferFields state={offers} bonusNote={signedIn ? undefined : t("Bonusdan to'lash uchun kabinetingizga kiring.")} />
+        {offers.offers?.bonusOn && offers.offers.earn > 0 && <p className="earn">{t("Tovarni olgach, {n} bonus yig'asiz", { n: t.som(offers.offers.earn).replace(/\D+$/, "") })}</p>}
         {message && <p className="notice bad error" role="alert">{message}</p>}
-        <button className="button wide" disabled={sending}>{sending ? t("Yuborilmoqda") : t("Buyurtmani tasdiqlash")}</button>
+        <button className="button wide" disabled={sending || !offers.ready}>{sending ? t("Yuborilmoqda") : t("Buyurtmani tasdiqlash")}</button>
         <p>{t("Operator qo'ng'iroq qilib, buyurtmani tasdiqlaydi.")}</p>
       </aside>
     </form>

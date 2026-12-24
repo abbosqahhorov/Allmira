@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/admin/form";
 import { LookEditor } from "@/components/admin/look-editor";
 import { getAllCards } from "@/server/catalog";
 import { getLookForAdmin } from "@/server/looks";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { switchLook } from "../../../site-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -12,7 +12,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Obraz") })
 
 export default async function LookPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const id = Number((await params).id);
   const look = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getLookForAdmin(id) : null;
   if (!look) notFound();

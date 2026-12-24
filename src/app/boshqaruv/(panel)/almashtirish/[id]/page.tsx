@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/admin/form";
 import { DEFECT, EXCHANGE_TONE, priceDifferenceText } from "@/lib/exchange";
 import { EXCHANGE_STATUS, formatPhone } from "@/lib/format";
 import { getExchange } from "@/server/exchanges";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { updateExchange } from "../../../stock-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -13,7 +13,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Almashtiri
 
 export default async function ExchangePage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("almashtirish");
   const id = Number((await params).id);
   const data = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getExchange(actor, id) : null;
   if (!data) notFound();

@@ -2,9 +2,8 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, type Executor, type Tx } from "@/db";
 import { categories, orderItems, orders, products, productVariants, staff, stock, stockCountItems, stockCounts, stores } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { isManager, worksAt, type Actor } from "./actor";
+import { isManager, worksAt, need, type Actor } from "./actor";
 import { withDescendants } from "./catalog";
-import { requireOwner } from "./products";
 import { audit } from "./staff-auth";
 import { applyCount } from "./stock";
 import { requireStoreWork } from "./transfers";
@@ -34,6 +33,7 @@ async function shelfQty(ex: Executor, storeId: number, variantIds: number[]) {
 }
 
 async function lockCount(tx: Tx, countId: number, actor: Actor) {
+  requireStoreWork(actor);
   const [count] = await tx.select().from(stockCounts).where(eq(stockCounts.id, countId)).for("update");
   if (!count || !worksAt(actor, count.storeId)) throw new UserError("Sanoq topilmadi");
   return count;
@@ -121,7 +121,7 @@ export async function addCountItem(actor: Actor, countId: number, variantId: num
 }
 
 export async function approveCount(actor: Actor, countId: number, reasons: Map<number, string>) {
-  requireOwner(actor);
+  need(actor, "sanoq_tasdiq");
   return db.transaction(async (tx) => {
     const count = await lockCount(tx, countId, actor);
     if (count.status !== "submitted") throw new UserError("Bu sanoq tasdiqlashga yuborilmagan");
@@ -146,7 +146,7 @@ export async function approveCount(actor: Actor, countId: number, reasons: Map<n
 
 /** Egasi qayta sanashga beradi: farq chiqqan qatorlar bo'shatiladi */
 export async function recount(actor: Actor, countId: number) {
-  requireOwner(actor);
+  need(actor, "sanoq_tasdiq");
   await db.transaction(async (tx) => {
     const count = await lockCount(tx, countId, actor);
     if (count.status !== "submitted") throw new UserError("Bu sanoq tasdiqlashga yuborilmagan");

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { listBrands } from "@/server/attributes";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { editBrand } from "../../../setup-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -9,7 +9,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Brendlar")
 
 export default async function BrandsPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("tovar_ozgartirish");
   const rows = await listBrands();
   return (
     <>

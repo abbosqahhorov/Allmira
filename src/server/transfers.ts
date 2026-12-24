@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { products, productVariants, staff, stock, stores, transferItems, transfers } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { isManager, worksAt, type Actor } from "./actor";
+import { isManager, worksAt, need, type Actor } from "./actor";
 import { audit } from "./staff-auth";
 import { receiveTransfer, sendStock, type Line } from "./stock";
 import { variantLabel, variantName } from "./variants";
@@ -15,7 +15,7 @@ const receiver = alias(staff, "receiver");
 
 /** Kuryer do'kon tovari bilan ishlamaydi */
 export function requireStoreWork(actor: Actor) {
-  if (actor.role === "courier") throw new UserError("Bunga ruxsatingiz yo'q");
+  need(actor, "qoldiq");
 }
 
 /** Har do'konda sotuvga bo'sh turgan tovarlar: jo'natish oynasi shundan tanlaydi */
@@ -63,6 +63,7 @@ export async function createTransfer(
 
 /** Kelgan son yozib qabul qilinadi. Farq bo'lsa, kam kelgan sonni qaytaradi */
 export async function acceptTransfer(actor: Actor, transferId: number, received: Line[]) {
+  requireStoreWork(actor);
   return db.transaction(async (tx) => {
     const [transfer] = await tx.select().from(transfers).where(eq(transfers.id, transferId)).for("update");
     if (!transfer || !worksAt(actor, transfer.toStoreId)) throw new UserError("Ko'chirish topilmadi");
@@ -92,6 +93,7 @@ export async function acceptTransfer(actor: Actor, transferId: number, received:
 
 /** Jo'natma yetib bormadi yoki xato ochildi: hammasi jo'natgan do'konga qaytadi */
 export async function cancelTransfer(actor: Actor, transferId: number) {
+  requireStoreWork(actor);
   await db.transaction(async (tx) => {
     const [transfer] = await tx.select().from(transfers).where(eq(transfers.id, transferId)).for("update");
     if (!transfer || !worksAt(actor, transfer.fromStoreId)) throw new UserError("Ko'chirish topilmadi");

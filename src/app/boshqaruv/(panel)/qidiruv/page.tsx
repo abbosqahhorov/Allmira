@@ -5,18 +5,19 @@ import { formatPhone, normalizeSearch, productCode } from "@/lib/format";
 import { listOrders } from "@/server/admin-orders";
 import { listCustomers } from "@/server/people";
 import { listProductsForAdmin } from "@/server/products";
-import { requireStaff } from "@/server/session";
+import { can } from "@/server/actor";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Qidiruv") });
 
 export default async function AdminSearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator");
+  const actor = await requireRight("mijozlar");
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 80) : "";
   const [orders, customers, products] = query
-    ? await Promise.all([listOrders(actor, { query }, 20), listCustomers(query, 20), actor.role === "owner" ? listProductsForAdmin() : []])
+    ? await Promise.all([listOrders(actor, { query }, 20), listCustomers(query, 20), can(actor, "tovar_korish") ? listProductsForAdmin() : []])
     : [[], [], []];
   const found = products.filter((p) => normalizeSearch(`${p.name} ${productCode(p.id)}`).includes(normalizeSearch(query)));
   if (!orders.length && !customers.length && !found.length) {

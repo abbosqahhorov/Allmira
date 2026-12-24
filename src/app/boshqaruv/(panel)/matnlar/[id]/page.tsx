@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TextEditor } from "@/components/admin/text-editor";
 import { isPageText, pageDefinition } from "@/lib/page-texts";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getPageText } from "@/server/site";
 import { getT } from "@/server/staff-i18n";
 
@@ -10,7 +10,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Matnni tah
 
 export default async function TextPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const { id } = await params;
   if (!isPageText(id)) notFound();
   const page = pageDefinition(id), text = await getPageText(id);

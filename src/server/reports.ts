@@ -3,11 +3,11 @@ import { db } from "@/db";
 import { addDays, tashkentDay } from "@/lib/format";
 
 /**
- * Savdo: topshirilgan tovarlar puli, topshirilgan kuni bo'yicha. Yetkazish puli kirmaydi.
+ * Savdo: topshirilgan tovarlar puli, topshirilgan kuni bo'yicha. Yetkazish puli, promo-kod va bonus bilan yopilgani kirmaydi.
  * Almashtirishdagi farq va qaytgan pul almashtirish tugagan kuni yoziladi (orderProfit bilan bir xil qoida).
  */
 export const ledger = sql`(
-  select o.status_at as at, i.store_id, o.id as order_id, i.line_total as revenue, coalesce(i.cost_total, 0) as cost
+  select o.status_at as at, i.store_id, o.id as order_id, i.line_total - i.promo_off - i.bonus_off as revenue, coalesce(i.cost_total, 0) as cost
   from order_items i join orders o on o.id = i.order_id
   where o.status = 'delivered' and i.exchange_id is null
   union all
@@ -19,6 +19,24 @@ export const ledger = sql`(
 
 export type Period = { from: string; to: string };
 export const lastDays = (n: number): Period => { const to = tashkentDay(); return { from: addDays(to, 1 - n), to }; };
+
+/**
+ * Sotilgan tovarlar donalab: almashtirilgani ayirilgan, o'rniga berilgani qo'shilgan. Yig'indisi ledger dagi savdoga teng.
+ * order_id: buyurtmaning o'zi, almashtirish qatorlarida bo'sh (ikki marta sanalmaydi). sale_id: har qatorda, qaysi buyurtmaga tegishli.
+ * Tortib sotiladigan tovarda har qator bitta deb sanaladi.
+ */
+export const ledgerItems = sql`(
+  select o.status_at as at, i.order_id, i.order_id as sale_id, i.store_id, i.variant_id, i.qty, i.line_total - i.promo_off - i.bonus_off as revenue, coalesce(i.cost_total, 0) as cost, i.regular_price > i.price as discounted
+  from order_items i join orders o on o.id = i.order_id where o.status = 'delivered' and i.exchange_id is null
+  union all
+  select e.completed_at, null, e.order_id, e.store_id, i.variant_id, i.qty, i.line_total - i.promo_off - i.bonus_off, coalesce(i.cost_total, 0), i.regular_price > i.price
+  from order_items i join exchanges e on e.id = i.exchange_id where e.status = 'completed'
+  union all
+  select e.completed_at, null, e.order_id, e.store_id, i.variant_id, -x.qty, -(round(i.line_total::numeric * x.qty / i.qty) - i.promo_off * x.qty / i.qty - i.bonus_off * x.qty / i.qty), -coalesce(x.returned_cost, 0), i.regular_price > i.price
+  from exchange_items x join exchanges e on e.id = x.exchange_id join order_items i on i.id = x.order_item_id where e.status = 'completed'
+)`;
+/** Nechta sotilgani. Tortib sotiladigani bitta deb sanaladi */
+export const pieces = (line: SQL, product: SQL) => sql`coalesce(sum(case when ${product}.unit = 'piece' then ${line}.qty else sign(${line}.qty) end), 0)`;
 
 export const between = (column: SQL, { from, to }: Period) =>
   sql`${column} >= ${`${from}T00:00:00+05:00`}::timestamptz and ${column} < ${`${addDays(to, 1)}T00:00:00+05:00`}::timestamptz`;

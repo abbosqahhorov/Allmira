@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/form";
 import { getCollectionForAdmin } from "@/server/marketing";
 import { listProductsForAdmin } from "@/server/products";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { collectionProduct, editCollection } from "../../../manage-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -12,7 +12,7 @@ export const generateMetadata = async () => ({ title: (await getT())("To'plam") 
 
 export default async function CollectionPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const id = Number((await params).id);
   const collection = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getCollectionForAdmin(id) : null;
   if (!collection) notFound();

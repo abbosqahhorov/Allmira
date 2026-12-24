@@ -4,14 +4,14 @@ import { OrderTable } from "@/components/admin/order-table";
 import { formatDuration } from "@/lib/format";
 import { countByStatus, listOrders } from "@/server/admin-orders";
 import { courierResults, failReasons, lastDays } from "@/server/reports";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Yetkazish nazorati") });
 
 export default async function DeliveryPage() {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator");
+  const actor = await requireRight("buyurtma_kuryer");
   const month = lastDays(30);
   const [orders, counts, couriers, reasons] = await Promise.all([
     listOrders(actor, { statuses: ["picked", "in_transit", "failed"], deliveryOnly: true }), countByStatus(actor), courierResults(month), failReasons(month),

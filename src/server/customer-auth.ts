@@ -112,7 +112,7 @@ export async function finishLogin(secret: string, code: string, userAgent = "") 
 
 export async function findCustomer(token: string) {
   const [row] = await db
-    .select({ id: customers.id, name: customers.name, phone: customers.phone })
+    .select({ id: customers.id, name: customers.name, phone: customers.phone, cartMuted: customers.cartMuted })
     .from(customerSessions)
     .innerJoin(customers, eq(customers.id, customerSessions.customerId))
     .where(and(eq(customerSessions.tokenHash, hashToken(token)), gt(customerSessions.expiresAt, sql`now()`)));

@@ -4,7 +4,7 @@ import { COUNT_STATUS } from "@/lib/format";
 import { isManager } from "@/server/actor";
 import { getCategories, getStores } from "@/server/catalog";
 import { listCounts } from "@/server/counts";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { openCount } from "../../stock-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -14,7 +14,7 @@ const TONE = { counting: "", submitted: "new", approved: "delivered", cancelled:
 
 export default async function CountsPage() {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator", "seller");
+  const actor = await requireRight("qoldiq");
   const [stores, categories, counts] = await Promise.all([getStores(), getCategories(), listCounts(actor)]);
   const allowed = isManager(actor) ? stores : stores.filter((s) => s.id === actor.storeId);
   return (

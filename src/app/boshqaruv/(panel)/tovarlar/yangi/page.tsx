@@ -1,14 +1,14 @@
 import { NewProductForm } from "@/components/admin/new-product-form";
 import { getCategories } from "@/server/catalog";
 import { getVariantAxes } from "@/server/products";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Tovar qo'shish") });
 
 export default async function NewProductPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("tovar_ozgartirish");
   const all = await getCategories();
   const leaves = all.filter((c) => !all.some((x) => x.parentId === c.id));
   const categories = await Promise.all(leaves.map(async (c) => ({

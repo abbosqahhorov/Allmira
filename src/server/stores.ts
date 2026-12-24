@@ -4,8 +4,7 @@ import { db } from "@/db";
 import { stores } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { changed, withChanges } from "./changes";
-import type { Actor } from "./actor";
-import { requireOwner } from "./products";
+import { need, type Actor } from "./actor";
 import { audit } from "./staff-auth";
 
 const schema = z.object({
@@ -20,7 +19,7 @@ const schema = z.object({
 const FIELDS = { name: "Nomi", address: "Manzil", landmark: "Mo'ljal", phone: "Telefon", hours: "Ish vaqti", mapUrl: "Xarita havolasi" };
 
 export async function saveStore(actor: Actor, id: number, raw: z.input<typeof schema>) {
-  requireOwner(actor);
+  need(actor, "dokonlar");
   const value = schema.parse(raw);
   const [before] = await db.select().from(stores).where(eq(stores.id, id));
   const saved = await db.update(stores).set(value).where(eq(stores.id, id)).returning({ id: stores.id });

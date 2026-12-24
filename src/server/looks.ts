@@ -4,8 +4,7 @@ import { db } from "@/db";
 import { looks, products } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { changed, withChanges } from "./changes";
-import type { Actor } from "./actor";
-import { requireOwner } from "./products";
+import { need, type Actor } from "./actor";
 import { audit } from "./staff-auth";
 
 /** Tayyor obraz: bitta surat va undagi tovarlar. Bosh sahifada bittasi turadi */
@@ -20,7 +19,7 @@ const lookSchema = z.object({
 });
 
 export async function saveLook(actor: Actor, id: number | null, raw: z.input<typeof lookSchema>, image: string | null) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const input = lookSchema.parse(raw);
   if (!id && !image) throw new UserError("Obraz uchun surat tanlang");
   const ids = [...new Set(input.points.map((p) => p.productId))];
@@ -37,7 +36,7 @@ export async function saveLook(actor: Actor, id: number | null, raw: z.input<typ
 }
 
 export async function showLook(actor: Actor, id: number, show: boolean) {
-  requireOwner(actor);
+  need(actor, "sayt");
   await db.transaction(async (tx) => {
     const [look] = await tx.select().from(looks).where(eq(looks.id, id)).for("update");
     if (!look) throw new UserError("Obraz topilmadi");
@@ -49,7 +48,7 @@ export async function showLook(actor: Actor, id: number, show: boolean) {
 }
 
 export async function deleteLook(actor: Actor, id: number) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const [look] = await db.delete(looks).where(eq(looks.id, id)).returning({ title: looks.title });
   if (!look) throw new UserError("Obraz topilmadi");
   await audit(db, actor.id, "look_deleted", "look", id, { name: look.title });

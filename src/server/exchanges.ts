@@ -6,7 +6,9 @@ import {
 import { UserError } from "@/lib/errors";
 import { DEFECT, EXCHANGE_REASONS, replacementPrice, type ExchangeRequest } from "@/lib/exchange";
 import { addDays, lineTotal, tashkentDay } from "@/lib/format";
-import { isManager, worksAt, type Actor } from "./actor";
+import { settle } from "@/lib/offers";
+import { settleBonus } from "./bonus";
+import { isManager, need, worksAt, type Actor } from "./actor";
 import { canSeeOrder } from "./orders";
 import { currentPrice } from "./pricing";
 import { audit } from "./staff-auth";
@@ -74,6 +76,7 @@ export async function getExchangeOptions(order: Pick<OrderRow, "id" | "status" |
     const now = own.find((v) => v.id === item.variantId)!.price;
     return {
       id: item.id, name: item.productName, label: item.variantLabel, image: item.image, price: item.price, variantId: item.variantId,
+      sold: { qty: item.qty, promoOff: item.promoOff, bonusOff: item.bonusOff },
       left, unit, lastDay, policy: override ? ("exchange_and_refund" as const) : policy,
       options: own.filter((v) => v.isActive).map((v) => ({
         id: v.id, label: v.label || "Shu tovarning o'zi", price: replacementPrice(item.price, now, v.price), free: v.free,
@@ -85,6 +88,7 @@ export type ExchangeOption = Awaited<ReturnType<typeof getExchangeOptions>>[numb
 
 /** by: xodim ochsa Actor, mijoz o'zi ochsa buyurtma havolasidagi belgi */
 export async function requestExchange(by: { actor: Actor; orderId: number } | { token: string }, input: ExchangeRequest) {
+  if ("actor" in by) need(by.actor, "almashtirish");
   return db.transaction(async (tx) => {
     const [order] = await tx
       .select()
@@ -118,11 +122,12 @@ export async function requestExchange(by: { actor: Actor; orderId: number } | { 
       newPrice = replacementPrice(row.item.price, old!.price, next.price);
     }
     const paid = lineTotal(row.item.price, input.qty, row.unit);
+    const { difference, bonusBack } = settle(row.item, input.qty, paid, newPrice === null ? null : lineTotal(newPrice, input.qty, row.unit));
     const [exchange] = await tx
       .insert(exchanges)
       .values({
         orderId: order.id, storeId: store.id, byCourier: input.byCourier && order.deliveryType === "delivery",
-        priceDifference: (newPrice === null ? 0 : lineTotal(newPrice, input.qty, row.unit)) - paid,
+        priceDifference: difference, bonusBack,
         staffId: "actor" in by ? by.actor.id : null,
       })
       .returning({ id: exchanges.id });
@@ -152,6 +157,7 @@ async function lockExchange(tx: Tx, exchangeId: number) {
 
 async function lockForStaff(tx: Tx, actor: Actor, exchangeId: number) {
   const data = await lockExchange(tx, exchangeId);
+  need(actor, "almashtirish");
   if (!worksAt(actor, data.exchange.storeId)) throw new UserError("So'rov topilmadi");
   return data;
 }
@@ -216,12 +222,14 @@ export async function completeExchange(
           .select({ label: variantLabel, image: variantImage, price: productVariants.price })
           .from(productVariants)
           .where(eq(productVariants.id, item.newVariantId));
+        const newLine = lineTotal(item.newPrice!, item.qty, unit);
+        const { promoOff, bonusOff } = settle(sold, item.qty, lineTotal(sold.price, item.qty, unit), newLine);
         const [given] = await tx
           .insert(orderItems)
           .values({
             ...line, orderId: order.id, storeId: exchange.storeId, exchangeId, productName: sold.productName,
             variantLabel: variant!.label ?? "", image: variant!.image, regularPrice: variant!.price,
-            price: item.newPrice!, lineTotal: lineTotal(item.newPrice!, item.qty, unit), costTotal,
+            price: item.newPrice!, lineTotal: newLine, promoOff, bonusOff, costTotal,
           })
           .returning({ id: orderItems.id });
         await tx.insert(orderItemBatches).values(batches.map((b) => ({ orderItemId: given!.id, batchId: b.batchId, qty: b.qty })));
@@ -236,6 +244,7 @@ export async function completeExchange(
         orderId: order.id, method: input.paidWith, amount, status: amount > 0 ? "paid" : "refunded", receivedBy: actor.id, paidAt: new Date(),
       });
     }
+    await settleBonus(tx, order, { difference: amount, bonusBack: exchange.bonusBack });
     await tx.update(exchanges).set({ status: "completed", staffId: actor.id, completedAt: new Date() }).where(eq(exchanges.id, exchangeId));
     await audit(tx, actor.id, "exchange_completed", "exchange", exchangeId, { orderId: order.id, amount, restocked: input.restock });
   });
@@ -299,7 +308,7 @@ export const orderExchanges = async (orderId: number) =>
 export async function orderProfit(orderId: number) {
   const [row] = await db
     .select({
-      profit: sql<number>`${orders.itemsTotal}
+      profit: sql<number>`${orders.itemsTotal} - ${orders.promoDiscount} - ${orders.bonusUsed}
         + (select coalesce(sum(e.price_difference), 0) from exchanges e where e.order_id = ${orders.id} and e.status = 'completed')
         - (select coalesce(sum(i.cost_total), 0) from order_items i where i.order_id = ${orders.id})
         + (select coalesce(sum(ei.returned_cost), 0) from exchange_items ei join exchanges e on e.id = ei.exchange_id where e.order_id = ${orders.id})`.mapWith(Number),

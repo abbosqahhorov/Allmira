@@ -3,13 +3,15 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getCart, type PricedLine } from "@/app/(shop)/actions";
-import { phoneOrder } from "@/app/boshqaruv/manage-actions";
-import { addDays, normalizeSearch } from "@/lib/format";
+import { phoneOffers, phoneOrder } from "@/app/boshqaruv/manage-actions";
+import type { Place } from "@/lib/regions";
+import { addDays, normalizePhone, normalizeSearch } from "@/lib/format";
 import { Icon } from "../icon";
+import { OfferFields, OfferRows, PlaceFields, useOffers } from "../offers";
 import { useT } from "./i18n";
 
 type Product = { key: string; name: string; image: string | null; variants: { id: number; label: string; stores: Record<number, number> }[] };
-type Zone = { id: number; name: string; price: number; freeFrom: number | null; daysMin: number; daysMax: number };
+type Zone = { id: number; name: string; region: string; district: string; price: number; freeFrom: number | null; daysMin: number; daysMax: number };
 type Props = { products: Product[]; zones: Zone[]; stores: { id: number; name: string }[]; today: string };
 
 /** Operator mijoz bilan gaplashayotib to'ldiradi: avval tovar, keyin mijoz va manzil */
@@ -24,6 +26,9 @@ export function PhoneOrderForm({ products, zones, stores, today }: Props) {
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const key = useRef<string>(undefined);
+  const [place, setPlace] = useState<Place>({ region: "", district: "" });
+  const [phone, setPhone] = useState("");
+  const offers = useOffers(`${JSON.stringify(items)}|${phone}`, (code) => phoneOffers(items, code, phone));
 
   useEffect(() => {
     let current = true;
@@ -40,6 +45,7 @@ export function PhoneOrderForm({ products, zones, stores, today }: Props) {
   const ready = lines.length === items.length && lines.every((l) => items.some((i) => i.variantId === l.variantId && i.qty === l.qty));
   const itemsTotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
   const delivery = pickup || !zone || (zone.freeFrom !== null && itemsTotal >= zone.freeFrom) ? 0 : zone.price;
+  const total = itemsTotal - offers.off + delivery;
   const hasAll = (id: number) => lines.every((l) => (l.availableByStore[id] ?? 0) >= l.qty);
   const days = zone ? Array.from({ length: zone.daysMax - zone.daysMin + 1 }, (_, i) => addDays(today, zone.daysMin + i)) : [];
 
@@ -53,9 +59,9 @@ export function PhoneOrderForm({ products, zones, stores, today }: Props) {
     setError("");
     const result = await phoneOrder({
       checkoutKey: key.current, items, name: text("name"), phone: text("phone"), deliveryType: pickup ? "pickup" : "delivery",
-      zoneId: pickup ? null : zoneId, address: text("address"), landmark: text("landmark"), deliveryDate: pickup ? null : text("deliveryDate") || null,
+      zoneId: pickup ? null : zoneId, ...(pickup ? {} : place), ...offers.input, address: text("address"), landmark: text("landmark"), deliveryDate: pickup ? null : text("deliveryDate") || null,
       storeId: pickup ? storeId || null : null, paymentMethod: text("paymentMethod") === "card" ? "card" : "cash", comment: text("comment"),
-      expectedTotal: itemsTotal + delivery,
+      expectedTotal: total,
     }).catch((e: unknown) => {
       // Muvaffaqiyatli bo'lsa, Next sahifani o'zi almashtiradi va shu yerga qaytmaydi
       if (e instanceof Error && e.message.startsWith("NEXT_")) throw e;
@@ -110,7 +116,7 @@ export function PhoneOrderForm({ products, zones, stores, today }: Props) {
         <section className="panel stack">
           <h2>{t("Mijoz")}</h2>
           <div className="two">
-            <label className="field"><span>{t("Telefon")}</span><input name="phone" type="tel" required placeholder="+998 90 123 45 67" /></label>
+            <label className="field"><span>{t("Telefon")}</span><input name="phone" type="tel" required placeholder="+998 90 123 45 67" onChange={(e) => setPhone(normalizePhone(e.target.value) ?? "")} /></label>
             <label className="field"><span>{t("Ismi")}</span><input name="name" required maxLength={80} /></label>
           </div>
         </section>
@@ -128,6 +134,7 @@ export function PhoneOrderForm({ products, zones, stores, today }: Props) {
                 <label className="field"><span>{t("Hudud")}</span><select value={zoneId} onChange={(e) => setZoneId(Number(e.target.value))}>{zones.map((z) => <option key={z.id} value={z.id}>{z.name}, {t.som(z.price)}</option>)}</select></label>
                 <label className="field"><span>{t("Kuni")}</span><select key={zoneId} name="deliveryDate">{days.map((d) => <option key={d} value={d}>{t.day(d)}</option>)}</select></label>
               </div>
+              <PlaceFields zone={zone} value={place} onChange={setPlace} />
               <label className="field"><span>{t("Ko'cha, uy, xonadon")}</span><input name="address" required maxLength={300} /></label>
               <label className="field"><span>{t("Mo'ljal (ixtiyoriy)")}</span><input name="landmark" maxLength={200} /></label>
             </>
@@ -141,10 +148,12 @@ export function PhoneOrderForm({ products, zones, stores, today }: Props) {
         <dl className="pairs">
           <div><dt>{t("Tovarlar, {n} ta", { n: items.reduce((n, i) => n + i.qty, 0) })}</dt><dd>{t.som(itemsTotal)}</dd></div>
           <div><dt>{t("Yetkazish")}</dt><dd>{delivery ? t.som(delivery) : t("Bepul")}</dd></div>
-          <div><dt>{t("Jami")}</dt><dd><b>{t.som(itemsTotal + delivery)}</b></dd></div>
+          <OfferRows promo={offers.promo} bonus={offers.bonus} code={offers.offers?.code} />
+          <div><dt>{t("Jami")}</dt><dd><b>{t.som(total)}</b></dd></div>
         </dl>
+        <OfferFields state={offers} bonusNote={phone ? undefined : t("Telefon yozilsa, mijozning bonusi chiqadi.")} />
         {error && <p className="notice bad" role="alert">{error}</p>}
-        <button className="button wide" disabled={sending || !ready}>{sending ? t("Ochilmoqda") : t("Buyurtmani ochish")}</button>
+        <button className="button wide" disabled={sending || !ready || !offers.ready}>{sending ? t("Ochilmoqda") : t("Buyurtmani ochish")}</button>
       </aside>
     </form>
   );

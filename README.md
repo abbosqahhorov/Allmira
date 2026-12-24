@@ -63,7 +63,9 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Ikkinchi kod (ixtiyoriy, har xodim Profilda yoqadi): telefon ilovasidagi 30 soniyalik kod, `src/server/second-code.ts`. Telefon yo'qolsa zaxira kod, u ham bo'lmasa egasi Xodimlarda o'chiradi, egasining o'ziniki uchun `npm run staff:kod -- login`. Zaxira nusxaga tushmaydi, baza qaytarilgach qayta yoqiladi.
 - Xodimning kirishi yopilsa, paroli yoki lavozimi o'zgarsa, u hamma qurilmasidan chiqariladi.
 - Narx va jami har doim serverda bazadan hisoblanadi.
-- Har boshqaruv sahifasi va amali `requireStaff` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
+- Huquqlar `src/lib/rights.ts`da: lavozimning odatdagi huquqlari va egasi har xodimga alohida bergan farq (`staff.rights`). Sahifa `requireRight`, server ishi `need(actor, huquq)` bilan boshlanadi. Olingan narx va foydani ko'rmaydigan xodimga hisobotdagi foyda ustunlari umuman yuborilmaydi (`COST`, `analytics.ts`).
+- Xodim o'chirilsa: ishi yo'g'i bazadan o'chadi, ishi borining kirishi va shaxsiy ma'lumoti tozalanadi, tarixda ismi qoladi.
+- Har boshqaruv sahifasi va amali `requireStaff` yoki `requireRight` bilan boshlanadi, buyurtma huquqlari `canSeeOrder` va `canChangeStatus`da.
 
 ## Tarix va tashriflar
 
@@ -73,6 +75,15 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 ## Hisobot
 
 `src/server/analytics.ts` har bo'lim uchun ko'rsatkich va jadvallarni tayyorlaydi, `/boshqaruv/hisobot` va Excel fayli (`report-file.ts`) aynan shuni ko'rsatadi. Yangi jadval qo'shilsa, ikkalasida ham chiqadi. Oldingi davr: bevosita undan oldingi shuncha kun.
+
+“Qayerda nima sotildi” bo'limi `breakdown.ts`da bitta so'rov bilan hamma kesimni oladi: tovar, razmer, rang, do'kon, viloyat, tuman, sotgan xodim, kanal. Sotgan xodim: telefonda buyurtmani ochgan, saytdan kelganida uni tasdiqlagan.
+
+## Bonus, promo-kod va savat eslatmasi
+
+- Hisob `src/lib/offers.ts`da, bonus daftari `src/server/bonus.ts`da. Jami = tovarlar − promo − bonus + yetkazish. Chegirma har qatorga bo'lib yoziladi (`promo_off`, `bonus_off`), shunda qaytarishda pul pul bo'lib, bonus bonus bo'lib qaytadi va foyda to'g'ri chiqadi.
+- 1 bonus = 1 so'm, tovar topshirilganda yoziladi, muddati yaqini birinchi sarflanadi. Boshlang'ich qoida: 3% beriladi, xaridning 30% gacha to'lanadi, 365 kun yashaydi. Egasi `/boshqaruv/bonus`da o'zgartiradi.
+- Bonusni faqat kabinetiga kirgan xaridor o'z raqamiga ishlatadi, telefon buyurtmasida esa xodim.
+- Savat eslatmasi `cart-reminders.ts`, har kuni `/ishlar/savat` (06:00 UTC = 11:00 Toshkent): Telegram orqali kirgan xaridorga, haftasiga ko'pi bilan bitta.
 
 ## Filtr, savol-javob va xabarlar
 
@@ -115,6 +126,6 @@ Qaytarish faqat yangi, bo'sh bazaga: `RESTORE_DATABASE_URL=... npm run db:restor
 
 ## Hali yo'q
 
-Xaridorning SMS bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalarning Google Play va App Store'dagi nusxasi.
+Xaridorning SMS bilan kirishi, Click/Payme, EasyPOS, ilovalarning Google Play va App Store'dagi nusxasi.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.

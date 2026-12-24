@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { inquiries, productQuestions, products, productVariants, reviews, stock } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
-import { isManager, type Actor } from "./actor";
+import { isManager, need, type Actor } from "./actor";
 import { audit } from "./staff-auth";
 import { variantImage, variantLabel } from "./variants";
 
@@ -48,7 +48,7 @@ export async function askRestock(raw: z.input<typeof restockSchema>) {
 // ---------------------------------------------------------------- Boshqaruv
 
 export async function markHandled(actor: Actor, id: number) {
-  if (!isManager(actor)) throw new UserError("Buni egasi yoki operator qiladi");
+  need(actor, "murojaatlar");
   const changed = await db
     .update(inquiries)
     .set({ handledBy: actor.id, handledAt: sql`now()` })

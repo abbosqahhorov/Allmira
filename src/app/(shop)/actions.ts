@@ -20,7 +20,9 @@ import { getAllCards, getCategories, getCompanions, oneEach, popular, searchCard
 import { currentCustomer } from "@/server/customer-session";
 import { cancelOwnExchange, requestExchange } from "@/server/exchanges";
 import { applyForJob, askQuestion, askRestock, sendContact } from "@/server/inquiries";
+import { cartOrdered, saveCart } from "@/server/cart-reminders";
 import { recordEvent, withinLimit } from "@/server/limits";
+import { quoteOffers, type Offers } from "@/server/promo";
 import { checkoutSchema, placeOrder, quoteCart, type CartLine } from "@/server/orders";
 import { getClosedFor } from "@/server/closed";
 import { listNotices } from "@/server/notices";
@@ -154,17 +156,33 @@ export async function submitReview(token: string, orderItemId: number, _: FormSt
   );
 }
 
+/** Buyurtma oynasidagi promo va bonus. Kodni taxmin qilib topib bo'lmasin: xato kod bir manzildan soatiga 20 marta */
+export async function getOffers(items: { variantId: number; qty: number }[], rawCode: string): Promise<Offers> {
+  const code = String(rawCode).slice(0, 40), key = `promo:${await clientIp()}`;
+  const [lines, customer, allowed] = await Promise.all([quoteCart(items.slice(0, 50)), currentCustomer(), code ? withinLimit({ key, max: 20, minutes: 60 }) : true]);
+  const offers = await quoteOffers(lines, { code: allowed ? code : "", customerId: customer?.id ?? null });
+  if (offers.promoError) await recordEvent(key);
+  const promoError = allowed ? offers.promoError : "Juda ko'p urinish. Bir soatdan keyin urining";
+  return { ...offers, promoError: promoError && await sayError(promoError) };
+}
+
+/** Kirgan xaridorning savati eslatma uchun saqlanadi */
+export async function keepCart(items: { variantId: number; qty: number }[]) {
+  const customer = await currentCustomer();
+  if (customer) await saveCart(customer.id, items).catch((e: unknown) => console.error("Savat saqlanmadi", e));
+}
+
 export type CheckoutResult = { token: string } | { error: string; fields?: Record<string, string> };
 
 export async function submitOrder(input: z.input<typeof checkoutSchema>): Promise<CheckoutResult> {
   try {
     const closed = await getClosedFor();
     if (closed && !closed.passed) return { error: await sayError("Saytni yangilayapmiz. Birozdan keyin buyurtma bering, savatingiz saqlanib turibdi") };
-    const { token, isNew } = await placeOrder(input, { ip: await clientIp(), adCode: (await cookies()).get(AD_COOKIE)?.value });
+    const { token, isNew } = await placeOrder(input, { ip: await clientIp(), adCode: (await cookies()).get(AD_COOKIE)?.value, customerId: (await currentCustomer())?.id });
     // Mijoz Telegram javobini kutib qolmaydi
     if (isNew) {
       const visitor = { ip: await clientIp(), userAgent: (await headers()).get("user-agent") ?? "" };
-      after(() => Promise.all([alertNewOrder(token), alertLowStock(token), tellOrder({ token }), recordOrdered(visitor).catch((e: unknown) => console.error("Tashrif yozilmadi", e))]));
+      after(() => Promise.all([alertNewOrder(token), alertLowStock(token), tellOrder({ token }), cartOrdered(token).catch((e: unknown) => console.error("Savat yopilmadi", e)), recordOrdered(visitor).catch((e: unknown) => console.error("Tashrif yozilmadi", e))]));
     }
     return { token };
   } catch (error) {

@@ -17,7 +17,7 @@ import { saveSupplier } from "@/server/suppliers";
 import { amount, attempt, text, type FormResult } from "./form-tools";
 
 async function run(work: (actor: Actor) => Promise<string>): Promise<FormResult> {
-  const actor = await requireStaff("owner");
+  const actor = await requireStaff();
   const result = await attempt(() => work(actor));
   revalidatePath("/", "layout");
   return result;

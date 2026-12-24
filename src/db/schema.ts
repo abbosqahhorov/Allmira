@@ -31,6 +31,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { PhotoFeatures } from "../lib/photo-features";
+import type { RightChanges } from "../lib/rights";
 
 const id = () => integer("id").primaryKey().generatedAlwaysAsIdentity();
 const som = (name: string) => bigint(name, { mode: "number" });
@@ -66,7 +67,11 @@ export const staff = pgTable("staff", {
   telegramChatId: text("telegram_chat_id"),
   /** Boshqaruv shu tilda ochiladi */
   lang: text("lang").$type<Lang>().notNull().default("uz"),
+  /** Lavozimidagidan farq qiladigan huquqlari (src/lib/rights.ts) */
+  rights: jsonb("rights").$type<RightChanges>().notNull().default({}),
   isActive: boolean("is_active").notNull().default(true),
+  /** O'chirilgan xodim ro'yxatda chiqmaydi, lekin qilgan ishlari tarixda uning nomi bilan qoladi */
+  removedAt: at("removed_at"),
   createdAt: createdAt(),
 }, (t) => [
   check("staff_seller_store", sql`${t.role} <> 'seller' or ${t.storeId} is not null`),
@@ -449,6 +454,8 @@ export const customers = pgTable("customers", {
   telegramLang: text("telegram_lang").$type<Lang>().notNull().default("uz"),
   /** Buyurtma xabarlarini o'chirib qo'ygan. Kirish kodi baribir keladi */
   telegramMuted: boolean("telegram_muted").notNull().default(false),
+  /** Savatda qolgan tovarni eslatmaslikni so'ragan */
+  cartMuted: boolean("cart_muted").notNull().default(false),
   staffNote: text("staff_note").notNull().default(""),
   createdAt: createdAt(),
 });
@@ -513,6 +520,9 @@ export const adVisits = pgTable("ad_visits", {
 export const deliveryZones = pgTable("delivery_zones", {
   id: id(),
   name: text("name").notNull().unique(),
+  /** Viloyat va tuman (src/lib/regions.ts). Hudud bir nechtasini qamrasa, bo'sh turadi va xaridor tanlaydi */
+  region: text("region").notNull().default(""),
+  district: text("district").notNull().default(""),
   price: som("price").notNull(),
   /** Shu summadan boshlab bepul. Bo'sh bo'lsa, bepul yetkazish yo'q */
   freeFrom: som("free_from"),
@@ -521,6 +531,29 @@ export const deliveryZones = pgTable("delivery_zones", {
   isActive: boolean("is_active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
 }, (t) => [check("delivery_zones_days", sql`${t.daysMin} >= 0 and ${t.daysMax} >= ${t.daysMin}`)]);
+
+export type PromoKind = "percent" | "sum";
+/** Kod doim katta harfda. Bekor qilingan buyurtma hisobga kirmaydi, kod yana ishlatiladi */
+export const promoCodes = pgTable("promo_codes", {
+  id: id(),
+  code: text("code").notNull().unique(),
+  kind: text("kind").$type<PromoKind>().notNull(),
+  /** Foiz yoki so'm */
+  value: som("value").notNull(),
+  /** Foizli kodda chegirma shundan oshmaydi */
+  maxDiscount: som("max_discount"),
+  minTotal: som("min_total").notNull().default(0),
+  startsOn: date("starts_on"),
+  endsOn: date("ends_on"),
+  totalLimit: integer("total_limit"),
+  perCustomer: integer("per_customer"),
+  firstOnly: boolean("first_only").notNull().default(false),
+  /** Chegirmadagi tovarga ham ishlaydimi */
+  withSale: boolean("with_sale").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
+  note: text("note").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [check("promo_codes_value", sql`${t.value} > 0 and (${t.kind} <> 'percent' or ${t.value} <= 100)`)]).enableRLS();
 
 export const orderStatus = pgEnum("order_status", [
   "new", "confirmed", "picked", "in_transit", "ready", "delivered", "failed", "cancelled",
@@ -545,6 +578,8 @@ export const orders = pgTable("orders", {
   zoneId: integer("zone_id").references(() => deliveryZones.id),
   address: text("address").notNull().default(""),
   landmark: text("landmark").notNull().default(""),
+  region: text("region").notNull().default(""),
+  district: text("district").notNull().default(""),
   deliveryDate: date("delivery_date"),
   /** Buyurtma yig'iladigan yoki mijoz olib ketadigan do'kon */
   storeId: integer("store_id").notNull().references(() => stores.id),
@@ -554,6 +589,9 @@ export const orders = pgTable("orders", {
   pickupCode: text("pickup_code"),
   itemsTotal: som("items_total").notNull(),
   deliveryPrice: som("delivery_price").notNull(),
+  promoId: integer("promo_id").references(() => promoCodes.id),
+  promoDiscount: som("promo_discount").notNull().default(0),
+  bonusUsed: som("bonus_used").notNull().default(0),
   total: som("total").notNull(),
   paymentMethod: paymentMethod("payment_method").notNull(),
   giftWrap: boolean("gift_wrap").notNull().default(false),
@@ -568,7 +606,9 @@ export const orders = pgTable("orders", {
   index("orders_customer_idx").on(t.customerId),
   index("orders_courier_idx").on(t.courierId, t.status),
   index("orders_created_idx").on(t.createdAt),
-  check("orders_total", sql`${t.total} = ${t.itemsTotal} + ${t.deliveryPrice}`),
+  index("orders_promo_idx").on(t.promoId),
+  check("orders_total", sql`${t.total} = ${t.itemsTotal} - ${t.promoDiscount} - ${t.bonusUsed} + ${t.deliveryPrice}`),
+  check("orders_discounts", sql`${t.promoDiscount} >= 0 and ${t.bonusUsed} >= 0 and ${t.promoDiscount} + ${t.bonusUsed} <= ${t.itemsTotal}`),
   check("orders_delivery", sql`${t.deliveryType} = 'pickup' or (${t.zoneId} is not null and ${t.address} <> '')`),
 ]);
 
@@ -586,6 +626,9 @@ export const orderItems = pgTable("order_items", {
   regularPrice: som("regular_price").notNull(),
   price: som("price").notNull(),
   lineTotal: som("line_total").notNull(),
+  /** Buyurtmadagi promo-kod va bonusning shu qatorga tushgan ulushi. Savdo = lineTotal - promoOff - bonusOff */
+  promoOff: som("promo_off").notNull().default(0),
+  bonusOff: som("bonus_off").notNull().default(0),
   /** Olingan narx yig'indisi, topshirilganda partiyalardan hisoblanadi */
   costTotal: som("cost_total"),
   /** Almashtirishda berilgan tovar. Bo'sh bo'lsa, buyurtmaning o'zidagi tovar */
@@ -594,6 +637,7 @@ export const orderItems = pgTable("order_items", {
   uniqueIndex("order_items_variant_uq").on(t.orderId, t.variantId).where(sql`${t.exchangeId} is null`),
   index("order_items_variant_idx").on(t.variantId),
   check("order_items_qty", sql`${t.qty} > 0`),
+  check("order_items_off", sql`${t.promoOff} >= 0 and ${t.bonusOff} >= 0 and ${t.promoOff} + ${t.bonusOff} <= ${t.lineTotal}`),
 ]);
 
 /** Sotilgan tovar qaysi partiyadan olingani. Qaytsa, o'sha partiyaga qo'shiladi */
@@ -662,6 +706,8 @@ export const exchanges = pgTable("exchanges", {
   byCourier: boolean("by_courier").notNull().default(false),
   /** Musbat: mijoz qo'shib to'laydi. Manfiy: mijozga qaytariladi */
   priceDifference: som("price_difference").notNull().default(0),
+  /** Pul bilan emas, bonus bo'lib qaytadigani */
+  bonusBack: som("bonus_back").notNull().default(0),
   staffId: integer("staff_id").references(() => staff.id),
   /** Rad etish yoki bekor qilish sababi */
   note: text("note").notNull().default(""),
@@ -823,3 +869,35 @@ export const pushOrders = pgTable("push_orders", {
   subId: integer("sub_id").notNull().references(() => pushSubs.id, { onDelete: "cascade" }),
   orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.subId, t.orderId] }), index("push_orders_order_idx").on(t.orderId)]).enableRLS();
+
+export type BonusKind = "earn" | "spend" | "back" | "reverse" | "manual";
+/**
+ * Mijoz bonusi, 1 bonus = 1 so'm. Musbat qator bir ulush: left undan qolgani, muddati tugagani hisobga kirmaydi.
+ * Sarflanganda avval muddati yaqini ketadi. Balans = muddati o'tmagan left yig'indisi (src/server/bonus.ts).
+ */
+export const bonusEntries = pgTable("bonus_entries", {
+  id: id(),
+  customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  orderId: integer("order_id").references(() => orders.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<BonusKind>().notNull(),
+  amount: som("amount").notNull(),
+  left: som("left_amount").notNull().default(0),
+  expiresAt: at("expires_at"),
+  staffId: integer("staff_id").references(() => staff.id),
+  note: text("note").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [
+  index("bonus_entries_customer_idx").on(t.customerId, t.createdAt),
+  index("bonus_entries_order_idx").on(t.orderId),
+  check("bonus_entries_left", sql`${t.amount} <> 0 and ${t.left} between 0 and greatest(${t.amount}, 0)`),
+]).enableRLS();
+
+/** Kirgan xaridorning savati. Faqat eslatma uchun: buyurtma baribir qurilmadagi savatdan beriladi */
+export const savedCarts = pgTable("saved_carts", {
+  customerId: integer("customer_id").primaryKey().references(() => customers.id, { onDelete: "cascade" }),
+  items: jsonb("items").$type<{ variantId: number; qty: number }[]>().notNull(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+  /** Oxirgi eslatma. Tez-tez bezovta qilmaslik uchun */
+  remindedAt: at("reminded_at"),
+  reminders: integer("reminders").notNull().default(0),
+}).enableRLS();

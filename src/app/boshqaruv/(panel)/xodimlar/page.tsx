@@ -1,6 +1,7 @@
 import { ActionForm } from "@/components/admin/form";
 import { PersonFields } from "@/components/admin/person-fields";
 import { formatAgo, formatPhone, STAFF_ROLE } from "@/lib/format";
+import { canGive, hasRight, RIGHTS, type Right } from "@/lib/rights";
 import { getStores } from "@/server/catalog";
 import { listStaff } from "@/server/people";
 import { requireStaff } from "@/server/session";
@@ -8,6 +9,8 @@ import { addStaff, changeStaff } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Xodimlar") });
+
+const RIGHT_KEYS = Object.keys(RIGHTS) as Right[];
 
 export default async function StaffPage() {
   const t = await getT();
@@ -29,6 +32,26 @@ export default async function StaffPage() {
                 <details>
                   <summary className="link">{t("O'zgartirish")}</summary>
                   <ActionForm action={changeStaff.bind(null, p.id)}><PersonFields person={p} stores={stores} /><button className="button" name="action" value="save">{t("Saqlash")}</button></ActionForm>
+                  {p.role !== "owner" && (
+                    <ActionForm action={changeStaff.bind(null, p.id)} className="rights">
+                      <h3>{t("Nimalarga ruxsati bor")}</h3>
+                      <p className="muted">{t("Belgini qo'ying yoki oling va saqlang. Yangi huquq darhol ishlaydi, xodim qayta kirishi shart emas.")}</p>
+                      <div className="rights-groups">
+                        {[...Map.groupBy(RIGHT_KEYS.filter((r) => canGive(p.role, r)), (r) => RIGHTS[r][0])].map(([group, list]) => (
+                          <fieldset key={group}>
+                            <legend>{t.say(group)}</legend>
+                            {list.map((r) => (
+                              <label key={r} className="check">
+                                <input type="checkbox" name="right" value={r} defaultChecked={hasRight(p, r)} />
+                                <span>{t.say(RIGHTS[r][1])}{p.rights[r] !== undefined && <small>{p.rights[r] ? t("qo'shimcha berilgan") : t("olib qo'yilgan")}</small>}</span>
+                              </label>
+                            ))}
+                          </fieldset>
+                        ))}
+                      </div>
+                      <button className="button" name="action" value="rights">{t("Huquqlarni saqlash")}</button>
+                    </ActionForm>
+                  )}
                   <ActionForm action={changeStaff.bind(null, p.id)}>
                     <div className="buttons">
                       <button className="button soft" name="action" value="password">{t("Yangi parol berish")}</button>
@@ -36,6 +59,13 @@ export default async function StaffPage() {
                       <button className={`button ${p.isActive ? "danger" : "soft"}`} name="action" value={p.isActive ? "close" : "open"}>{p.isActive ? t("Kirishni yopish") : t("Kirishni ochish")}</button>
                     </div>
                   </ActionForm>
+                  <details>
+                    <summary className="link">{t("Xodimni o'chirish")}</summary>
+                    <ActionForm action={changeStaff.bind(null, p.id)}>
+                      <p>{t("{name} ro'yxatdan butunlay o'chadi va qayta kira olmaydi. Qilgan ishlari tarixda qoladi. Vaqtincha to'xtatish uchun kirishni yopish yetarli.", { name: p.fullName })}</p>
+                      <button className="button danger" name="action" value="remove">{t("Ha, o'chirish")}</button>
+                    </ActionForm>
+                  </details>
                 </details>
               )}
             </section>

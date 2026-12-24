@@ -9,10 +9,9 @@ import { cleanSections, HOME_SECTIONS, isPageText, pageDefinition, type HomeSect
 import { plural } from "@/lib/i18n/core";
 import { cleanTheme, CORNERS, DEFAULT_THEME, FONT_IDS, HEX, PREVIEW_COOKIE, readPreview, type Corners, type Theme } from "@/lib/theme";
 import { changed, withChanges } from "./changes";
-import type { Actor } from "./actor";
+import { need, type Actor } from "./actor";
 import { getReturnDays, getZones } from "./content";
 import { getT, getTr, translateAll } from "./i18n";
-import { requireOwner } from "./products";
 import { audit } from "./staff-auth";
 
 /** Egasi boshqaruvdan o'zgartiradigan ko'rinish, rasm va matnlar. Hammasi settings jadvalida */
@@ -59,18 +58,18 @@ const patchLook = async (actor: Actor, patch: Partial<SiteLook>, name: string) =
 };
 
 export async function saveTheme(actor: Actor, raw: z.input<typeof themeSchema> | null) {
-  requireOwner(actor);
+  need(actor, "sayt");
   await patchLook(actor, raw ? themeSchema.parse(raw) : DEFAULT_THEME, raw ? "Rang va shrift" : "Asl ko'rinish");
 }
 
 export async function saveLogo(actor: Actor, logoText: string, image: string | null | undefined) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const text = z.string().trim().min(1, "Do'kon nomini yozing").max(24, "Nom 24 belgidan oshmasin").parse(logoText);
   await patchLook(actor, { logoText: text, ...(image !== undefined && { logoImage: image }) }, "Logotip");
 }
 
 export async function savePicture(actor: Actor, slot: string, id: number, image: string) {
-  requireOwner(actor);
+  need(actor, "sayt");
   if (slot === "haqimizda") return patchLook(actor, { aboutImage: image }, "Biz haqimizda surati");
   if (slot !== "kategoriya") throw new UserError("Rasm joyi topilmadi");
   const [row] = await db.update(categories).set({ image }).where(eq(categories.id, id)).returning({ name: categories.name });
@@ -96,7 +95,7 @@ const sectionsSchema = z.array(z.object({
 const homeOrder = (list: HomeSection[]) => list.filter((s) => s.show).map((s) => HOME_SECTIONS[s.id].name).join(", ");
 
 export async function saveHomeSections(actor: Actor, raw: z.input<typeof sectionsSchema>) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const value = cleanSections(sectionsSchema.parse(raw));
   if (!value.some((s) => s.show)) throw new UserError("Bosh sahifada kamida bitta qism ko'rinsin");
   const before = await getHomeSections();
@@ -134,7 +133,7 @@ const partsSchema = z.array(z.object({
 })).min(1, "Kamida bitta qism qolsin").max(80, "80 tadan ko'p qism bo'lmaydi");
 
 export async function savePageText(actor: Actor, id: string, raw: { parts: z.input<typeof partsSchema>; approved: boolean }) {
-  requireOwner(actor);
+  need(actor, "sayt");
   if (!isPageText(id)) throw new UserError("Sahifa topilmadi");
   const page = pageDefinition(id);
   const parts = partsSchema.parse(raw.parts).map(({ group, ...p }) => (page.kind === "faq" ? { group: group || "Boshqa", ...p } : p));
@@ -152,7 +151,7 @@ export async function savePageText(actor: Actor, id: string, raw: { parts: z.inp
 }
 
 export async function resetPageText(actor: Actor, id: string) {
-  requireOwner(actor);
+  need(actor, "sayt");
   if (!isPageText(id)) throw new UserError("Sahifa topilmadi");
   await db.delete(settings).where(eq(settings.key, pageKey(id)));
   await audit(db, actor.id, "page_reset", "settings", id, { name: pageDefinition(id).name });

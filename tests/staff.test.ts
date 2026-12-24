@@ -78,7 +78,7 @@ describe("tovar", () => {
   it("razmer tanlanmasa xato beradi, xodim tovar qo'sha olmaydi", async () => {
     const ids = await axes();
     await expect(createProduct(f.owner, { ...base(), valueIds: ids.slice(0, 2) })).rejects.toThrow("Razmer");
-    await expect(createProduct(f.sellerA, { ...base(), valueIds: ids })).rejects.toThrow("egasi");
+    await expect(createProduct(f.sellerA, { ...base(), valueIds: ids })).rejects.toThrow("ruxsat");
   });
 
   it("narx o'zgarsa, eski va yangi narx kim o'zgartirgani bilan yoziladi", async () => {

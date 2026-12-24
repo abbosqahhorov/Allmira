@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { CategoryFields } from "@/components/admin/category-fields";
 import { ActionForm } from "@/components/admin/form";
 import { getCategoryForAdmin, listAttributes } from "@/server/attributes";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { editCategory } from "../../../manage-actions";
 import { editCategoryAttributes } from "../../../setup-actions";
 import { getT } from "@/server/staff-i18n";
@@ -12,7 +12,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Kategoriya
 
 export default async function CategorySettingsPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("tovar_ozgartirish");
   const id = Number((await params).id);
   const category = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getCategoryForAdmin(id) : null;
   if (!category) notFound();

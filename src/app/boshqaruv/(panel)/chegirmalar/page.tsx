@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { tashkentDay } from "@/lib/format";
 import { lastDay, listDiscounts } from "@/server/marketing";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { endDiscount } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -11,7 +11,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Chegirmala
 
 export default async function DiscountsPage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("narx");
   const rows = await listDiscounts();
   const now = new Date();
   return (

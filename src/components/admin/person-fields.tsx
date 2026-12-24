@@ -6,8 +6,8 @@ import { useT } from "./i18n";
 
 const CAN: Record<StaffRole, string> = {
   owner: "Hammasini ko'radi va o'zgartiradi.",
-  operator: "Buyurtma, mijoz, yetkazish va murojaatlar. Foyda va olingan narxni ko'rmaydi.",
-  seller: "O'z do'konidagi buyurtma, qoldiq, almashtirish, ko'chirish va sanoq.",
+  operator: "Buyurtma, mijoz, yetkazish va murojaatlar. Ruxsatini keyin kengaytirsa bo'ladi.",
+  seller: "O'z do'konidagi buyurtma, qoldiq, almashtirish, ko'chirish va sanoq. Ruxsatini keyin kengaytirsa bo'ladi.",
   courier: "Faqat o'ziga biriktirilgan buyurtmalar.",
 };
 type Person = { fullName: string; phone: string; role: StaffRole; storeId: number | null };

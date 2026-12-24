@@ -6,9 +6,8 @@ import { UserError } from "@/lib/errors";
 import { OTHER_LANGS, type OtherLang } from "@/lib/i18n/core";
 import { PAGE_TEXTS, pageDefinition, type PageTextId } from "@/lib/page-texts";
 import { changed, withChanges, type Change } from "./changes";
-import type { Actor } from "./actor";
+import { need, type Actor } from "./actor";
 import { builtIn, textKey } from "./i18n";
-import { requireOwner } from "./products";
 import { getHomeSections, getPageText } from "./site";
 import { audit } from "./staff-auth";
 
@@ -85,7 +84,7 @@ const marks = (text: string) => [...new Set(text.match(/\{(kun|narx|yetkazish)\}
 
 /** Bo'sh qoldirilsa, tarjima o'chadi va saytda o'zbekchasi (yoki lug'atdagisi) chiqadi */
 export async function saveTranslations(actor: Actor, raw: z.input<typeof inputSchema>) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const rows = inputSchema.parse(raw);
   for (const r of rows) {
     if (r.text && marks(r.text) !== marks(r.source)) throw new UserError(`“${r.source.slice(0, 40)}…” tarjimasida ${marks(r.source) || "ortiqcha belgi yo'q"} turishi kerak`);

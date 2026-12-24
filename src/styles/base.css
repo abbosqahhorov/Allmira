@@ -167,3 +167,24 @@ dialog::backdrop { background: rgb(29 24 48 / 0.5); }
 .scan-stock table { width: 100%; border-collapse: collapse; }
 .scan-stock :is(th, td) { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .scan-stock .current { background: var(--tint); }
+
+/* Bonus va promo-kod: saytda ham, boshqaruvda ham */
+.offers { display: grid; gap: 10px; padding-block: 12px; }
+.offers > .link { justify-self: start; min-height: 44px; }
+.offer-bonus { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: calc(12px * var(--round, 1)); background: var(--tint); cursor: pointer; }
+.offer-bonus input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.offer-bonus b { display: block; font-weight: 600; }
+.offer-bonus span { font-size: 15px; }
+.offer-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.offer-line input { text-transform: uppercase; }
+.offer-code { display: flex; align-items: center; gap: 12px; }
+.offer-code b { padding: 6px 12px; border-radius: 8px; border: 1.5px dashed var(--accent); }
+.bonus-log { display: grid; }
+.bonus-log li { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; }
+.bonus-log li + li { border-top: 1px solid var(--line); }
+.bonus-log span { min-width: 0; }
+.bonus-log span b { font-weight: 500; }
+.bonus-log small { display: block; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.bonus-log li > b { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bonus-log .minus { color: var(--sale); }
+.bonus-log .plus { color: var(--ok); }

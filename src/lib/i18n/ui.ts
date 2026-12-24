@@ -2,6 +2,22 @@ import type { Dictionary } from "./core";
 
 /** Brauzerda ishlaydigan qismlar yozuvlari: kalit o'zbekcha, keyin ruscha va inglizcha. [a|b|c] ichidan songa mos shakl olinadi. Sahifa bilan xaridorga yuboriladi */
 export const UI = {
+  "Bonusim": ["Мои бонусы", "My bonus"],
+  "{n} bonus": ["{n} [бонус|бонуса|бонусов]", "{n} bonus"],
+  "Har xariddan yig'iladi": ["Копятся с каждой покупки", "Earned on every order"],
+  "{som} bonusdan to'lash": ["Оплатить бонусами {som}", "Pay {som} with bonus"],
+  "Bonus bu xaridga yetmaydi": ["Бонусов не хватает для этой покупки", "Not enough bonus for this order"],
+  "Balansda {n} bonus": ["На балансе {n} [бонус|бонуса|бонусов]", "{n} bonus on your balance"],
+  "Kodni olib tashlash": ["Убрать код", "Remove code"],
+  "Promo-kod bormi?": ["Есть промокод?", "Have a promo code?"],
+  "Promo-kod": ["Промокод", "Promo code"],
+  "Qo'llash": ["Применить", "Apply"],
+  "Bonusdan": ["Бонусами", "From bonus"],
+  "Viloyat": ["Область", "Region"],
+  "Tuman yoki shahar": ["Район или город", "District or city"],
+  "Bonusdan to'lash uchun kabinetingizga kiring.": ["Чтобы платить бонусами, войдите в кабинет.", "Sign in to pay with bonus."],
+  "Tovarni olgach, {n} bonus yig'asiz": ["После получения начислим {n} [бонус|бонуса|бонусов]", "You will earn {n} bonus after delivery"],
+  "yana {som} bonus": ["ещё {som} бонусами", "plus {som} in bonus"],
   "Kameraga ruxsat berilmagan. Brauzer sozlamasidan ruxsat bering yoki kodni qo'lda yozing.": ["Нет доступа к камере. Разрешите его в настройках браузера или введите код вручную.", "Camera access is blocked. Allow it in your browser settings or type the code."],
   "Kamera ochilmadi. Kodni qo'lda yozing.": ["Камера не открылась. Введите код вручную.", "The camera did not open. Type the code instead."],
   "Yorliqdagi shtrix-kodni ramkaga to'g'rilang": ["Наведите рамку на штрих-код на бирке", "Line up the barcode on the tag with the frame"],

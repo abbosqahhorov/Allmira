@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatNumber } from "@/lib/format";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { listReceipts, listSuppliers, receiptTotals } from "@/server/suppliers";
 import { getT } from "@/server/staff-i18n";
 
@@ -8,7 +8,7 @@ export const generateMetadata = async () => ({ title: (await getT())("Kirimlar")
 
 export default async function ReceiptsPage({ searchParams }: { searchParams: Promise<{ kimdan?: string }> }) {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("kirim");
   const { kimdan } = await searchParams;
   const suppliers = await listSuppliers();
   const supplier = suppliers.find((x) => String(x.s.id) === kimdan)?.s;

@@ -98,9 +98,9 @@ describe("qo'shish", () => {
   });
 
   it("faqat egasi yuklay oladi", async () => {
-    await expect(checkImport(f.sellerA, [row(2)], false)).rejects.toThrow("faqat egasi");
-    await expect(importProducts(f.sellerA, { rows: [row(2)], acceptNew: false, storeId: null })).rejects.toThrow("faqat egasi");
-    await expect(assignBarcodes(f.sellerA, [f.productId])).rejects.toThrow("faqat egasi");
+    await expect(checkImport(f.sellerA, [row(2)], false)).rejects.toThrow("ruxsat");
+    await expect(importProducts(f.sellerA, { rows: [row(2)], acceptNew: false, storeId: null })).rejects.toThrow("ruxsat");
+    await expect(assignBarcodes(f.sellerA, [f.productId])).rejects.toThrow("ruxsat");
   });
 });
 

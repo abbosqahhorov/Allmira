@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
 import { isOpenToSearch } from "@/lib/seo";
 import { findGaps, getSearchCodes } from "@/server/seo";
-import { requireStaff } from "@/server/session";
+import { requireRight } from "@/server/session";
 import { changeSearchCodes } from "../../setup-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -18,7 +18,7 @@ const STEPS: [string, string, string][] = [
 
 export default async function FindablePage() {
   const t = await getT();
-  await requireStaff("owner");
+  await requireRight("sayt");
   const [codes, gaps] = await Promise.all([getSearchCodes(), findGaps()]);
   const open = isOpenToSearch();
   return (

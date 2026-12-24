@@ -3,9 +3,9 @@ import { db } from "@/db";
 import { products, productVariants } from "@/db/schema";
 import { ownBarcode } from "@/lib/barcode";
 import { UserError } from "@/lib/errors";
-import type { Actor } from "./actor";
+import { need, type Actor } from "./actor";
 import { currentPrice } from "./pricing";
-import { isUniqueViolation, requireOwner } from "./products";
+import { isUniqueViolation } from "./products";
 import { audit } from "./staff-auth";
 import { variantLabel } from "./variants";
 
@@ -27,7 +27,7 @@ export async function listLabels(productIds: number[]) {
 
 /** Kodi yo'q variantlarga do'konning ichki kodini beradi, borlariga tegmaydi */
 export async function assignBarcodes(actor: Actor, productIds: number[]) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   if (!productIds.length) throw new UserError("Tovar tanlanmagan");
   try {
     return await db.transaction(async (tx) => {

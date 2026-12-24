@@ -5,8 +5,8 @@ import { products, productVariants, receipts, staff, stockBatches, stores, suppl
 import { UserError } from "@/lib/errors";
 import { normalizePhone, tashkentDay } from "@/lib/format";
 import { changed, withChanges } from "./changes";
-import type { Actor } from "./actor";
-import { isUniqueViolation, requireOwner } from "./products";
+import { need, type Actor } from "./actor";
+import { isUniqueViolation } from "./products";
 import { audit } from "./staff-auth";
 import { variantImage, variantLabel } from "./variants";
 
@@ -103,7 +103,7 @@ const supplierSchema = z.object({
 });
 
 export async function saveSupplier(actor: Actor, id: number | null, raw: z.input<typeof supplierSchema>) {
-  requireOwner(actor);
+  need(actor, "kirim");
   const input = supplierSchema.parse(raw);
   const [before] = id ? await db.select().from(suppliers).where(eq(suppliers.id, id)) : [];
   const rows = await (id

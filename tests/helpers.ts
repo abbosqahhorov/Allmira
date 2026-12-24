@@ -25,7 +25,7 @@ export async function fixture() {
     ])
     .returning();
   const actor = (login: string): Actor => people.find((p) => p.login === login)!;
-  const [zone] = await db.insert(t.deliveryZones).values({ name: "Shahar", price: 25_000, freeFrom: 1_000_000 }).returning();
+  const [zone] = await db.insert(t.deliveryZones).values({ name: "Shahar", region: "Toshkent shahri", district: "Yunusobod tumani", price: 25_000, freeFrom: 1_000_000 }).returning();
   const [category] = await db.insert(t.categories).values({ slug: "k", name: "Ko'ylak" }).returning();
   const [product] = await db
     .insert(t.products)

@@ -8,8 +8,9 @@ import { UserError } from "@/lib/errors";
 import { addDays, formatSom, RETURN_POLICY, slugify, tashkentDay } from "@/lib/format";
 import { repriced } from "@/lib/repricing";
 import { changed, withChanges } from "./changes";
-import type { Actor } from "./actor";
-import { isUniqueViolation, requireOwner, setActor } from "./products";
+import { isPlace, REGIONS } from "@/lib/regions";
+import { need, type Actor } from "./actor";
+import { isUniqueViolation, setActor } from "./products";
 import { audit } from "./staff-auth";
 
 const name = z.string().trim().min(2, "Nomini yozing").max(120);
@@ -36,7 +37,7 @@ const repriceSchema = z.object({
  * Asosiy narx o'zgarganda chegirma qoladi, faqat yangi narxdan past bo'lmay qolgani olib tashlanadi.
  */
 export async function reprice(actor: Actor, raw: z.input<typeof repriceSchema>) {
-  requireOwner(actor);
+  need(actor, "narx");
   const input = repriceSchema.parse(raw);
   return db.transaction(async (tx) => {
     await setActor(tx, actor);
@@ -67,7 +68,7 @@ export async function reprice(actor: Actor, raw: z.input<typeof repriceSchema>) 
 }
 
 export async function removeDiscount(actor: Actor, productId: number) {
-  requireOwner(actor);
+  need(actor, "narx");
   await db.transaction(async (tx) => {
     await setActor(tx, actor);
     const [product] = await tx.select({ name: products.name }).from(products).where(eq(products.id, productId));
@@ -104,7 +105,7 @@ const bannerSchema = z.object({
 export const listBanners = () => db.select().from(banners).orderBy(asc(banners.sort), asc(banners.id));
 
 export async function saveBanner(actor: Actor, id: number | null, raw: z.input<typeof bannerSchema>, images: string[]) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const { until, ...input } = bannerSchema.parse(raw);
   const values = { ...input, endsAt: endOf(until), ...(images.length && { images }) };
   if (!id && !images.length) throw new UserError("Banner uchun surat tanlang");
@@ -119,7 +120,7 @@ export async function saveBanner(actor: Actor, id: number | null, raw: z.input<t
 }
 
 export async function toggleBanner(actor: Actor, id: number, isActive: boolean) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const [row] = await db.update(banners).set({ isActive }).where(eq(banners.id, id)).returning({ name: banners.title });
   await audit(db, actor.id, isActive ? "banner_shown" : "banner_hidden", "banner", id, { ...row });
 }
@@ -150,7 +151,7 @@ export async function getCollectionForAdmin(id: number) {
 }
 
 export async function saveCollection(actor: Actor, id: number | null, raw: z.input<typeof collectionSchema>, image: string | null) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const input = collectionSchema.parse(raw);
   const values = { ...input, ...(image && { image }) };
   const [before] = id ? await db.select().from(collections).where(eq(collections.id, id)) : [];
@@ -171,7 +172,7 @@ export async function saveCollection(actor: Actor, id: number | null, raw: z.inp
 }
 
 export async function changeCollectionProduct(actor: Actor, collectionId: number, productId: number, add: boolean) {
-  requireOwner(actor);
+  need(actor, "sayt");
   const pair = and(eq(collectionProducts.collectionId, collectionId), eq(collectionProducts.productId, productId));
   const [collection] = await db.select({ name: collections.name }).from(collections).where(eq(collections.id, collectionId));
   const record = (product = "") => audit(db, actor.id, add ? "collection_product_added" : "collection_product_removed", "collection", collectionId, { name: `${collection?.name ?? ""}: ${product}` });
@@ -198,13 +199,13 @@ export const listAds = () =>
       ad: adLinks,
       visits: sql<number>`(select count(*) from ${adVisits} x where x.ad_link_id = ad_links.id)`.mapWith(Number),
       orders: sql<number>`(select count(*) from ${orders} o where o.ad_link_id = ad_links.id and o.status <> 'cancelled')`.mapWith(Number),
-      revenue: sql<number>`(select coalesce(sum(o.items_total), 0) from ${orders} o where o.ad_link_id = ad_links.id and o.status = 'delivered')`.mapWith(Number),
+      revenue: sql<number>`(select coalesce(sum(o.items_total - o.promo_discount - o.bonus_used), 0) from ${orders} o where o.ad_link_id = ad_links.id and o.status = 'delivered')`.mapWith(Number),
     })
     .from(adLinks)
     .orderBy(desc(adLinks.isActive), desc(adLinks.id));
 
 export async function createAd(actor: Actor, raw: z.input<typeof adSchema>) {
-  requireOwner(actor);
+  need(actor, "reklama");
   const input = adSchema.parse(raw);
   const code = `${slugify(input.name).slice(0, 20).replace(/-$/, "") || "havola"}-${Math.random().toString(36).slice(2, 6)}`;
   const [row] = await db.insert(adLinks).values({ ...input, code }).returning({ id: adLinks.id });
@@ -212,7 +213,7 @@ export async function createAd(actor: Actor, raw: z.input<typeof adSchema>) {
 }
 
 export async function updateAd(actor: Actor, id: number, raw: { spend: number; isActive: boolean }) {
-  requireOwner(actor);
+  need(actor, "reklama");
   const values = { spend: spend.parse(raw.spend), isActive: raw.isActive };
   const [before] = await db.select().from(adLinks).where(eq(adLinks.id, id));
   if (!before) throw new UserError("Havola topilmadi");
@@ -224,17 +225,19 @@ export async function updateAd(actor: Actor, id: number, raw: { spend: number; i
 
 const zoneSchema = z.object({
   name,
+  region: z.string().max(60).default(""), district: z.string().max(60).default(""),
   price: z.number({ error: "Narxni yozing. Bepul bo'lsa, 0" }).int().min(0).max(10_000_000),
   freeFrom: z.number({ error: "Bepul chegarasini raqam bilan yozing" }).int().positive().nullable(),
   daysMin: z.number({ error: "Kunni yozing" }).int().min(0).max(60),
   daysMax: z.number({ error: "Kunni yozing" }).int().min(0).max(60),
   isActive: z.boolean(),
-}).refine((v) => v.daysMax >= v.daysMin, "Eng ko'p kun eng kamidan kichik bo'lmasin");
+}).refine((v) => v.daysMax >= v.daysMin, "Eng ko'p kun eng kamidan kichik bo'lmasin")
+  .refine((v) => (v.district ? isPlace(v) : !v.region || Object.hasOwn(REGIONS, v.region)), "Viloyat va tumanni ro'yxatdan tanlang");
 
 export const listZones = () => db.select().from(deliveryZones).orderBy(desc(deliveryZones.isActive), asc(deliveryZones.sort), asc(deliveryZones.id));
 
 export async function saveZone(actor: Actor, id: number | null, raw: z.input<typeof zoneSchema>) {
-  requireOwner(actor);
+  need(actor, "dokonlar");
   const values = zoneSchema.parse(raw);
   const [before] = id ? await db.select().from(deliveryZones).where(eq(deliveryZones.id, id)) : [];
   try {
@@ -248,7 +251,7 @@ export async function saveZone(actor: Actor, id: number | null, raw: z.input<typ
     throw error;
   }
   await audit(db, actor.id, "zone_saved", "zone", id ?? "yangi", { name: values.name, ...(before ? withChanges(changed(before, values, {
-    name: "Nomi", price: ["Narxi", "som"], freeFrom: ["Shu summadan bepul", "som"], daysMin: "Eng kam kun", daysMax: "Eng ko'p kun", isActive: "Ishlayapti",
+    name: "Nomi", region: "Viloyat", district: "Tuman", price: ["Narxi", "som"], freeFrom: ["Shu summadan bepul", "som"], daysMin: "Eng kam kun", daysMax: "Eng ko'p kun", isActive: "Ishlayapti",
   })) : { price: values.price }) });
 }
 
@@ -273,7 +276,7 @@ export const listCategoriesForAdmin = () =>
     .orderBy(asc(categories.sort), asc(categories.id));
 
 export async function saveCategory(actor: Actor, id: number, raw: z.input<typeof categorySchema>) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const values = categorySchema.parse(raw);
   const [before] = await db.select().from(categories).where(eq(categories.id, id));
   await db.update(categories).set(values).where(eq(categories.id, id));
@@ -285,7 +288,7 @@ export async function saveCategory(actor: Actor, id: number, raw: z.input<typeof
 /** Yangi tur. Razmer, rang va filtrlari namuna qilib olingan turdan ko'chiriladi */
 /** parentId bo'lmasa yangi bo'lim ochiladi, likeId bo'lmasa turning xususiyatlari keyin tanlanadi */
 export async function createCategory(actor: Actor, raw: { name: string; parentId: number | null; likeId: number | null }) {
-  requireOwner(actor);
+  need(actor, "tovar_ozgartirish");
   const title = name.parse(raw.name);
   await db.transaction(async (tx) => {
     const [parent] = await tx.select().from(categories).where(and(eq(categories.id, raw.parentId ?? 0), isNull(categories.parentId)));

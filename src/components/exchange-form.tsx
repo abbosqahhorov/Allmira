@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { DEFECT, EXCHANGE_REASONS, type ExchangeRequest } from "@/lib/exchange";
 import { lineTotal } from "@/lib/format";
+import { settle } from "@/lib/offers";
 import type { ExchangeOption } from "@/server/exchanges";
 import { Icon } from "./icon";
 import { useT } from "@/components/shop/i18n";
@@ -39,7 +40,9 @@ export function ExchangeForm({ items, stores, courier, submit }: Props) {
   // Nuqsonli tovar xuddi shu razmerga ham almashadi
   const options = item.options.filter((o) => o.id !== item.variantId || defect);
   const option = back ? undefined : options.find((o) => o.id === variantId);
-  const difference = option ? lineTotal(option.price, qty, item.unit) - lineTotal(item.price, qty, item.unit) : 0;
+  const oldLine = lineTotal(item.price, qty, item.unit);
+  const difference = option ? settle(item.sold, qty, oldLine, lineTotal(option.price, qty, item.unit)).difference : 0;
+  const money = settle(item.sold, qty, oldLine, null);
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -75,7 +78,7 @@ export function ExchangeForm({ items, stores, courier, submit }: Props) {
         {canRefund && (
           <div className="two">
             <label className="choice"><input type="radio" name="kind" checked={!refund} onChange={() => setRefund(false)} /><Icon name="exchange" /><span><b>{t("Almashtirish")}</b>{t("Boshqa razmer yoki rang")}</span></label>
-            <label className="choice"><input type="radio" name="kind" checked={refund} onChange={() => setRefund(true)} /><Icon name="wallet" /><span><b>{t("Pulni qaytarish")}</b>{t.som(lineTotal(item.price, qty, item.unit))}</span></label>
+            <label className="choice"><input type="radio" name="kind" checked={refund} onChange={() => setRefund(true)} /><Icon name="wallet" /><span><b>{t("Pulni qaytarish")}</b>{t.som(-money.difference)}{money.bonusBack > 0 && `, ${t("yana {som} bonus", { som: t.som(money.bonusBack) })}`}</span></label>
           </div>
         )}
       </fieldset>

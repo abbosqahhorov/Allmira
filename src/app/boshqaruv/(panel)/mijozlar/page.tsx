@@ -1,20 +1,21 @@
 import Link from "next/link";
 import { formatAgo, formatPhone } from "@/lib/format";
 import { listCustomers } from "@/server/people";
-import { requireStaff } from "@/server/session";
+import { can } from "@/server/actor";
+import { requireRight } from "@/server/session";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Mijozlar") });
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const t = await getT();
-  const actor = await requireStaff("owner", "operator");
+  const actor = await requireRight("mijozlar");
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.slice(0, 80) : "";
   const customers = await listCustomers(query);
   return (
     <>
-      <div className="page-head"><h1>{t("Mijozlar")}</h1>{actor.role === "owner" && <a className="button soft" href="/boshqaruv/eksport/mijozlar" download>{t("Excel'ga olish")}</a>}</div>
+      <div className="page-head"><h1>{t("Mijozlar")}</h1>{can(actor, "eksport") && <a className="button soft" href="/boshqaruv/eksport/mijozlar" download>{t("Excel'ga olish")}</a>}</div>
       <form className="search-form wide" role="search"><input name="q" type="search" defaultValue={query} placeholder={t("Ism yoki telefon")} aria-label={t("Mijoz qidirish")} /><button className="button">{t("Topish")}</button></form>
       {customers.length ? (
         <table className="table cards">

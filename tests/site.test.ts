@@ -42,7 +42,7 @@ describe("sayt ranglari", () => {
   });
   it("faqat egasi saqlaydi, sinov ko'rinishi bazaga yozilmaydi", async () => {
     const green = { ...DEFAULT_THEME, accent: "#2c6b45" };
-    await expect(saveTheme(f.sellerA, green)).rejects.toThrow("egasi");
+    await expect(saveTheme(f.sellerA, green)).rejects.toThrow("ruxsat");
     await saveLogo(f.owner, "Allmira Kids", "/rasm/x.webp");
     await saveTheme(f.owner, green);
     expect(await getSiteLook()).toMatchObject({ accent: "#2c6b45", logoText: "Allmira Kids", logoImage: "/rasm/x.webp" });
@@ -80,7 +80,7 @@ describe("bosh sahifa va matnlar", () => {
     await expect(savePageText(f.owner, "yetkazish", { parts: [part], approved: false })).rejects.toThrow("yangilab");
     await expect(savePageText(f.owner, "savollar", { parts: [{ title: "Savol", text: "" }], approved: false })).rejects.toThrow("javob");
     await expect(savePageText(f.owner, "constructor", { parts: [part], approved: false })).rejects.toThrow("topilmadi");
-    await expect(savePageText(f.sellerA, "oferta", { parts: [part], approved: false })).rejects.toThrow("egasi");
+    await expect(savePageText(f.sellerA, "oferta", { parts: [part], approved: false })).rejects.toThrow("ruxsat");
   });
 });
 

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/form";
 import { PickList } from "@/components/admin/pick-list";
 import { EXCHANGE_STATUS, formatPhone, ORDER_STATUS, PAYMENT_METHOD, type OrderStatus } from "@/lib/format";
-import { isManager } from "@/server/actor";
+import { can, isManager } from "@/server/actor";
 import { getOrderForStaff, listCouriers } from "@/server/admin-orders";
 import { getStores } from "@/server/catalog";
 import { getReturnable, orderExchanges, orderProfit } from "@/server/exchanges";
@@ -28,15 +28,16 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
   if (!data || !canSeeOrder(actor, data.order)) notFound();
   const { order, items, events } = data;
   const manager = isManager(actor);
-  const [couriers, stores] = manager ? await Promise.all([listCouriers(), getStores()]) : [[], []];
+  const places = can(actor, "buyurtma_kuryer");
+  const [couriers, stores] = places ? await Promise.all([listCouriers(), getStores()]) : [[], []];
   const act = updateOrder.bind(null, order.id);
   const steps = nextStatuses(order).filter((s) => canChangeStatus(actor, order, s));
   const isDelivery = order.deliveryType === "delivery";
   const delivered = order.status === "delivered";
   const [exchanges, returnable, profit] = await Promise.all([
     delivered ? orderExchanges(order.id) : [],
-    delivered && actor.role !== "courier" ? getReturnable(order) : [],
-    delivered && actor.role === "owner" ? orderProfit(order.id) : null,
+    delivered && can(actor, "almashtirish") ? getReturnable(order) : [],
+    delivered && can(actor, "tannarx") ? orderProfit(order.id) : null,
   ]);
 
   return (
@@ -59,10 +60,12 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
               ))}
             </ul>
             <dl className="pairs">
+              {order.promoDiscount > 0 && <div><dt>{t("Promo-kod")}{data.promo && ` ${data.promo}`}</dt><dd>−{t.som(order.promoDiscount)}</dd></div>}
+              {order.bonusUsed > 0 && <div><dt>{t("Bonusdan")}</dt><dd>−{t.som(order.bonusUsed)}</dd></div>}
               <div><dt>{t("Yetkazish")}</dt><dd>{order.deliveryPrice ? t.som(order.deliveryPrice) : t("Bepul")}</dd></div>
               <div><dt>{t("Mijoz to'laydi")}</dt><dd><b>{t.som(order.total)}</b></dd></div>
               <div><dt>{t("To'lov")}</dt><dd>{t.say(PAYMENT_METHOD[order.paymentMethod])}{data.payments.some((p) => p.status === "paid") && `, ${t("olindi")}`}</dd></div>
-              {profit !== null && <div><dt>{t("Foyda (faqat egasiga ko'rinadi)")}</dt><dd>{t.som(profit)}</dd></div>}
+              {profit !== null && <div><dt>{t("Foyda")}</dt><dd>{t.som(profit)}</dd></div>}
             </dl>
           </section>
           {(exchanges.length > 0 || returnable.length > 0) && (
@@ -72,7 +75,7 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
                 <ul className="history">
                   {exchanges.map(({ exchange, items: lines }) => (
                     <li key={exchange.id}>
-                      {actor.role === "courier" ? <b>{t.say(EXCHANGE_STATUS[exchange.status])}</b> : <Link className="link" href={`/boshqaruv/almashtirish/${exchange.id}`}>{t.say(EXCHANGE_STATUS[exchange.status])}</Link>}
+                      {!can(actor, "almashtirish") ? <b>{t.say(EXCHANGE_STATUS[exchange.status])}</b> : <Link className="link" href={`/boshqaruv/almashtirish/${exchange.id}`}>{t.say(EXCHANGE_STATUS[exchange.status])}</Link>}
                       {lines.map((l) => ` ${l.sold.productName}: ${l.sold.variantLabel} → ${l.newLabel ?? t("pul qaytariladi")}`).join(",")}
                       <span>{t.dateTime(exchange.createdAt)}</span>
                     </li>
@@ -125,7 +128,7 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
             <dl className="pairs">
               {isDelivery ? (
                 <>
-                  <div><dt>{t("Hudud")}</dt><dd>{data.zone}</dd></div>
+                  <div><dt>{t("Hudud")}</dt><dd>{[order.region, order.district].filter(Boolean).join(", ") || data.zone}</dd></div>
                   <div><dt>{t("Manzil")}</dt><dd>{order.address}{order.landmark && <><br />{order.landmark}</>}</dd></div>
                   {order.deliveryDate && <div><dt>{t("Kun")}</dt><dd>{t.day(order.deliveryDate)}</dd></div>}
                   <div><dt>{t("Kuryer")}</dt><dd>{data.courier ?? t("Tanlanmagan")}</dd></div>
@@ -135,7 +138,7 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
               {order.comment && <div><dt>{t("Izoh")}</dt><dd>{order.comment}</dd></div>}
             </dl>
           </section>
-          {manager && isDelivery && ["new", "confirmed", "picked", "failed"].includes(order.status) && (
+          {places && isDelivery && ["new", "confirmed", "picked", "failed"].includes(order.status) && (
             <section className="panel">
               <ActionForm action={act}>
                 <input type="hidden" name="action" value="courier" />
@@ -146,7 +149,7 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
               </ActionForm>
             </section>
           )}
-          {manager && ["new", "confirmed"].includes(order.status) && (
+          {places && ["new", "confirmed"].includes(order.status) && (
             <section className="panel">
               <ActionForm action={act}>
                 <input type="hidden" name="action" value="store" />

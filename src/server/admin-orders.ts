@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, inArray, lt, or, sql, type SQL } from "drizz
 import { db } from "@/db";
 import {
   categories, deliveryZones, orderEvents, orderItems, orders, payments, products, productVariants, staff, stores,
+  promoCodes,
 } from "@/db/schema";
 import { normalizePhone, type OrderStatus } from "@/lib/format";
 import type { Actor } from "./actor";
@@ -72,9 +73,10 @@ export async function countByStatus(actor: Actor) {
 
 export async function getOrderForStaff(id: number) {
   const [row] = await db
-    .select({ order: orders, store: stores.name, zone: deliveryZones.name, courier: staff.fullName })
+    .select({ order: orders, store: stores.name, zone: deliveryZones.name, courier: staff.fullName, promo: promoCodes.code })
     .from(orders)
     .innerJoin(stores, eq(stores.id, orders.storeId))
+    .leftJoin(promoCodes, eq(promoCodes.id, orders.promoId))
     .leftJoin(deliveryZones, eq(deliveryZones.id, orders.zoneId))
     .leftJoin(staff, eq(staff.id, orders.courierId))
     .where(eq(orders.id, id));
