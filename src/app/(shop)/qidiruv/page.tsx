@@ -14,7 +14,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <Searched query={query} found={cards.length > 0} />
-      <Listing title={query ? t("“{query}” bo'yicha", { query }) : t("Qidiruv")} cards={cards} params={params} emptyText={query ? t("Hech narsa topilmadi") : t("Qidiruvga so'z yozing")} />
+      <Listing path="/qidiruv" title={query ? t("“{query}” bo'yicha", { query }) : t("Qidiruv")} cards={cards} params={params} emptyText={query ? t("Hech narsa topilmadi") : t("Qidiruvga so'z yozing")} />
     </>
   );
 }

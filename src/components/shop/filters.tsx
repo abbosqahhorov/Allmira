@@ -15,7 +15,8 @@ function useParams() {
   const router = useRouter();
   const path = usePath();
   const current = useSearchParams();
-  const go = (next: URLSearchParams) => router.replace(`${path}${next.size ? `?${next}` : ""}`, { scroll: false });
+  // Filtr o'zgarsa, ro'yxat boshidan boshlanadi
+  const go = (next: URLSearchParams) => { next.delete("sahifa"); router.replace(`${path}${next.size ? `?${next}` : ""}`, { scroll: false }); };
   return {
     toggle(name: string, value: string) {
       const next = new URLSearchParams(current);

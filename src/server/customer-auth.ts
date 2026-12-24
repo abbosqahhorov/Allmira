@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { customerLogins, customers, customerSessions } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import type { Lang } from "@/lib/i18n/core";
-import { recordEvent, withinLimit } from "./limits";
+import { claim } from "./limits";
 import { hashToken } from "./staff-auth";
 
 /**
@@ -21,8 +21,7 @@ export const startCodeOf = (secret: string) => createHash("sha256").update(`star
 
 export async function startLogin(ip: string) {
   const key = `customer-login:${ip}`;
-  if (!(await withinLimit({ key, max: 20, minutes: 15 }))) throw new UserError("Juda ko'p urinish. 15 daqiqadan keyin qayta kiring");
-  await recordEvent(key);
+  if (!(await claim({ key, max: 20, minutes: 15 }))) throw new UserError("Juda ko'p urinish. 15 daqiqadan keyin qayta kiring");
   await db.delete(customerLogins).where(lt(customerLogins.expiresAt, sql`now()`));
   const secret = randomBytes(32).toString("base64url");
   await db.insert(customerLogins).values({
@@ -79,8 +78,7 @@ export async function confirmPhone(telegramId: string, phone: string, name: stri
 
 async function issueCode(loginId: number, customerId: number, telegramId: string) {
   const key = `customer-code:${telegramId}`;
-  if (!(await withinLimit({ key, max: 10, minutes: 60 }))) return "limit" as const;
-  await recordEvent(key);
+  if (!(await claim({ key, max: 10, minutes: 60 }))) return "limit" as const;
   const code = String(randomInt(1_000_000)).padStart(6, "0");
   await db.update(customerLogins).set({ customerId, codeHash: hashToken(`${loginId}:${code}`) }).where(eq(customerLogins.id, loginId));
   return { code };

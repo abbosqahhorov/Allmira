@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { activeCount, applyFilters, buildFacets, parseFilters, type SearchParams } from "@/lib/filters";
 import { faqPage } from "@/lib/seo";
+import { pageHref, pageNumbers, readPage } from "@/lib/pager";
 import { mySizes } from "@/lib/prefs";
 import { getAllCards, getStores, popular, type Card } from "@/server/catalog";
 import { listingFaq } from "@/server/faq";
@@ -30,9 +31,25 @@ export async function PopularRail({ title, except = [] }: { title?: string; exce
   );
 }
 
+/** Oddiy havolalar: brauzerning "orqaga" tugmasi ham, qidiruv tizimi ham sahifalarni ko'radi */
+async function Pager({ path, params, page, pages }: { path: string; params: SearchParams; page: number; pages: number }) {
+  const t = await getT();
+  if (pages < 2) return null;
+  const to = (n: number) => `${path}${pageHref(params, n)}`;
+  return (
+    <nav className="pager" aria-label={t("Sahifalar")}>
+      {page > 1 && <Link className="button soft" href={to(page - 1)} rel="prev">{t("Oldingi")}</Link>}
+      {pageNumbers(page, pages).map((n, i) => (n === null ? <span key={`bo'sh-${i}`}>…</span> : <Link key={n} href={to(n)} aria-current={n === page ? "page" : undefined} aria-label={t("{n}-sahifa", { n })}>{n}</Link>))}
+      {page < pages && <Link className="button soft" href={to(page + 1)} rel="next">{t("Keyingi")}</Link>}
+    </nav>
+  );
+}
+
 /** Katalog, chegirmalar, to'plam va qidiruv natijasi uchun umumiy sahifa */
-export async function Listing({ title, cards, params, tabs = [], emptyText, about, intro, faq = false }: {
+export async function Listing({ title, path, cards, params, tabs = [], emptyText, about, intro, faq = false }: {
   title: string;
+  /** Shu sahifa manzili, keyingi sahifalar havolasi uchun */
+  path: string;
   cards: Card[];
   params: SearchParams;
   tabs?: { href: string; name: string; current: boolean }[];
@@ -48,6 +65,7 @@ export async function Listing({ title, cards, params, tabs = [], emptyText, abou
   const [prefs, stores] = await Promise.all([getPrefs(), getStores()]);
   const filters = parseFilters(params, mySizes(prefs));
   const shown = applyFilters(cards, filters);
+  const { page, pages, from, to } = readPage(params, shown.length);
   const count = activeCount(filters);
   const found = buildFacets(cards, filters, stores);
   const facets = { ...found, prices: found.prices.map((p) => ({ ...p, name: t(p.name) })) };
@@ -74,7 +92,7 @@ export async function Listing({ title, cards, params, tabs = [], emptyText, abou
                 <SortSelect value={filters.sort} />
               </div>
               <ActiveFilters facets={facets} filters={filters} />
-              {shown.length ? <CardGrid cards={shown} /> : (
+              {shown.length ? <><CardGrid cards={shown.slice(from, to)} /><Pager path={path} params={params} page={page} pages={pages} /></> : (
                 <div className="empty"><Icon name="search" /><b>{t("Mos tovar topilmadi")}</b><p>{t("Filtrlardan birini olib tashlab ko'ring.")}</p><ClearFilters /></div>
               )}
             </div>

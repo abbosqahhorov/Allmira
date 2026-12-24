@@ -14,5 +14,5 @@ export async function generateMetadata() {
 
 export default async function NewPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const t = await getT();
-  return <Listing title={t("Yangi kelganlar")} cards={await newCards()} params={await searchParams} emptyText={t("Oxirgi 30 kunda yangi tovar kelmadi")} />;
+  return <Listing path="/yangi" title={t("Yangi kelganlar")} cards={await newCards()} params={await searchParams} emptyText={t("Oxirgi 30 kunda yangi tovar kelmadi")} />;
 }

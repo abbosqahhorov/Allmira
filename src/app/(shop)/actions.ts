@@ -21,7 +21,7 @@ import { currentCustomer } from "@/server/customer-session";
 import { cancelOwnExchange, requestExchange } from "@/server/exchanges";
 import { applyForJob, askQuestion, askRestock, sendContact } from "@/server/inquiries";
 import { cartOrdered, saveCart } from "@/server/cart-reminders";
-import { recordEvent, withinLimit } from "@/server/limits";
+import { claim } from "@/server/limits";
 import { quoteOffers, type Offers } from "@/server/promo";
 import { checkoutSchema, placeOrder, quoteCart, type CartLine } from "@/server/orders";
 import { getClosedFor } from "@/server/closed";
@@ -72,8 +72,7 @@ export async function searchByPhoto(form: FormData): Promise<{ keys?: string[]; 
   if (!(file instanceof File) || !file.size) return { error: await sayError("Surat tanlang") };
   if (file.size > 4 * 1024 * 1024) return { error: await sayError("Surat juda katta. Boshqasini tanlang") };
   const key = `photo-search:${await clientIp()}`;
-  if (!(await withinLimit({ key, max: 60, minutes: 60 }))) return { error: await sayError("Juda ko'p qidirdingiz. Birozdan keyin urining") };
-  await recordEvent(key);
+  if (!(await claim({ key, max: 60, minutes: 60 }))) return { error: await sayError("Juda ko'p qidirdingiz. Birozdan keyin urining") };
   after(() => indexPhotos());
   try {
     return { keys: await findByPhoto(new Uint8Array(await file.arrayBuffer()), Number(form.get("categoryId")) || null) };
@@ -105,14 +104,14 @@ export type FormState = { ok?: string; error?: string } | null;
 
 /** Xaridor yuborgan savol, xabar va sharh: bir manzildan soatiga 10 tadan ko'p emas */
 async function receive(save: () => Promise<unknown>, thanks: string, alert: string): Promise<FormState> {
-  const key = `feedback:${await clientIp()}`;
+  const release = await claim({ key: `feedback:${await clientIp()}`, max: 10, minutes: 60 });
   try {
-    if (!(await withinLimit({ key, max: 10, minutes: 60 }))) return { error: await sayError("Juda ko'p yubordingiz. Bir soatdan keyin urining") };
+    if (!release) return { error: await sayError("Juda ko'p yubordingiz. Bir soatdan keyin urining") };
     await save();
-    await recordEvent(key);
     after(() => notifyStaff(alert, "/boshqaruv/murojaatlar"));
     return { ok: await sayError(thanks) };
   } catch (error) {
+    await release?.();
     if (error instanceof UserError) return { error: await sayError(error.message) };
     if (error instanceof ZodError) return { error: await sayError(error.issues[0]!.message) };
     console.error("Murojaat saqlanmadi", error);
@@ -158,10 +157,10 @@ export async function submitReview(token: string, orderItemId: number, _: FormSt
 
 /** Buyurtma oynasidagi promo va bonus. Kodni taxmin qilib topib bo'lmasin: xato kod bir manzildan soatiga 20 marta */
 export async function getOffers(items: { variantId: number; qty: number }[], rawCode: string): Promise<Offers> {
-  const code = String(rawCode).slice(0, 40), key = `promo:${await clientIp()}`;
-  const [lines, customer, allowed] = await Promise.all([quoteCart(items.slice(0, 50)), currentCustomer(), code ? withinLimit({ key, max: 20, minutes: 60 }) : true]);
+  const code = String(rawCode).slice(0, 40);
+  const [lines, customer, allowed] = await Promise.all([quoteCart(items.slice(0, 50)), currentCustomer(), code ? claim({ key: `promo:${await clientIp()}`, max: 20, minutes: 60 }) : async () => {}]);
   const offers = await quoteOffers(lines, { code: allowed ? code : "", customerId: customer?.id ?? null });
-  if (offers.promoError) await recordEvent(key);
+  if (code && !offers.promoError) await allowed?.();
   const promoError = allowed ? offers.promoError : "Juda ko'p urinish. Bir soatdan keyin urining";
   return { ...offers, promoError: promoError && await sayError(promoError) };
 }
@@ -201,30 +200,29 @@ export async function trackOrder(_: string | null, form: FormData): Promise<stri
   const phone = normalizePhone(String(form.get("phone")));
   if (!id || id > 2_147_483_647 || !phone) return sayError("Raqam va telefonni to'liq yozing");
   const key = `track:${await clientIp()}`;
-  if (!(await withinLimit({ key, max: 20, minutes: 15 }))) return sayError("Juda ko'p urinish. 15 daqiqadan keyin qayta urining");
+  const release = await claim({ key, max: 20, minutes: 15 });
+  if (!release) return sayError("Juda ko'p urinish. 15 daqiqadan keyin qayta urining");
   const [order] = await db
     .select({ token: orders.token })
     .from(orders)
     .where(and(eq(orders.id, id), eq(orders.customerPhone, phone)));
-  if (!order) {
-    await recordEvent(key);
-    return sayError("Bunday buyurtma topilmadi. Raqam va telefonni tekshiring");
-  }
+  if (!order) return sayError("Bunday buyurtma topilmadi. Raqam va telefonni tekshiring");
+  await release();
   redirect(localPath(await getLang(), `/buyurtma/${order.token}?meniki=1`));
 }
 
 export async function askExchange(token: string, input: ExchangeRequest): Promise<{ error: string } | null> {
   if (!TOKEN.test(token)) return { error: await sayError("Buyurtma topilmadi") };
-  const key = `exchange:${token}`;
+  const release = await claim({ key: `exchange:${token}`, max: 5, minutes: 60 });
   try {
-    if (!(await withinLimit({ key, max: 5, minutes: 60 }))) return { error: await sayError("Juda ko'p urinish. Bir soatdan keyin urining yoki bizga qo'ng'iroq qiling") };
+    if (!release) return { error: await sayError("Juda ko'p urinish. Bir soatdan keyin urining yoki bizga qo'ng'iroq qiling") };
     const id = await requestExchange({ token }, {
       orderItemId: Number(input.orderItemId), qty: Number(input.qty), reason: String(input.reason),
       newVariantId: input.newVariantId === null ? null : Number(input.newVariantId), storeId: Number(input.storeId), byCourier: input.byCourier === true,
     });
-    await recordEvent(key);
     after(() => alertExchange(id));
   } catch (error) {
+    await release?.();
     if (error instanceof UserError) return { error: await sayError(error.message) };
     console.error("Almashtirish so'rovi ochilmadi", error);
     return { error: await sayError("So'rov yuborilmadi. Birozdan keyin qayta urining") };

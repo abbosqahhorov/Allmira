@@ -31,7 +31,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <>
       <div className="page-head">
         <h1>{t("Buyurtmalar")}</h1>
-        <div className="buttons">{manager && <a className="button soft" href="/boshqaruv/eksport/buyurtmalar" download>{t("Excel'ga olish")}</a>}{can(actor, "buyurtma_ochish") && <Link className="button" href="/boshqaruv/buyurtmalar/yangi">{t("Yangi buyurtma")}</Link>}</div>
+        <div className="buttons">{can(actor, "eksport") && <a className="button soft" href="/boshqaruv/eksport/buyurtmalar" download>{t("Excel'ga olish")}</a>}{can(actor, "buyurtma_ochish") && <Link className="button" href="/boshqaruv/buyurtmalar/yangi">{t("Yangi buyurtma")}</Link>}</div>
       </div>
       <nav className="tabs" aria-label={t("Holat")}>
         <Link href={link()} aria-current={status ? undefined : "page"}>{t("Hammasi")}</Link>

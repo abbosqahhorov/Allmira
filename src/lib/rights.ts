@@ -22,7 +22,7 @@ export const RIGHTS = {
   hisobot: ["Savdo", "Hisobotlarni ko'rish"],
   sayt: ["Sozlama", "Sayt ko'rinishi, matnlar va bannerlar"],
   dokonlar: ["Sozlama", "Do'konlar va yetkazish hududlari"],
-  eksport: ["Sozlama", "Mijozlar va hisobotni Excel'ga olish"],
+  eksport: ["Sozlama", "Buyurtma, mijoz va hisobotni Excel'ga olish"],
 } as const satisfies Record<string, [group: string, name: string]>;
 export type Right = keyof typeof RIGHTS;
 /** Faqat lavozimdagidan farqi saqlanadi */

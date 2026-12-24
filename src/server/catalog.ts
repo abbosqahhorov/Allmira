@@ -10,6 +10,7 @@ import { normalizeSearch, productCode, slugify } from "@/lib/format";
 import { isFactoryCode } from "@/lib/seo";
 import { getLang, getTr, translateAll, translators, trLabel } from "./i18n";
 import { currentPrice } from "./pricing";
+import { shared } from "./shared";
 
 export type CategoryNode = { id: number; slug: string; name: string; image: string | null; description: string; parentId: number | null };
 
@@ -69,6 +70,8 @@ export type Card = {
   regularPrice: number;
   onSale: boolean;
   saleUntil: string | null;
+  /** Chegirma boshlanishi yoki tugashi sabab narx o'zi almashadigan eng yaqin payt */
+  nextPriceAt: number | null;
   /** Bir necha o'lcham har xil narxda bo'lsa, "dan" qo'shiladi */
   priceVaries: boolean;
   photos: string[];
@@ -95,12 +98,15 @@ const EMPTY = { average: 0, count: 0 };
 
 const byOrder = <T extends { sort: number; id: number }>(a: T, b: T) => a.sort - b.sort || a.id - b.id;
 
-/** Sotuvdagi tovarlar kartochkalari. Bitta so'rov davomida bir marta yig'iladi */
-const loadCards = cache(async (): Promise<Card[]> => {
+/** Sotuvdagi tovarlar kartochkalari. O'zgarish saytda ko'pi bilan shuncha soniyada ko'rinadi */
+const CARD_SECONDS = 5;
+/** Hech narsa o'zgarmasa ham shuncha daqiqada yangilanadi: 30 va 90 kunlik hisoblar siljib boradi */
+const CARD_MINUTES = 15;
+const collectCards = shared(async (): Promise<Card[]> => {
   const active = eq(products.status, "active");
   const [productRows, variantRows, valueRows, mediaRows, stockRows, reviewRows, soldRows, lowRows, collectionRows, factRows, filterRows, categoryRows] = await Promise.all([
     db
-      .select({ product: products, category: categories.name, brand: brands.name })
+      .select({ product: { id: products.id, slug: products.slug, name: products.name, categoryId: products.categoryId, brandId: products.brandId, publishedAt: products.publishedAt }, category: categories.name, brand: brands.name })
       .from(products)
       .innerJoin(categories, eq(categories.id, products.categoryId))
       .leftJoin(brands, eq(brands.id, products.brandId))
@@ -237,6 +243,7 @@ const loadCards = cache(async (): Promise<Card[]> => {
         regularPrice: best.regularPrice,
         onSale: best.onSale,
         saleUntil: (best.onSale && best.v.saleUntil?.toISOString()) || null,
+        nextPriceAt: group.flatMap((v) => (v.salePrice === null ? [] : [v.saleFrom, v.saleUntil])).map((d) => d?.getTime() ?? 0).filter((at) => at > now.getTime()).sort((a, b) => a - b)[0] ?? null,
         priceVaries: priced.some((p) => p.price !== best.price),
         photos: shown.filter((m) => m.kind === "photo").map((m) => m.path),
         cutout: shown.find((m) => m.kind === "cutout")?.path ?? null,
@@ -264,7 +271,14 @@ const loadCards = cache(async (): Promise<Card[]> => {
     const siblings = cards.map((c) => ({ key: c.key, href: c.href, name: c.color?.name ?? "", swatch: c.color?.swatch ?? null }));
     return cards.map((c) => ({ ...c, siblings }));
   });
+}, {
+  check: CARD_SECONDS,
+  version: async () => (await db.execute<{ v: string }>(sql`select last_value::text || is_called as v from catalog_version`)).rows[0]!.v,
+  // Chegirma tugaydigan yoki boshlanadigan payt kelsa, narx o'sha zahoti almashadi
+  freshUntil: (cards, now) => Math.min(now + CARD_MINUTES * 60_000, ...cards.map((c) => c.nextPriceAt ?? Infinity)),
 });
+/** Bitta sahifa davomida ro'yxat almashib qolmaydi */
+const loadCards = cache(() => collectCards());
 
 /** Kartochkalar xaridor tilida. Raqam, havola va filtr belgilari o'zgarmaydi */
 export const getAllCards = cache(async (): Promise<Card[]> => {

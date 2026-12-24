@@ -2,7 +2,7 @@ import { formatPhone, ORDER_STATUS, PAYMENT_METHOD, tashkentDay } from "@/lib/fo
 import { listOrders } from "@/server/admin-orders";
 import { sampleFile } from "@/server/import";
 import { listCustomers } from "@/server/people";
-import { can, isManager } from "@/server/actor";
+import { can } from "@/server/actor";
 import { names, readFilter } from "@/server/breakdown";
 import { sectionFor, readPeriod, SECTIONS, type SectionId } from "@/server/analytics";
 import { reportFile } from "@/server/report-file";
@@ -34,7 +34,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ nima
   }
   const t = await getT(), head = (...names: string[]) => names.map(t.say);
   let rows: Cell[][];
-  if (nima === "buyurtmalar" && isManager(actor)) {
+  if (nima === "buyurtmalar" && exports) {
     const orders = await listOrders(actor, {}, 10_000);
     rows = [
       head("Raqam", "Vaqt", "Holat", "Mijoz", "Telefon", "Tovarlar", "Olish", "Do'kon", "Manzil", "Kuryer", "To'lov", "Jami, so'm"),

@@ -34,6 +34,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   const total = set.reduce((sum, c) => sum + c.price, 0);
   return (
     <Listing
+      path={`/toplam/${collection.slug}`}
       title={collection.name}
       cards={cards}
       params={await searchParams}

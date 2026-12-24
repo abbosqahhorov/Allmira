@@ -1495,7 +1495,7 @@ export const STAFF = {
   "Hisobotlarni ko'rish": ["Видеть отчёты", "See reports"],
   "Sayt ko'rinishi, matnlar va bannerlar": ["Вид сайта, тексты и баннеры", "Site look, texts and banners"],
   "Do'konlar va yetkazish hududlari": ["Магазины и зоны доставки", "Shops and delivery areas"],
-  "Mijozlar va hisobotni Excel'ga olish": ["Выгружать клиентов и отчёты в Excel", "Export customers and reports to Excel"],
+  "Buyurtma, mijoz va hisobotni Excel'ga olish": ["Выгружать заказы, клиентов и отчёты в Excel", "Export orders, customers and reports to Excel"],
   "Bor": ["Есть", "Yes"],
   "Tuman": ["Район", "District"],
 } as const satisfies Dictionary;

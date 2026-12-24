@@ -15,5 +15,5 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const t = await getT();
   const [cards, categories, params] = await Promise.all([getAllCards(), getCategories(), searchParams]);
   const tabs = categories.filter((c) => c.parentId === null).map((c) => ({ href: `/katalog/${c.slug}`, name: c.name, current: false }));
-  return <Listing title={t("Barcha tovarlar")} cards={cards} params={params} tabs={tabs} />;
+  return <Listing path="/katalog" title={t("Barcha tovarlar")} cards={cards} params={params} tabs={tabs} />;
 }

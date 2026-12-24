@@ -367,3 +367,9 @@
   .footer-grid > :first-child { grid-column: 1 / -1; }
   .footer nav a { min-height: 44px; }
 }
+
+/* Uzun ro'yxat sahifalari */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding-top: 28px; }
+.pager > a:not(.button), .pager > span { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: calc(12px * var(--round)); font-weight: 600; }
+.pager > a:not(.button):hover { background: var(--bg); }
+.pager > a[aria-current] { background: var(--accent); color: #fff; }

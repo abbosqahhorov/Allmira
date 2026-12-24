@@ -26,6 +26,8 @@ import { getShownSections, getShownText, getSiteLook } from "@/server/site";
 import { Link } from "@/components/shop/i18n";
 import { getT } from "@/server/i18n";
 
+/** Bosh sahifadagi har tanlovda ko'pi bilan shuncha, qolgani katalogda */
+const TAB_CARDS = 30;
 const hasSize = (card: Card, sizes: string[]) => card.variants.some((v) => v.available > 0 && sizes.includes(v.label));
 
 /** Chap ro'yxat: birinchi bo'limning turlari, keyin qolgan bo'limlar. Tovari yo'qlari chiqmaydi */
@@ -62,7 +64,7 @@ export default async function HomePage() {
     { name: t("Ko'p sotilganlar"), cards: cards.some((c) => c.sold) ? popular(cards) : [] },
     { name: t("200 minggacha"), cards: cards.filter((c) => c.price < 200_000) },
     { name: t("Bolalarga"), cards: cards.filter((c) => hasSize(c, CHILD_LABELS)) },
-  ].filter((t) => t.cards.length);
+  ].flatMap((t) => (t.cards.length ? [{ name: t.name, cards: t.cards.slice(0, TAB_CARDS) }] : []));
   const ages: AgeGroup[] = AGE_GROUPS.flatMap((g, i) => {
     const fit = cards.filter((c) => hasSize(c, g.sizes));
     return fit.length

@@ -1,4 +1,4 @@
-import { and, count, eq, gt, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { rateEvents } from "@/db/schema";
 
@@ -18,3 +18,16 @@ export async function recordEvent(...keys: string[]) {
 }
 
 export const clearEvents = (key: string) => db.delete(rateEvents).where(eq(rateEvents.key, key));
+
+/**
+ * Urinishni avval yozadi, keyin sanaydi: bir vaqtda yuborilgan yuzta so'rov ham chegaradan o'tmaydi.
+ * Chegaradan oshsa null. Qaytgan funksiya urinishni o'chiradi: faqat xatolar sanaladigan joyda ish bitgach chaqiriladi.
+ */
+export async function claim(...limits: Limit[]): Promise<(() => Promise<void>) | null> {
+  const rows = await db.insert(rateEvents).values(limits.map(({ key }) => ({ key }))).returning({ id: rateEvents.id });
+  const release = async () => { await db.delete(rateEvents).where(inArray(rateEvents.id, rows.map((r) => r.id))); };
+  const allowed = await Promise.all(limits.map((l) => withinLimit({ ...l, max: l.max + 1 })));
+  if (!allowed.includes(false)) return release;
+  await release();
+  return null;
+}

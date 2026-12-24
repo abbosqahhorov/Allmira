@@ -5,7 +5,7 @@ import { auditLog, staff, staffChallenges, staffSecond, staffSessions, type Chal
 import { deviceName } from "@/lib/device";
 import { UserError } from "@/lib/errors";
 import type { Actor } from "./actor";
-import { clearEvents, recordEvent, withinLimit } from "./limits";
+import { claim, clearEvents } from "./limits";
 
 const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 export const SESSION_HOURS = 12;
@@ -42,22 +42,18 @@ export async function checkPassword(login: string, password: string, context: Vi
   const name = login.trim().toLowerCase();
   const loginKey = `login:${name}:${context.ip}`;
   const ipKey = `login-ip:${context.ip}`;
-  const allowed = await Promise.all([
-    withinLimit({ key: loginKey, max: 5, minutes: 15 }),
-    withinLimit({ key: ipKey, max: 30, minutes: 15 }),
-  ]);
+  const release = await claim({ key: loginKey, max: 5, minutes: 15 }, { key: ipKey, max: 30, minutes: 15 });
   const from = { device: deviceName(context.userAgent), ip: context.ip };
-  if (allowed.includes(false)) throw new UserError("Juda ko'p xato urinish. 15 daqiqadan keyin qayta kiring");
+  if (!release) throw new UserError("Juda ko'p xato urinish. 15 daqiqadan keyin qayta kiring");
 
   const [user] = await db.select().from(staff).where(eq(staff.login, name));
   const correct = await verifyPassword(password, user?.passwordHash ?? dummyHash);
   if (!user || !correct || !user.isActive) {
-    await recordEvent(loginKey, ipKey);
     // Topilmagan login yozilmaydi: adashib parolini terib qo'ygan bo'lishi mumkin
     await audit(db, user?.id ?? null, "sign_in_failed", "staff", user?.id ?? "", { ...from, note: !user ? "Bunday login yo'q" : correct ? "Kirishi yopilgan" : "Parol xato" });
     throw new UserError("Login yoki parol noto'g'ri");
   }
-  await clearEvents(loginKey);
+  await Promise.all([release(), clearEvents(loginKey)]);
   return user;
 }
 

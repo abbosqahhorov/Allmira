@@ -13,5 +13,5 @@ export async function generateMetadata() {
 export default async function SalePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const t = await getT();
   const cards = (await getAllCards()).filter((c) => c.onSale);
-  return <Listing title={t("Chegirmalar")} cards={cards} params={await searchParams} emptyText={t("Hozir chegirma yo'q")} />;
+  return <Listing path="/chegirmalar" title={t("Chegirmalar")} cards={cards} params={await searchParams} emptyText={t("Hozir chegirma yo'q")} />;
 }

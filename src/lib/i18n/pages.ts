@@ -2,6 +2,10 @@ import type { Dictionary } from "./core";
 
 /** Faqat serverda chiziladigan sahifalar va Telegram bot yozuvlari */
 export const PAGES = {
+  "Sahifalar": ["Страницы", "Pages"],
+  "Oldingi": ["Назад", "Previous"],
+  "Keyingi": ["Далее", "Next"],
+  "{n}-sahifa": ["Страница {n}", "Page {n}"],
   "Balansda": ["На балансе", "Balance"],
   "{n} bonus {day}gacha amal qiladi": ["{n} [бонус действует|бонуса действуют|бонусов действуют] до {day}", "{n} bonus valid until {day}"],
   "Bonusingizni ko'rish uchun kiring": ["Войдите, чтобы увидеть бонусы", "Sign in to see your bonus"],

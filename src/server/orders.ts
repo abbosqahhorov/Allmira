@@ -14,7 +14,7 @@ import { bonusLimit, splitOffers } from "@/lib/offers";
 import { isPlace, placeOf } from "@/lib/regions";
 import { can, isManager, need, type Actor } from "./actor";
 import { bonusBalance, earnBonus, getBonusRules, returnBonus, takeBonus } from "./bonus";
-import { recordEvent, withinLimit } from "./limits";
+import { claim } from "./limits";
 import { currentPrice } from "./pricing";
 import { findPromo } from "./promo";
 import { releaseStock, reserveStock, sellReserved } from "./stock";
@@ -187,12 +187,9 @@ export async function placeOrder(
   const phoneKey = `order:phone:${input.phone}`;
   const ipKey = `order:ip:${context.ip}`;
   // Operator ketma-ket ko'p buyurtma yozadi, unga chegara yo'q
-  const allowed: boolean[] = context.staffId ? [] : await Promise.all([
-    withinLimit({ key: phoneKey, max: 5, minutes: 60 }),
-    // Bitta mobil tarmoqda ko'p mijoz bitta IP bilan chiqadi, shuning uchun chegara kengroq
-    withinLimit({ key: ipKey, max: 30, minutes: 60 }),
-  ]);
-  if (allowed.includes(false)) {
+  // Bitta mobil tarmoqda ko'p mijoz bitta IP bilan chiqadi, shuning uchun unda chegara kengroq
+  const release = context.staffId ? async () => {} : await claim({ key: phoneKey, max: 5, minutes: 60 }, { key: ipKey, max: 30, minutes: 60 });
+  if (!release) {
     throw new UserError("Ketma-ket juda ko'p buyurtma berildi. Bir soatdan keyin urining yoki bizga qo'ng'iroq qiling");
   }
 
@@ -309,11 +306,12 @@ export async function placeOrder(
   }).catch(async (error: unknown) => {
     // Bir xil savat aynan bir vaqtda ikki marta yuborilgan bo'lsa, birinchisini qaytaramiz
     const twin = await findExisting();
+    // Ochilmagan buyurtma chegarada sanalmaydi
+    await release();
     if (twin) return { ...twin, isNew: false };
     throw error;
   });
 
-  if (created.isNew && !context.staffId) await recordEvent(phoneKey, ipKey);
   return created;
 }
 
