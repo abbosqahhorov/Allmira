@@ -4,17 +4,20 @@ import { StoreGrid } from "@/components/shop/stores";
 import { hasAddress } from "@/lib/seo";
 import { getStores } from "@/server/catalog";
 import { pageMeta } from "@/server/seo";
+import { getT } from "@/server/i18n";
 
 export async function generateMetadata() {
+  const t = await getT();
   const stores = await getStores();
-  return pageMeta({ path: "/dokonlar", title: "Do'konlar", description: `${stores.length} ta do'kon: ${stores.map((s) => [s.name, hasAddress(s) && s.address].filter(Boolean).join(", ")).join("; ")}` });
+  return pageMeta({ path: "/dokonlar", title: t("Do'konlar"), description: t("{n} ta do'kon: {join}", { n: stores.length, join: stores.map((s) => [s.name, hasAddress(s) && s.address].filter(Boolean).join(", ")).join("; ") }) });
 }
 
-export default function StoresPage() {
+export default async function StoresPage() {
+  const t = await getT();
   return (
-    <InfoPage title="Do'konlarimiz">
+    <InfoPage title={t("Do'konlarimiz")}>
       <StoreGrid />
-      <Hint>Tovar sahifasida razmerni tanlasangiz, qaysi do'konda nechta borligi chiqadi. Buyurtmani do'kondan olib ketish bepul.</Hint>
+      <Hint>{t("Tovar sahifasida razmerni tanlasangiz, qaysi do'konda nechta borligi chiqadi. Buyurtmani do'kondan olib ketish bepul.")}</Hint>
     </InfoPage>
   );
 }

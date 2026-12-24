@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { Banners } from "@/components/shop/banners";
@@ -14,15 +13,17 @@ import { Stars } from "@/components/shop/stars";
 import { StoreGrid } from "@/components/shop/stores";
 import { spreadColors } from "@/lib/filters";
 import { organization } from "@/lib/seo";
-import { formatDay, formatSom, tashkentDay } from "@/lib/format";
-import { AGE_GROUPS, CHILD_LABELS } from "@/lib/sizes";
+import { tashkentDay } from "@/lib/format";
+import { AGE_GROUPS, ageText, CHILD_LABELS } from "@/lib/sizes";
 import { getAllCards, getCategories, getCollections, getLook, inStock, popular, type Card, type CategoryNode } from "@/server/catalog";
 import { getContacts } from "@/server/contacts";
 import { getBanners } from "@/server/content";
 import { getTopReviews } from "@/server/reviews";
 import type { HomeSectionId } from "@/lib/page-texts";
 import { pageMeta } from "@/server/seo";
-import { getHomeSections, getShownText, getSiteLook } from "@/server/site";
+import { getShownSections, getShownText, getSiteLook } from "@/server/site";
+import { Link } from "@/components/shop/i18n";
+import { getT } from "@/server/i18n";
 
 const hasSize = (card: Card, sizes: string[]) => card.variants.some((v) => v.available > 0 && sizes.includes(v.label));
 
@@ -43,8 +44,9 @@ export async function generateMetadata() {
 }
 
 export default async function HomePage() {
+  const t = await getT();
   const [banners, categories, collections, all, look, topReviews, sections] = await Promise.all([
-    getBanners(), getCategories(), getCollections(), getAllCards(), getLook(), getTopReviews(4), getHomeSections(),
+    getBanners(), getCategories(), getCollections(), getAllCards(), getLook(), getTopReviews(4), getShownSections(),
   ]);
   const cards = spreadColors(all.filter(inStock));
   const onSale = cards.filter((c) => c.onSale).sort((a, b) => discount(b) - discount(a));
@@ -55,15 +57,15 @@ export default async function HomePage() {
     ...collections.map((c) => ({ href: `/toplam/${c.slug}`, name: c.name, image: c.image })),
   ].slice(0, 8);
   const tabs = [
-    { name: "Yangi kelganlar", cards },
-    { name: "Ko'p sotilganlar", cards: cards.some((c) => c.sold) ? popular(cards) : [] },
-    { name: "200 minggacha", cards: cards.filter((c) => c.price < 200_000) },
-    { name: "Bolalarga", cards: cards.filter((c) => hasSize(c, CHILD_LABELS)) },
+    { name: t("Yangi kelganlar"), cards },
+    { name: t("Ko'p sotilganlar"), cards: cards.some((c) => c.sold) ? popular(cards) : [] },
+    { name: t("200 minggacha"), cards: cards.filter((c) => c.price < 200_000) },
+    { name: t("Bolalarga"), cards: cards.filter((c) => hasSize(c, CHILD_LABELS)) },
   ].filter((t) => t.cards.length);
   const ages: AgeGroup[] = AGE_GROUPS.flatMap((g, i) => {
     const fit = cards.filter((c) => hasSize(c, g.sizes));
     return fit.length
-      ? [{ id: g.id, name: g.name, sizes: g.sizes.length > 1 ? `${g.sizes[0]}–${g.sizes.at(-1)}` : g.sizes[0]!, image: fit[(i * 2) % fit.length]!.cutout, cards: fit.slice(0, 12) }]
+      ? [{ id: g.id, name: ageText(t, g.name), sizes: g.sizes.length > 1 ? `${g.sizes[0]}–${g.sizes.at(-1)}` : g.sizes[0]!, image: fit[(i * 2) % fit.length]!.cutout, cards: fit.slice(0, 12) }]
       : [];
   });
 
@@ -71,7 +73,7 @@ export default async function HomePage() {
   const blocks: Record<HomeSectionId, ReactNode> = {
     hero: (
       <div className="wrap hero">
-        <nav className="hero-side" aria-label="Katalog">
+        <nav className="hero-side" aria-label={t("Katalog")}>
           {sideLinks(categories, cards).map((c) => (
             <Link key={c.id} href={`/katalog/${c.slug}`}>{c.photo && <Image src={c.photo} alt="" width={68} height={72} />}<span>{c.name}</span><Icon name="right" /></Link>
           ))}
@@ -79,7 +81,7 @@ export default async function HomePage() {
         <Banners items={banners} />
         {deal && (
           <Link className="deal" href={deal.href}>
-            <span className="deal-head"><b>Kun tovari</b>{deal.saleUntil && <Countdown until={deal.saleUntil} />}</span>
+            <span className="deal-head"><b>{t("Kun tovari")}</b>{deal.saleUntil && <Countdown until={deal.saleUntil} />}</span>
             <Image src={deal.cutout ?? deal.photos[0] ?? ""} alt={deal.name} width={339} height={600} sizes="210px" />
             <span className="badge">−{discount(deal)}%</span>
             <span className="deal-price"><Price price={deal.price} regularPrice={deal.regularPrice} /><span>{deal.name}</span></span>
@@ -89,7 +91,7 @@ export default async function HomePage() {
     ),
     perks: <section className="wrap section perks-row"><Perks /></section>,
     tiles: (
-      <section className="wrap section tiles" aria-label="Bo'limlar">
+      <section className="wrap section tiles" aria-label={t("Bo'limlar")}>
         {tiles.map((t) => <Link key={t.href} href={t.href}><span>{t.image && <Image className={t.image.endsWith("-k.webp") ? undefined : "full"} src={t.image} alt="" width={339} height={600} sizes="160px" />}</span>{t.name}</Link>)}
       </section>
     ),
@@ -97,19 +99,19 @@ export default async function HomePage() {
       <div className="sale-band">
         <section className="wrap section">
           <div className="section-head">
-            <div><h2>{text("sale").title}</h2>{saleEnd && <p>Chegirma {formatDay(tashkentDay(new Date(saleEnd)))}gacha amal qiladi</p>}</div>
+            <div><h2>{text("sale").title}</h2>{saleEnd && <p>{t("Chegirma {day}gacha amal qiladi", { day: t.day(tashkentDay(new Date(saleEnd))) })}</p>}</div>
             {saleEnd && <Countdown until={saleEnd} />}
-            <Link className="link" href="/chegirmalar">Hammasi <Icon name="right" /></Link>
+            <Link className="link" href="/chegirmalar">{t("Hammasi")} <Icon name="right" /></Link>
           </div>
-          <CardRail cards={onSale.slice(0, 12)} label="Chegirmadagi tovarlar" showLeft />
+          <CardRail cards={onSale.slice(0, 12)} label={t("Chegirmadagi tovarlar")} showLeft />
         </section>
       </div>
     ),
     promos: collections.length > 0 && (
-      <section className="wrap section promos" aria-label="To'plamlar">
+      <section className="wrap section promos" aria-label={t("To'plamlar")}>
         {collections.slice(0, 3).map((c) => (
           <Link key={c.id} href={`/toplam/${c.slug}`}>
-            <div><b>{c.name}</b><span>{c.subtitle}</span><u>Tanlash</u></div>
+            <div><b>{c.name}</b><span>{c.subtitle}</span><u>{t("Tanlash")}</u></div>
             {c.image && <Image src={c.image} alt="" width={339} height={600} sizes="160px" />}
           </Link>
         ))}
@@ -136,11 +138,11 @@ export default async function HomePage() {
           {look.points.map(({ card }, i) => (
             <Link key={card.key} href={card.href}>
               <i>{i + 1}</i>{card.photos[0] && <Image src={card.photos[0]} alt="" width={116} height={140} />}
-              <span>{card.name}<small>{card.color?.name}</small></span><b>{formatSom(card.price)}</b>
+              <span>{card.name}<small>{card.color?.name}</small></span><b>{t.som(card.price)}</b>
             </Link>
           ))}
           <div className="look-total">
-            <span>Jami {look.points.length} ta<b>{formatSom(look.points.reduce((sum, p) => sum + p.card.price, 0))}</b></span>
+            <span>{t("Jami {n} ta", { n: look.points.length })}<b>{t.som(look.points.reduce((sum, p) => sum + p.card.price, 0))}</b></span>
             <AddLook variantIds={look.points.map((p) => p.card.variants.find((v) => v.available > 0)!.id)} />
           </div>
         </div>
@@ -157,7 +159,7 @@ export default async function HomePage() {
                 {photo && <Image src={photo} alt="" width={680} height={544} />}
                 <span>
                   <Stars value={review.rating} />{review.text}
-                  <small>{review.customerName}{review.sizeLabel && `, ${review.sizeLabel}`}{review.isSample && <em className="sample">Namuna</em>}</small>
+                  <small>{review.customerName}{review.sizeLabel && `, ${review.sizeLabel}`}{review.isSample && <em className="sample">{t("Namuna")}</em>}</small>
                 </span>
               </Link>
             );

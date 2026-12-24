@@ -12,6 +12,8 @@ import { AD_COOKIE } from "@/lib/ads";
 import { UserError } from "@/lib/errors";
 import type { ExchangeRequest } from "@/lib/exchange";
 import { normalizePhone, normalizeSearch } from "@/lib/format";
+import { getLang, getTr, sayError, trLabel } from "@/server/i18n";
+import { localPath } from "@/lib/i18n/core";
 import { alertExchange, alertNewOrder } from "@/server/alerts";
 import { getAllCards, getCategories, getCompanions, oneEach, popular, searchCards } from "@/server/catalog";
 import { currentCustomer } from "@/server/customer-session";
@@ -33,10 +35,10 @@ export type PricedLine = CartLine & { sizes: { id: number; label: string; availa
 export async function getCart(items: { variantId: number; qty: number }[]): Promise<PricedLine[]> {
   const lines = await quoteCart(items.slice(0, 50));
   if (!lines.length) return [];
-  const cards = await getAllCards();
+  const [cards, tr] = await Promise.all([getAllCards(), getTr()]);
   return lines.map((line) => {
     const variants = cards.find((c) => c.variants.some((v) => v.id === line.variantId))?.variants ?? [];
-    return { ...line, sizes: variants.map(({ id, label, available }) => ({ id, label, available })) };
+    return { ...line, productName: tr(line.productName), label: trLabel(tr, line.label), sizes: variants.map(({ id, label, available }) => ({ id, label, available })) };
   });
 }
 
@@ -61,18 +63,18 @@ export async function suggest(query: string) {
 /** Surat bo'yicha qidiruv: o'xshash kartochkalar kaliti. Suratning o'zi hech qayerda saqlanmaydi */
 export async function searchByPhoto(form: FormData): Promise<{ keys?: string[]; error?: string }> {
   const file = form.get("photo");
-  if (!(file instanceof File) || !file.size) return { error: "Surat tanlang" };
-  if (file.size > 4 * 1024 * 1024) return { error: "Surat juda katta. Boshqasini tanlang" };
+  if (!(file instanceof File) || !file.size) return { error: await sayError("Surat tanlang") };
+  if (file.size > 4 * 1024 * 1024) return { error: await sayError("Surat juda katta. Boshqasini tanlang") };
   const key = `photo-search:${await clientIp()}`;
-  if (!(await withinLimit({ key, max: 60, minutes: 60 }))) return { error: "Juda ko'p qidirdingiz. Birozdan keyin urining" };
+  if (!(await withinLimit({ key, max: 60, minutes: 60 }))) return { error: await sayError("Juda ko'p qidirdingiz. Birozdan keyin urining") };
   await recordEvent(key);
   after(() => indexPhotos());
   try {
     return { keys: await findByPhoto(new Uint8Array(await file.arrayBuffer()), Number(form.get("categoryId")) || null) };
   } catch (error) {
-    if (error instanceof UserError) return { error: error.message };
+    if (error instanceof UserError) return { error: await sayError(error.message) };
     console.error("Surat bo'yicha qidiruv", error);
-    return { error: "Qidirib bo'lmadi. Qayta urining" };
+    return { error: await sayError("Qidirib bo'lmadi. Qayta urining") };
   }
 }
 
@@ -84,7 +86,8 @@ export async function getAdded(variantId: number) {
 }
 
 export async function getMyOrders(tokens: string[]) {
-  return listMyOrders(tokens.map(String).filter((t) => TOKEN.test(t)).slice(0, 30), (await currentCustomer())?.id ?? null);
+  const [list, tr] = await Promise.all([listMyOrders(tokens.map(String).filter((t) => TOKEN.test(t)).slice(0, 30), (await currentCustomer())?.id ?? null), getTr()]);
+  return list.map((o) => ({ ...o, items: o.items.map((i) => ({ ...i, name: tr(i.name) })) }));
 }
 export type MyOrder = Awaited<ReturnType<typeof getMyOrders>>[number];
 
@@ -94,16 +97,16 @@ export type FormState = { ok?: string; error?: string } | null;
 async function receive(save: () => Promise<unknown>, thanks: string, alert: string): Promise<FormState> {
   const key = `feedback:${await clientIp()}`;
   try {
-    if (!(await withinLimit({ key, max: 10, minutes: 60 }))) return { error: "Juda ko'p yubordingiz. Bir soatdan keyin urining" };
+    if (!(await withinLimit({ key, max: 10, minutes: 60 }))) return { error: await sayError("Juda ko'p yubordingiz. Bir soatdan keyin urining") };
     await save();
     await recordEvent(key);
     after(() => notifyStaff(alert, "/boshqaruv/murojaatlar"));
-    return { ok: thanks };
+    return { ok: await sayError(thanks) };
   } catch (error) {
-    if (error instanceof UserError) return { error: error.message };
-    if (error instanceof ZodError) return { error: error.issues[0]!.message };
+    if (error instanceof UserError) return { error: await sayError(error.message) };
+    if (error instanceof ZodError) return { error: await sayError(error.issues[0]!.message) };
     console.error("Murojaat saqlanmadi", error);
-    return { error: "Yuborilmadi. Birozdan keyin qayta urining" };
+    return { error: await sayError("Yuborilmadi. Birozdan keyin qayta urining") };
   }
 }
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
@@ -133,7 +136,7 @@ export async function submitJob(_: FormState, form: FormData) {
   );
 }
 export async function submitReview(token: string, orderItemId: number, _: FormState, form: FormData): Promise<FormState> {
-  if (!TOKEN.test(token)) return { error: "Buyurtma topilmadi" };
+  if (!TOKEN.test(token)) return { error: await sayError("Buyurtma topilmadi") };
   const fit = field(form, "fit");
   return receive(
     () => writeReview(token, Number(orderItemId), {
@@ -153,37 +156,37 @@ export async function submitOrder(input: z.input<typeof checkoutSchema>): Promis
     return { token };
   } catch (error) {
     if (error instanceof ZodError) {
-      const fields = Object.fromEntries(error.issues.map((i) => [String(i.path[0]), i.message]));
-      return { error: "Belgilangan joylarni to'g'rilang", fields };
+      const fields = Object.fromEntries(await Promise.all(error.issues.map(async (i) => [String(i.path[0]), await sayError(i.message)] as const)));
+      return { error: await sayError("Belgilangan joylarni to'g'rilang"), fields };
     }
-    if (error instanceof UserError) return { error: error.message };
+    if (error instanceof UserError) return { error: await sayError(error.message) };
     console.error("Buyurtma ochilmadi", error);
-    return { error: "Buyurtma ochilmadi. Birozdan keyin qayta urining" };
+    return { error: await sayError("Buyurtma ochilmadi. Birozdan keyin qayta urining") };
   }
 }
 
 export async function trackOrder(_: string | null, form: FormData): Promise<string | null> {
   const id = Number(String(form.get("number")).replace(/\D/g, ""));
   const phone = normalizePhone(String(form.get("phone")));
-  if (!id || id > 2_147_483_647 || !phone) return "Raqam va telefonni to'liq yozing";
+  if (!id || id > 2_147_483_647 || !phone) return sayError("Raqam va telefonni to'liq yozing");
   const key = `track:${await clientIp()}`;
-  if (!(await withinLimit({ key, max: 20, minutes: 15 }))) return "Juda ko'p urinish. 15 daqiqadan keyin qayta urining";
+  if (!(await withinLimit({ key, max: 20, minutes: 15 }))) return sayError("Juda ko'p urinish. 15 daqiqadan keyin qayta urining");
   const [order] = await db
     .select({ token: orders.token })
     .from(orders)
     .where(and(eq(orders.id, id), eq(orders.customerPhone, phone)));
   if (!order) {
     await recordEvent(key);
-    return "Bunday buyurtma topilmadi. Raqam va telefonni tekshiring";
+    return sayError("Bunday buyurtma topilmadi. Raqam va telefonni tekshiring");
   }
-  redirect(`/buyurtma/${order.token}?meniki=1`);
+  redirect(localPath(await getLang(), `/buyurtma/${order.token}?meniki=1`));
 }
 
 export async function askExchange(token: string, input: ExchangeRequest): Promise<{ error: string } | null> {
-  if (!TOKEN.test(token)) return { error: "Buyurtma topilmadi" };
+  if (!TOKEN.test(token)) return { error: await sayError("Buyurtma topilmadi") };
   const key = `exchange:${token}`;
   try {
-    if (!(await withinLimit({ key, max: 5, minutes: 60 }))) return { error: "Juda ko'p urinish. Bir soatdan keyin urining yoki bizga qo'ng'iroq qiling" };
+    if (!(await withinLimit({ key, max: 5, minutes: 60 }))) return { error: await sayError("Juda ko'p urinish. Bir soatdan keyin urining yoki bizga qo'ng'iroq qiling") };
     const id = await requestExchange({ token }, {
       orderItemId: Number(input.orderItemId), qty: Number(input.qty), reason: String(input.reason),
       newVariantId: input.newVariantId === null ? null : Number(input.newVariantId), storeId: Number(input.storeId), byCourier: input.byCourier === true,
@@ -191,21 +194,21 @@ export async function askExchange(token: string, input: ExchangeRequest): Promis
     await recordEvent(key);
     after(() => alertExchange(id));
   } catch (error) {
-    if (error instanceof UserError) return { error: error.message };
+    if (error instanceof UserError) return { error: await sayError(error.message) };
     console.error("Almashtirish so'rovi ochilmadi", error);
-    return { error: "So'rov yuborilmadi. Birozdan keyin qayta urining" };
+    return { error: await sayError("So'rov yuborilmadi. Birozdan keyin qayta urining") };
   }
-  redirect(`/buyurtma/${token}`);
+  redirect(localPath(await getLang(), `/buyurtma/${token}`));
 }
 
 export async function cancelExchange(token: string, exchangeId: number, _: string | null): Promise<string | null> {
-  if (!TOKEN.test(token)) return "Buyurtma topilmadi";
+  if (!TOKEN.test(token)) return sayError("Buyurtma topilmadi");
   try {
     await cancelOwnExchange(token, Number(exchangeId));
   } catch (error) {
-    if (error instanceof UserError) return error.message;
+    if (error instanceof UserError) return sayError(error.message);
     console.error("Almashtirish bekor qilinmadi", error);
-    return "Bekor qilinmadi. Birozdan keyin qayta urining";
+    return sayError("Bekor qilinmadi. Birozdan keyin qayta urining");
   }
   revalidatePath(`/buyurtma/${token}`);
   return null;

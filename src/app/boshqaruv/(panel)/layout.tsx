@@ -29,7 +29,7 @@ const NAV: [string, [string, IconName, string, StaffRole[]][]][] = [
     ["/reklama", "megaphone", "Reklama", OWNER], ["/hisobot", "chart", "Hisobot", OWNER],
   ]],
   ["Sayt bezagi", [
-    ["/korinish", "sliders", "Sayt ko'rinishi", OWNER], ["/matnlar", "message", "Sayt matnlari", OWNER], ["/bannerlar", "image", "Bannerlar", OWNER], ["/obrazlar", "heart", "Obrazlar", OWNER],
+    ["/korinish", "sliders", "Sayt ko'rinishi", OWNER], ["/matnlar", "message", "Sayt matnlari", OWNER], ["/tarjimalar", "message", "Tarjimalar", OWNER], ["/bannerlar", "image", "Bannerlar", OWNER], ["/obrazlar", "heart", "Obrazlar", OWNER],
     ["/topilish", "search", "Google va AI", OWNER],
   ]],
   ["Sozlamalar", [

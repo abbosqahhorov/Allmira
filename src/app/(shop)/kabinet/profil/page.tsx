@@ -1,7 +1,9 @@
 import { ProfileForm } from "@/components/shop/account";
+import { getT } from "@/server/i18n";
 
-export const metadata = { title: "Ma'lumotlarim" };
+export const generateMetadata = async () => ({ title: (await getT())("Ma'lumotlarim") });
 
-export default function ProfilePage() {
-  return <><h1>Ma'lumotlarim</h1><ProfileForm /></>;
+export default async function ProfilePage() {
+  const t = await getT();
+  return <><h1>{t("Ma'lumotlarim")}</h1><ProfileForm /></>;
 }

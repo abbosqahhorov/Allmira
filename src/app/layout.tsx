@@ -2,6 +2,7 @@ import "@fontsource-variable/onest";
 import "@/styles/base.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { getLang } from "@/server/i18n";
 import { isOpenToSearch, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -13,6 +14,6 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#5b3fa8" };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="uz"><body>{children}</body></html>;
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  return <html lang={await getLang()}><body>{children}</body></html>;
 }

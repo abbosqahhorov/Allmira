@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { UserError } from "@/lib/errors";
+import { OTHER_LANGS } from "@/lib/i18n/core";
 import type { Actor } from "@/server/actor";
 import { createAttribute, deleteBrand, deleteValue, moveValue, saveBrand, saveValue, setCategoryAttributes, type AttributeRole } from "@/server/attributes";
 import { saveLateMinutes } from "@/server/lateness";
 import { addVariants, changeCompanion, saveDetails, setVariantActive } from "@/server/product-setup";
 import { saveSearchCodes } from "@/server/seo";
 import { requireStaff } from "@/server/session";
+import { saveTranslations } from "@/server/translations";
 import { saveSupplier } from "@/server/suppliers";
 import { amount, attempt, text, type FormResult } from "./form-tools";
 
@@ -102,6 +104,18 @@ export async function editSupplier(id: number | null, _: FormResult, form: FormD
 export async function changeSearchCodes(_: FormResult, form: FormData) {
   return run(async (actor) => {
     await saveSearchCodes(actor, { google: text(form, "google"), yandex: text(form, "yandex"), bing: text(form, "bing") });
+    return "Saqlandi";
+  });
+}
+
+export async function changeTranslations(_: FormResult, form: FormData) {
+  return run(async (actor) => {
+    const rows = [...form.keys()].filter((name) => name.startsWith("source-")).flatMap((name) => {
+      // Brauzer qator oxirini \r\n qilib yuboradi, bazada \n turadi
+      const read = (field: string) => String(form.get(field) ?? "").replace(/\r\n/g, "\n");
+      return OTHER_LANGS.map((lang) => ({ lang, source: read(name), text: read(name.replace("source", lang)) }));
+    });
+    await saveTranslations(actor, rows);
     return "Saqlandi";
   });
 }

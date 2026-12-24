@@ -1,3 +1,5 @@
+import type { T } from "./i18n/core";
+
 /** Razmer jadvali. Santimetrda, umumiy qabul qilingan o'lchamlar: brend jadvali bo'lsa, shu yerda almashtiriladi */
 export const WOMEN_SIZES = [
   { size: "S", chest: "84–88", waist: "66–70", hips: "92–96", max: 88 },
@@ -26,6 +28,13 @@ export const AGE_GROUPS = [
   { id: "chaqaloq", name: "0–12 oy", sizes: BABY_SIZES.map((s) => s.size) },
   ...CHILD_SIZES.map((s) => ({ id: s.size, name: s.age, sizes: [s.size] })),
 ];
+
+/** "3–4 yosh", "0–12 oy" */
+export function ageText(t: T<"{x} oy" | "{x} yosh">, age: string) {
+  const [, x, unit] = age.match(/^(.+) (yosh|oy)$/) ?? [];
+  if (!x) return age;
+  return t(unit === "oy" ? "{x} oy" : "{x} yosh", { x, n: Number(x.split("–").at(-1)) });
+}
 
 export type SizeGroup = "adult" | "child";
 /** Razmerlar qaysi jadvalga tegishli. Boshqa razmerlarda yordamchi ko'rsatilmaydi */

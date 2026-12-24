@@ -2,11 +2,10 @@ import "@/styles/shop.css";
 import "@/styles/pages.css";
 import "@/styles/fonts.css";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { AddedDrawer } from "@/components/shop/added";
-import { BottomNav, Header } from "@/components/shop/header";
+import { BottomNav, Header, Languages } from "@/components/shop/header";
 import { OfflineNotice } from "@/components/shop/offline";
 import { Toaster } from "@/components/shop/toast";
 import { getCategories, getCollections } from "@/server/catalog";
@@ -17,6 +16,8 @@ import { getShownLook, getShownText } from "@/server/site";
 import { themeColors, themeCss } from "@/lib/theme";
 import { Logo } from "@/components/shop/logo";
 import { PreviewBar } from "@/components/shop/preview-bar";
+import { I18nProvider, Link } from "@/components/shop/i18n";
+import { clientWords, getT } from "@/server/i18n";
 
 // Narx va qoldiq har so'rovda bazadan olinadi
 export const dynamic = "force-dynamic";
@@ -33,14 +34,16 @@ export async function generateViewport() {
 }
 
 export default async function ShopLayout({ children }: { children: ReactNode }) {
+  const t = await getT();
   const [categories, allCollections, contacts, zone, look, { parts: texts }] = await Promise.all([
     getCategories(), getCollections(), getContacts(), getMyZone(), getShownLook(), getShownText("umumiy"),
   ]);
   const logo = <Logo text={look.logoText} image={look.logoImage} />;
   const collections = allCollections.map(({ slug, name }) => ({ slug, name }));
   const outside = (href: string, name: string) => href && <a href={href} target="_blank" rel="noreferrer">{name}</a>;
+  const { lang } = t;
   return (
-    <>
+    <I18nProvider lang={lang} words={clientWords(lang)}>
       {/* Ranglar cleanTheme'dan o'tgan: bu yerga faqat #rrggbb va ro'yxatdagi shrift nomi tushadi */}
       <style dangerouslySetInnerHTML={{ __html: themeCss(look) }} />
       {look.isPreview && <PreviewBar />}
@@ -51,8 +54,8 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
         <div className="wrap footer-telegram">
           <div><h2>{texts[2]!.title}</h2><p>{texts[2]!.text}</p></div>
           {contacts.telegram
-            ? <a className="button" href={contacts.telegram} target="_blank" rel="noreferrer"><Icon name="send" /> Kanalga o'tish</a>
-            : <Link className="button" href="/aloqa"><Icon name="send" /> Bizga yozish</Link>}
+            ? <a className="button" href={contacts.telegram} target="_blank" rel="noreferrer"><Icon name="send" /> {t("Kanalga o'tish")}</a>
+            : <Link className="button" href="/aloqa"><Icon name="send" /> {t("Bizga yozish")}</Link>}
         </div>
         <div className="wrap footer-grid">
           <div>
@@ -62,36 +65,37 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
               {outside(contacts.telegram, "Telegram")}{outside(contacts.instagram, "Instagram")}
               {contacts.phone && <a href={`tel:${contacts.phone}`}>{contacts.phone}</a>}
             </div>
+            <Suspense><Languages full /></Suspense>
           </div>
-          <nav aria-label="Bo'limlar">
-            <b>Bo'limlar</b>
+          <nav aria-label={t("Bo'limlar")}>
+            <b>{t("Bo'limlar")}</b>
             {categories.filter((c) => c.parentId === null).map((c) => <Link key={c.id} href={`/katalog/${c.slug}`}>{c.name}</Link>)}
-            <Link href="/toplamlar">To'plamlar</Link>
-            <Link href="/chegirmalar">Chegirmalar</Link>
+            <Link href="/toplamlar">{t("To'plamlar")}</Link>
+            <Link href="/chegirmalar">{t("Chegirmalar")}</Link>
           </nav>
-          <nav aria-label="Xaridorga">
-            <b>Xaridorga</b>
-            <Link href="/kuzatish">Buyurtmam qayerda?</Link>
-            <Link href="/yetkazish">Yetkazish va to'lov</Link>
-            <Link href="/almashtirish">Almashtirish va qaytarish</Link>
-            <Link href="/razmerlar">Razmer jadvali</Link>
-            <Link href="/savollar">Ko'p so'raladigan savollar</Link>
+          <nav aria-label={t("Xaridorga")}>
+            <b>{t("Xaridorga")}</b>
+            <Link href="/kuzatish">{t("Buyurtmam qayerda?")}</Link>
+            <Link href="/yetkazish">{t("Yetkazish va to'lov")}</Link>
+            <Link href="/almashtirish">{t("Almashtirish va qaytarish")}</Link>
+            <Link href="/razmerlar">{t("Razmer jadvali")}</Link>
+            <Link href="/savollar">{t("Ko'p so'raladigan savollar")}</Link>
           </nav>
-          <nav aria-label="Kompaniya">
-            <b>Kompaniya</b>
-            <Link href="/haqimizda">Biz haqimizda</Link>
-            <Link href="/dokonlar">Do'konlar</Link>
-            <Link href="/aloqa">Aloqa</Link>
-            <Link href="/ish">Ish joylari</Link>
-            <Link href="/oferta">Ommaviy oferta</Link>
-            <Link href="/maxfiylik">Shaxsiy ma'lumotlar</Link>
+          <nav aria-label={t("Kompaniya")}>
+            <b>{t("Kompaniya")}</b>
+            <Link href="/haqimizda">{t("Biz haqimizda")}</Link>
+            <Link href="/dokonlar">{t("Do'konlar")}</Link>
+            <Link href="/aloqa">{t("Aloqa")}</Link>
+            <Link href="/ish">{t("Ish joylari")}</Link>
+            <Link href="/oferta">{t("Ommaviy oferta")}</Link>
+            <Link href="/maxfiylik">{t("Shaxsiy ma'lumotlar")}</Link>
           </nav>
         </div>
-        {process.env.NAMUNA === "1" && <p className="wrap footer-note">Bu sinov sayti. Tovar, narx, baho va sharhlar namuna, suratlarni sun'iy intellekt yaratgan.</p>}
+        {process.env.NAMUNA === "1" && <p className="wrap footer-note">{t("Bu sinov sayti. Tovar, narx, baho va sharhlar namuna, suratlarni sun'iy intellekt yaratgan.")}</p>}
       </footer>
       <BottomNav categories={categories} collections={collections} />
       <AddedDrawer />
       <Toaster />
-    </>
+    </I18nProvider>
   );
 }

@@ -1,26 +1,32 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
-import { formatSom } from "@/lib/format";
 import { Icon } from "../icon";
 import { changeVariant, MAX_QTY, removeFromCart, restoreCart, setQty } from "./store";
 import { toast } from "./toast";
 import { sumLines, useQuote } from "./use-quote";
+import { Link, useT } from "./i18n";
 
-export const EmptyCart = () => (
-  <div className="empty">
-    <Icon name="bag" /><b>Savat bo'sh</b>
-    <p>Yoqqan tovarni qo'shing, shu yerda kutib turadi.</p>
-    <Link className="button" href="/katalog">Katalogga o'tish</Link>
-  </div>
-);
-export const LoadFailed = () => <p className="notice bad" role="alert">Savat yuklanmadi. Internetni tekshirib, sahifani yangilang.</p>;
+export const EmptyCart = () => {
+  const t = useT();
+  return (
+    <div className="empty">
+      <Icon name="bag" /><b>{t("Savat bo'sh")}</b>
+      <p>{t("Yoqqan tovarni qo'shing, shu yerda kutib turadi.")}</p>
+      <Link className="button" href="/katalog">{t("Katalogga o'tish")}</Link>
+    </div>
+  );
+};
+export const LoadFailed = () => {
+  const t = useT();
+  return <p className="notice bad" role="alert">{t("Savat yuklanmadi. Internetni tekshirib, sahifani yangilang.")}</p>;
+};
 
 export function CartView() {
+  const t = useT();
   const { items, lines, failed } = useQuote();
   if (failed) return <LoadFailed />;
-  if (!lines) return <p className="muted" role="status">Yuklanmoqda</p>;
+  if (!lines) return <p className="muted" role="status">{t("Yuklanmoqda")}</p>;
   if (!items.length) return <EmptyCart />;
 
   const gone = items.filter((i) => !lines.some((l) => l.variantId === i.variantId));
@@ -31,8 +37,8 @@ export function CartView() {
     <>
       {gone.length > 0 && (
         <p className="notice bad">
-          {gone.length} ta tovar sotuvdan olingan.{" "}
-          <button type="button" className="link" onClick={() => gone.forEach((g) => removeFromCart(g.variantId))}>Savatdan olib tashlash</button>
+          {t("{n} ta tovar sotuvdan olingan.", { n: gone.length })}{" "}
+          <button type="button" className="link" onClick={() => gone.forEach((g) => removeFromCart(g.variantId))}>{t("Savatdan olib tashlash")}</button>
         </p>
       )}
       <div className="with-summary">
@@ -43,11 +49,11 @@ export function CartView() {
               <div className="cart-info">
                 <Link href={l.href}>{l.productName}</Link>
                 <span>{l.label}</span>
-                {l.qty > l.available && <p className="error">{l.available > 0 ? `Faqat ${l.available} ta qoldi` : "Tugab qoldi"}</p>}
+                {l.qty > l.available && <p className="error">{l.available > 0 ? t("Faqat {n} ta qoldi", { n: l.available }) : t("Tugab qoldi")}</p>}
                 <div className="cart-tools">
                   {l.sizes.length > 1 && (
                     <label>
-                      Razmer{" "}
+                      {t("Razmer")}{" "}
                       <select value={l.variantId} onChange={(e) => changeVariant(l.variantId, Number(e.target.value))}>
                         {l.sizes.map((s) => <option key={s.id} value={s.id} disabled={s.available <= 0 && s.id !== l.variantId}>{s.label}</option>)}
                       </select>
@@ -55,35 +61,35 @@ export function CartView() {
                   )}
                   <button
                     type="button" className="link muted"
-                    onClick={() => { removeFromCart(l.variantId); toast({ text: `${l.productName} o'chirildi`, undo: () => restoreCart(items) }); }}
+                    onClick={() => { removeFromCart(l.variantId); toast({ text: t("{productName} o'chirildi", { productName: l.productName }), undo: () => restoreCart(items) }); }}
                   >
-                    <Icon name="trash" /> O'chirish
+                    <Icon name="trash" /> {t("O'chirish")}
                   </button>
                 </div>
               </div>
               <div className="quantity">
-                <button type="button" aria-label="Kamaytirish" disabled={l.qty <= 1} onClick={() => setQty(l.variantId, l.qty - 1)}>−</button>
+                <button type="button" aria-label={t("Kamaytirish")} disabled={l.qty <= 1} onClick={() => setQty(l.variantId, l.qty - 1)}>−</button>
                 <b>{l.qty}</b>
-                <button type="button" aria-label="Ko'paytirish" disabled={l.qty >= Math.min(MAX_QTY, l.available)} onClick={() => setQty(l.variantId, l.qty + 1)}>+</button>
+                <button type="button" aria-label={t("Ko'paytirish")} disabled={l.qty >= Math.min(MAX_QTY, l.available)} onClick={() => setQty(l.variantId, l.qty + 1)}>+</button>
               </div>
               <div className="cart-price">
-                <b className={l.price < l.regularPrice ? "sale" : undefined}>{formatSom(l.lineTotal)}</b>
-                {l.price < l.regularPrice && <s>{formatSom(l.regularPrice * l.qty)}</s>}
+                <b className={l.price < l.regularPrice ? "sale" : undefined}>{t.som(l.lineTotal)}</b>
+                {l.price < l.regularPrice && <s>{t.som(l.regularPrice * l.qty)}</s>}
               </div>
             </div>
           ))}
         </div>
         <aside className="summary">
           <dl>
-            <div><dt>Tovarlar, {lines.reduce((sum, l) => sum + l.qty, 0)} ta</dt><dd>{formatSom(regular)}</dd></div>
-            {regular > total && <div className="sale"><dt>Chegirma</dt><dd>−{formatSom(regular - total)}</dd></div>}
-            <div><dt>Yetkazish</dt><dd>Keyingi qadamda</dd></div>
-            <div className="total"><dt>Jami</dt><dd>{formatSom(total)}</dd></div>
+            <div><dt>{t("Tovarlar, {n} ta", { n: lines.reduce((sum, l) => sum + l.qty, 0) })}</dt><dd>{t.som(regular)}</dd></div>
+            {regular > total && <div className="sale"><dt>{t("Chegirma")}</dt><dd>−{t.som(regular - total)}</dd></div>}
+            <div><dt>{t("Yetkazish")}</dt><dd>{t("Keyingi qadamda")}</dd></div>
+            <div className="total"><dt>{t("Jami")}</dt><dd>{t.som(total)}</dd></div>
           </dl>
           {short || !lines.length
-            ? <p className="error">Avval tugagan tovarni o'chiring yoki sonini kamaytiring</p>
-            : <Link className="button wide" href="/buyurtma">Buyurtma berish</Link>}
-          <p>Ro'yxatdan o'tish shart emas. Pulni tovarni olganda to'laysiz.</p>
+            ? <p className="error">{t("Avval tugagan tovarni o'chiring yoki sonini kamaytiring")}</p>
+            : <Link className="button wide" href="/buyurtma">{t("Buyurtma berish")}</Link>}
+          <p>{t("Ro'yxatdan o'tish shart emas. Pulni tovarni olganda to'laysiz.")}</p>
         </aside>
       </div>
     </>

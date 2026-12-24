@@ -5,11 +5,12 @@ import { z } from "zod";
 import { db } from "@/db";
 import { categories, settings } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { formatDays, formatSom } from "@/lib/format";
 import { cleanSections, HOME_SECTIONS, isPageText, pageDefinition, type HomeSectionId, type PageText, type PageTextId, type TextPart } from "@/lib/page-texts";
+import { plural } from "@/lib/i18n/core";
 import { cleanTheme, CORNERS, DEFAULT_THEME, FONT_IDS, HEX, PREVIEW_COOKIE, readPreview, type Corners, type Theme } from "@/lib/theme";
 import type { Actor } from "./actor";
 import { getReturnDays, getZones } from "./content";
+import { getT, getTr, translateAll } from "./i18n";
 import { requireOwner } from "./products";
 import { audit } from "./staff-auth";
 
@@ -75,6 +76,11 @@ export async function savePicture(actor: Actor, slot: string, id: number, image:
 // ---------------------------------------------------------------- Bosh sahifa
 
 export const getHomeSections = async () => cleanSections((await load()).get(HOME));
+/** Saytda: xaridor tilida */
+export async function getShownSections() {
+  const [sections, tr] = await Promise.all([getHomeSections(), getTr()]);
+  return sections.map((s) => ({ ...s, title: tr(s.title), subtitle: tr(s.subtitle) }));
+}
 
 const sectionsSchema = z.array(z.object({
   id: z.enum(Object.keys(HOME_SECTIONS) as [HomeSectionId, ...HomeSectionId[]]), show: z.boolean(),
@@ -100,14 +106,15 @@ export async function getPageText(id: PageTextId): Promise<PageText & { edited: 
 
 /** Matn ichidagi {kun}, {narx} va {yetkazish} o'rniga bazadagi hozirgi qiymat qo'yiladi */
 export const getShownText = cache(async (id: PageTextId, zone?: { daysMin: number; daysMax: number; price: number } | null) => {
-  const [{ parts, approved }, zones, days] = await Promise.all([getPageText(id), getZones(), getReturnDays()]);
+  const [{ parts, approved }, zones, days, t] = await Promise.all([getPageText(id), getZones(), getReturnDays(), getT()]);
+  const tr = await translateAll(parts.flatMap((p) => [p.title, p.text]));
   const values: Record<string, string> = {
     kun: String(days),
-    narx: zones.length ? formatSom(Math.min(...zones.map((z) => z.price))) : "kelishilgan narx",
-    yetkazish: zone ? `${formatDays(zone)}da, ${formatSom(zone.price)}` : "Operator bilan kelishiladi",
+    narx: zones.length ? t.som(Math.min(...zones.map((z) => z.price))) : t("kelishilgan narx"),
+    yetkazish: zone ? t("{days}da, {som}", { days: t.days(zone), som: t.som(zone.price) }) : t("Operator bilan kelishiladi"),
   };
-  const fill = (text: string) => text.replace(/\{(kun|narx|yetkazish)\}/g, (_, k: string) => values[k]!);
-  return { approved, parts: parts.map((p): TextPart => ({ ...p, title: fill(p.title), text: fill(p.text) })) };
+  const fill = (text: string) => plural(t.lang, text, days).replace(/\{(kun|narx|yetkazish)\}/g, (_, k: string) => values[k]!);
+  return { approved, parts: parts.map((p): TextPart => ({ ...p, ...(p.group && { group: tr(p.group) }), title: fill(tr(p.title)), text: fill(tr(p.text)) })) };
 });
 
 const partsSchema = z.array(z.object({

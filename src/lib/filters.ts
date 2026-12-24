@@ -1,11 +1,10 @@
 import type { Card } from "@/server/catalog";
-import { slugify } from "./format";
 
 export const PRICE_BANDS = [
   { id: "a", name: "200 minggacha", from: 0, to: 200_000 },
   { id: "b", name: "200–400 ming", from: 200_000, to: 400_000 },
   { id: "c", name: "400 mingdan yuqori", from: 400_000, to: Infinity },
-];
+] as const;
 
 export const SORTS = {
   yangi: "Yangisi oldin",
@@ -50,7 +49,7 @@ export const activeCount = (f: Filters) =>
 const bandOf = (card: Card) => PRICE_BANDS.find((b) => card.price >= b.from && card.price < b.to)?.id;
 
 /** Ayollar va qizlardagi "Ko'ylak" bitta tur bo'lib chiqadi */
-const typeOf = (card: Card) => slugify(card.category.name);
+const typeOf = (card: Card) => card.category.type;
 
 const attributeOf = (fact: string) => fact.split("-")[0]!;
 
@@ -137,7 +136,7 @@ export function buildFacets(cards: Card[], f: Filters) {
     types: tally("types", (c) => [{ value: typeOf(c), name: c.category.name }]),
     collections: tally("collections", (c) => c.collections.map((x) => ({ value: String(x.id), name: x.name }))),
     prices: PRICE_BANDS.map((b) => ({
-      value: b.id, name: b.name, count: cards.filter((c) => bandOf(c) === b.id && matches(c, f, "prices")).length,
+      value: b.id as string, name: b.name, count: cards.filter((c) => bandOf(c) === b.id && matches(c, f, "prices")).length,
     })).filter((b) => b.count || f.prices.includes(b.value)),
     hasSale: cards.some((c) => c.onSale),
   };

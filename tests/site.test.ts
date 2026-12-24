@@ -10,7 +10,7 @@ import { getHomeSections, getPageText, getShownLook, getShownText, getSiteLook, 
 import { fixture, type Fixture } from "./helpers";
 
 const cookie = vi.hoisted(() => ({ value: undefined as string | undefined }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (cookie.value === undefined ? undefined : { value: cookie.value }) }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => (cookie.value === undefined ? undefined : { value: cookie.value }) }) }));
 
 let f: Fixture;
 beforeEach(async () => { cookie.value = undefined; f = await fixture(); });

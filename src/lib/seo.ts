@@ -22,9 +22,9 @@ export function clip(text: string, max = 160) {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max / 2)).replace(/[\s,.;:]+$/, "")}…`;
 }
 
-export const breadcrumbs = (items: [name: string, path: string][]): Node => ({
+export const breadcrumbs = (items: [name: string, path: string][], home = "Asosiy"): Node => ({
   "@context": SCHEMA, "@type": "BreadcrumbList",
-  itemListElement: [["Asosiy", "/"] as const, ...items].map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: siteUrl(path) })),
+  itemListElement: [[home, "/"] as const, ...items].map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: siteUrl(path) })),
 });
 
 export const faqPage = (items: Pick<TextPart, "title" | "text">[]): Node => ({
@@ -52,12 +52,12 @@ export function organization(shop: { name: string; description: string; logo: st
 
 type Store = { id: number; name: string; address: string; landmark: string; phone: string; hours: string; mapUrl: string };
 /** Yangi do'kon ochilganda turadigan yozuv, haqiqiy manzil emas */
-export const hasAddress = (s: Pick<Store, "address">) => Boolean(s.address) && !/kiritilmagan/i.test(s.address);
+export const hasAddress = (s: Pick<Store, "address">) => Boolean(s.address) && !/kiritilmagan|не указан|not added/i.test(s.address);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** "Har kuni 9:00–21:00" kabi aniq yozuvgina o'tadi, boshqasini taxmin qilmaymiz */
 export function openingHours(hours: string) {
-  const found = hours.trim().match(/^har kuni\s+(\d{1,2}):(\d{2})\s*[–—-]\s*(\d{1,2}):(\d{2})$/i);
+  const found = hours.trim().match(/^(?:har kuni|ежедневно|daily)\s+(\d{1,2}):(\d{2})\s*[–—-]\s*(\d{1,2}):(\d{2})$/i);
   if (!found) return undefined;
   const time = (h: string, m: string) => `${h.padStart(2, "0")}:${m}`;
   return { "@type": "OpeningHoursSpecification", dayOfWeek: DAYS, opens: time(found[1]!, found[2]!), closes: time(found[3]!, found[4]!) };
@@ -79,7 +79,7 @@ export function productNode(p: Product, cards: Card[], reviews: ReviewLike[], ex
   const shared = {
     description: p.description || p.name, category: p.category,
     brand: p.brand ? { "@type": "Brand", name: p.brand } : undefined,
-    additionalProperty: p.facts.filter((f) => f.name !== "Brend").map((f) => ({ "@type": "PropertyValue", name: f.name, value: f.value })),
+    additionalProperty: p.facts.filter((f) => f.value !== p.brand).map((f) => ({ "@type": "PropertyValue", name: f.name, value: f.value })),
     aggregateRating: real.length
       ? { "@type": "AggregateRating", ratingValue: Math.round((real.reduce((s, r) => s + r.rating, 0) / real.length) * 10) / 10, reviewCount: real.length }
       : undefined,

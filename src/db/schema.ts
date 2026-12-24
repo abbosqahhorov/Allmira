@@ -93,6 +93,15 @@ export const auditLog = pgTable("audit_log", {
   createdAt: createdAt(),
 }, (t) => [index("audit_log_entity_idx").on(t.entity, t.entityId), index("audit_log_time_idx").on(t.createdAt)]);
 
+/** Tovar, bo'lim va sayt matnlari tarjimasi. Kalit o'zbekcha matnning o'zidan: matn o'zgarsa, eski tarjima chiqmay qoladi */
+export const translations = pgTable("translations", {
+  lang: text("lang").notNull(),
+  key: text("key").notNull(),
+  source: text("source").notNull(),
+  text: text("text").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.lang, t.key] })]);
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),

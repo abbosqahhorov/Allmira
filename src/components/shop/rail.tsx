@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../icon";
+import { useT } from "./i18n";
 
 /** Yonga siljiydigan qator. Strelkalar faqat siljitish mumkin bo'lgan tomonda chiqadi */
 export function Rail({ label, children }: { label: string; children: ReactNode }) {
+  const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
   const measure = () => {
@@ -21,8 +23,8 @@ export function Rail({ label, children }: { label: string; children: ReactNode }
   return (
     <div className="rail-box">
       <div className="rail" ref={track} tabIndex={0} role="group" aria-label={label} onScroll={measure}>{children}</div>
-      {more.left && <button type="button" className="rail-arrow left" aria-label="Oldingilari" onClick={() => move(-1)}><Icon name="left" /></button>}
-      {more.right && <button type="button" className="rail-arrow right" aria-label="Keyingilari" onClick={() => move(1)}><Icon name="right" /></button>}
+      {more.left && <button type="button" className="rail-arrow left" aria-label={t("Oldingilari")} onClick={() => move(-1)}><Icon name="left" /></button>}
+      {more.right && <button type="button" className="rail-arrow right" aria-label={t("Keyingilari")} onClick={() => move(1)}><Icon name="right" /></button>}
     </div>
   );
 }

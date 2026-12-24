@@ -81,7 +81,7 @@ export const UNIT_SCALE: Record<ProductUnit, number> = { piece: 1, gram: 1000, c
 export const lineTotal = (price: number, qty: number, unit: ProductUnit) =>
   Math.round((price * qty) / UNIT_SCALE[unit]);
 
-export const ORDER_STATUS: Record<OrderStatus, string> = {
+export const ORDER_STATUS = {
   new: "Yangi",
   confirmed: "Tasdiqlandi",
   picked: "Yig'ildi",
@@ -90,14 +90,14 @@ export const ORDER_STATUS: Record<OrderStatus, string> = {
   delivered: "Topshirildi",
   failed: "Topshirilmadi",
   cancelled: "Bekor qilindi",
-};
+} as const satisfies Record<OrderStatus, string>;
 
-export const PAYMENT_METHOD: Record<PaymentMethod, string> = {
+export const PAYMENT_METHOD = {
   cash: "Naqd, olganda",
   card: "Karta, olganda",
   click: "Click",
   payme: "Payme",
-};
+} as const satisfies Record<PaymentMethod, string>;
 
 export const STAFF_ROLE: Record<StaffRole, string> = {
   owner: "Egasi",

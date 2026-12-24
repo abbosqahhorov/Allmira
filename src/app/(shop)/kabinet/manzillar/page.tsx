@@ -1,8 +1,10 @@
 import { SavedAddresses } from "@/components/shop/account";
 import { getZones } from "@/server/content";
+import { getT } from "@/server/i18n";
 
-export const metadata = { title: "Manzillarim" };
+export const generateMetadata = async () => ({ title: (await getT())("Manzillarim") });
 
 export default async function MyAddressesPage() {
-  return <><h1>Manzillarim</h1><SavedAddresses zones={(await getZones()).map(({ id, name }) => ({ id, name }))} /></>;
+  const t = await getT();
+  return <><h1>{t("Manzillarim")}</h1><SavedAddresses zones={(await getZones()).map(({ id, name }) => ({ id, name }))} /></>;
 }

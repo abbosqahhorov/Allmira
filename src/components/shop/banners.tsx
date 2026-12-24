@@ -1,12 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRef, useState } from "react";
 import type { getBanners } from "@/server/content";
 import { Icon } from "../icon";
+import { Link, useT } from "./i18n";
 
 export function Banners({ items }: { items: Awaited<ReturnType<typeof getBanners>> }) {
+  const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const move = (step: number) => {
@@ -16,7 +17,7 @@ export function Banners({ items }: { items: Awaited<ReturnType<typeof getBanners
   if (!items.length) return null;
   return (
     <div className="banners">
-      <div className="banner-track" ref={track} tabIndex={0} role="group" aria-label="Bannerlar" onScroll={(e) => setCurrent(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+      <div className="banner-track" ref={track} tabIndex={0} role="group" aria-label={t("Bannerlar")} onScroll={(e) => setCurrent(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
         {items.map((b, i) => {
           const Title = i ? "h2" : "h1";
           return (
@@ -35,9 +36,9 @@ export function Banners({ items }: { items: Awaited<ReturnType<typeof getBanners
       </div>
       {items.length > 1 && (
         <div className="banner-nav">
-          <button type="button" onClick={() => move(-1)} aria-label="Oldingi banner"><Icon name="left" /></button>
+          <button type="button" onClick={() => move(-1)} aria-label={t("Oldingi banner")}><Icon name="left" /></button>
           <span>{current + 1} / {items.length}</span>
-          <button type="button" onClick={() => move(1)} aria-label="Keyingi banner"><Icon name="right" /></button>
+          <button type="button" onClick={() => move(1)} aria-label={t("Keyingi banner")}><Icon name="right" /></button>
         </div>
       )}
     </div>

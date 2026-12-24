@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Card } from "@/server/catalog";
 import { CardPhotos } from "./card-photos";
 import { AddButton, LikeButton, QuickSizes } from "./buttons";
+import { Link, Say } from "./i18n";
 import { Price } from "./price";
 import { Rail } from "./rail";
 import { Rating } from "./stars";
@@ -26,7 +26,7 @@ export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean
         <Link href={card.href} tabIndex={-1} aria-hidden="true">
           <CardPhotos photos={card.photos.slice(0, 3)} cutout={card.cutout} alt={alt} />
         </Link>
-        {card.onSale ? <span className="badge">−{discount(card)}%</span> : isNew && <span className="badge new">Yangi</span>}
+        {card.onSale ? <span className="badge">−{discount(card)}%</span> : isNew && <span className="badge new"><Say k="Yangi#tovar" /></span>}
         <LikeButton cardKey={card.key} name={card.name} />
         <QuickSizes name={card.name} variants={options} />
       </div>
@@ -44,10 +44,10 @@ export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean
           )}
         </div>
         <div className="card-label">
-          {card.rank ? <span>Sotuvda {card.rank}-o'rin</span> : card.lowest && <span className="good">30 kunda eng arzon</span>}
+          {card.rank ? <span><Say k="Sotuvda {rank}-o'rin" v={{ rank: card.rank }} /></span> : card.lowest && <span className="good"><Say k="30 kunda eng arzon" /></span>}
         </div>
         <AddButton name={card.name} variants={options} />
-        {left > 0 && <div className="left-bar"><i style={{ width: `${Math.min(100, Math.max(8, left * 4))}%` }} /><span>{left} ta qoldi</span></div>}
+        {left > 0 && <div className="left-bar"><i style={{ width: `${Math.min(100, Math.max(8, left * 4))}%` }} /><span><Say k="{n} ta qoldi" v={{ n: left }} /></span></div>}
       </div>
     </article>
   );

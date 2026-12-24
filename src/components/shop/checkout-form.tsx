@@ -1,19 +1,20 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { Fragment, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { submitOrder } from "@/app/(shop)/actions";
-import { addDays, formatDay, formatPhone, formatSom, normalizePhone } from "@/lib/format";
+import { addDays, formatPhone, normalizePhone } from "@/lib/format";
 import { Icon } from "../icon";
 import { EmptyCart, LoadFailed } from "./cart-view";
 import { clearCart, rememberOrder, saveProfile, useAddresses, useProfile } from "./store";
 import { sumLines, useQuote } from "./use-quote";
+import { useRouter, useT } from "./i18n";
 
 type Zone = { id: number; name: string; price: number; freeFrom: number | null; daysMin: number; daysMax: number };
 type Store = { id: number; name: string; hours: string };
 
 export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]; stores: Store[]; today: string; myZoneId: number | null }) {
+  const t = useT();
   const router = useRouter();
   const [attempt, setAttempt] = useState(0);
   const { items, lines, failed } = useQuote(attempt);
@@ -32,9 +33,9 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
 
-  if (done) return <p role="status">Buyurtma ochilmoqda</p>;
+  if (done) return <p role="status">{t("Buyurtma ochilmoqda")}</p>;
   if (failed) return <LoadFailed />;
-  if (!lines) return <p className="muted" role="status">Yuklanmoqda</p>;
+  if (!lines) return <p className="muted" role="status">{t("Yuklanmoqda")}</p>;
   if (!items.length) return <EmptyCart />;
 
   const zone = zones.find((z) => z.id === zoneId);
@@ -66,7 +67,7 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
       giftWrap: data.has("giftWrap"),
       comment: text("comment"),
       expectedTotal: itemsTotal + delivery,
-    }).catch(() => ({ error: "Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi", fields: undefined }));
+    }).catch(() => ({ error: t("Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi"), fields: undefined }));
     if ("token" in result) {
       setDone(true);
       rememberOrder(result.token);
@@ -94,22 +95,22 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
     <form ref={form} className="with-summary" onSubmit={submit} noValidate>
       <div className="checkout">
         <fieldset>
-          <legend>Kimga</legend>
+          <legend>{t("Kimga")}</legend>
           <div className="two">
-            {field("name", "Ismingiz", { autoComplete: "given-name", maxLength: 80, defaultValue: profile?.name })}
-            {field("phone", "Telefon raqamingiz", {
+            {field("name", t("Ismingiz"), { autoComplete: "given-name", maxLength: 80, defaultValue: profile?.name })}
+            {field("phone", t("Telefon raqamingiz"), {
               type: "tel", autoComplete: "tel", placeholder: "+998 90 123 45 67", defaultValue: profile?.phone,
               onBlur: (e) => { const phone = normalizePhone(e.target.value); if (phone) e.target.value = formatPhone(phone); },
             })}
           </div>
         </fieldset>
         <fieldset>
-          <legend>Qanday olasiz</legend>
+          <legend>{t("Qanday olasiz")}</legend>
           <div className="two">
             {zones.length > 0 && (
-              <label className="choice"><input type="radio" name="deliveryType" checked={!pickup} onChange={() => setPickup(false)} /><Icon name="truck" /><span><b>Uyga yetkazish</b>{zone && formatSom(zone.price)}</span></label>
+              <label className="choice"><input type="radio" name="deliveryType" checked={!pickup} onChange={() => setPickup(false)} /><Icon name="truck" /><span><b>{t("Uyga yetkazish")}</b>{zone && t.som(zone.price)}</span></label>
             )}
-            <label className="choice"><input type="radio" name="deliveryType" checked={pickup} onChange={() => setPickup(true)} /><Icon name="store" /><span><b>Do'kondan olaman</b>Bepul, kiyib ko'rasiz</span></label>
+            <label className="choice"><input type="radio" name="deliveryType" checked={pickup} onChange={() => setPickup(true)} /><Icon name="store" /><span><b>{t("Do'kondan olaman")}</b>{t("Bepul, kiyib ko'rasiz")}</span></label>
           </div>
           {pickup ? (
             <>
@@ -117,7 +118,7 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
                 {stores.map((s) => (
                   <label key={s.id} className="choice">
                     <input type="radio" name="storeId" checked={storeId === s.id} disabled={!hasAll(s.id)} onChange={() => setStoreId(s.id)} />
-                    <span><b>{s.name}</b>{hasAll(s.id) ? s.hours : "Hammasi yo'q"}</span>
+                    <span><b>{s.name}</b>{hasAll(s.id) ? s.hours : t("Hammasi yo'q")}</span>
                   </label>
                 ))}
               </div>
@@ -127,26 +128,26 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
             // key: saqlangan manzil almashsa, maydonlar yangidan to'ladi
             <Fragment key={address}>
               {saved.length > 1 && (
-                <div className="pills" role="group" aria-label="Saqlangan manzillar">
+                <div className="pills" role="group" aria-label={t("Saqlangan manzillar")}>
                   {saved.map((a, i) => <button key={i} type="button" aria-pressed={i === address} onClick={() => { setAddress(i); setZoneId(null); }}>{a.title}</button>)}
                 </div>
               )}
               <div className="two">
                 <label className="field">
-                  <span>Hudud</span>
+                  <span>{t("Hudud")}</span>
                   <select value={zoneId ?? ""} onChange={(e) => setZoneId(Number(e.target.value))}>
-                    {zones.map((z) => <option key={z.id} value={z.id}>{z.name}, {formatSom(z.price)}</option>)}
+                    {zones.map((z) => <option key={z.id} value={z.id}>{z.name}, {t.som(z.price)}</option>)}
                   </select>
                 </label>
-                {field("address", "Tuman, ko'cha, uy, xonadon", { autoComplete: "street-address", maxLength: 300, defaultValue: home?.address })}
+                {field("address", t("Tuman, ko'cha, uy, xonadon"), { autoComplete: "street-address", maxLength: 300, defaultValue: home?.address })}
               </div>
-              {field("landmark", "Mo'ljal (ixtiyoriy)", { maxLength: 200, placeholder: "Masalan: maktab ro'parasi", defaultValue: home?.landmark })}
-              <p><b>Qaysi kuni kelsin?</b></p>
+              {field("landmark", t("Mo'ljal (ixtiyoriy)"), { maxLength: 200, placeholder: t("Masalan: maktab ro'parasi"), defaultValue: home?.landmark })}
+              <p><b>{t("Qaysi kuni kelsin?")}</b></p>
               <div className="three">
                 {days.map((day, i) => (
                   <label key={`${zoneId}-${day}`} className="choice">
                     <input type="radio" name="deliveryDate" value={day} defaultChecked={i === 0} />
-                    <span><b>{day === addDays(today, 1) ? "Ertaga" : formatDay(day)}</b>{day === addDays(today, 1) && formatDay(day)}</span>
+                    <span><b>{day === addDays(today, 1) ? t("Ertaga") : t.day(day)}</b>{day === addDays(today, 1) && t.day(day)}</span>
                   </label>
                 ))}
               </div>
@@ -155,16 +156,16 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
           )}
         </fieldset>
         <fieldset>
-          <legend>To'lov</legend>
+          <legend>{t("To'lov")}</legend>
           <div className="two">
-            <label className="choice"><input type="radio" name="paymentMethod" value="cash" defaultChecked /><Icon name="wallet" /><span><b>Naqd pul</b>Tovarni olganda</span></label>
-            <label className="choice"><input type="radio" name="paymentMethod" value="card" /><Icon name="wallet" /><span><b>Karta</b>Tovarni olganda</span></label>
+            <label className="choice"><input type="radio" name="paymentMethod" value="cash" defaultChecked /><Icon name="wallet" /><span><b>{t("Naqd pul")}</b>{t("Tovarni olganda")}</span></label>
+            <label className="choice"><input type="radio" name="paymentMethod" value="card" /><Icon name="wallet" /><span><b>{t("Karta")}</b>{t("Tovarni olganda")}</span></label>
           </div>
         </fieldset>
         <fieldset>
-          <legend>Sovg'a va izoh</legend>
-          <label className="choice"><input type="checkbox" name="giftWrap" /><Icon name="gift" /><span><b>Sovg'a qilib o'rab bering</b></span></label>
-          <label className="field"><span>Buyurtmaga izoh (ixtiyoriy)</span><textarea name="comment" rows={3} maxLength={1000} placeholder="Masalan: soat 18:00 dan keyin keling" /></label>
+          <legend>{t("Sovg'a va izoh")}</legend>
+          <label className="choice"><input type="checkbox" name="giftWrap" /><Icon name="gift" /><span><b>{t("Sovg'a qilib o'rab bering")}</b></span></label>
+          <label className="field"><span>{t("Buyurtmaga izoh (ixtiyoriy)")}</span><textarea name="comment" rows={3} maxLength={1000} placeholder={t("Masalan: soat 18:00 dan keyin keling")} /></label>
         </fieldset>
       </div>
       <aside className="summary">
@@ -172,13 +173,13 @@ export function CheckoutForm({ zones, stores, today, myZoneId }: { zones: Zone[]
           {lines.map((l) => <span key={l.variantId}>{l.image && <Image src={l.image} alt={`${l.productName}, ${l.label}`} width={116} height={144} />}{l.qty > 1 && <em>{l.qty}</em>}</span>)}
         </div>
         <dl>
-          <div><dt>Tovarlar</dt><dd>{formatSom(itemsTotal)}</dd></div>
-          <div><dt>{pickup ? "Do'kondan olish" : "Yetkazish"}</dt><dd>{delivery ? formatSom(delivery) : "Bepul"}</dd></div>
-          <div className="total"><dt>Jami</dt><dd>{formatSom(itemsTotal + delivery)}</dd></div>
+          <div><dt>{t("Tovarlar")}</dt><dd>{t.som(itemsTotal)}</dd></div>
+          <div><dt>{pickup ? t("Do'kondan olish") : t("Yetkazish")}</dt><dd>{delivery ? t.som(delivery) : t("Bepul")}</dd></div>
+          <div className="total"><dt>{t("Jami")}</dt><dd>{t.som(itemsTotal + delivery)}</dd></div>
         </dl>
         {message && <p className="notice bad error" role="alert">{message}</p>}
-        <button className="button wide" disabled={sending}>{sending ? "Yuborilmoqda" : "Buyurtmani tasdiqlash"}</button>
-        <p>Operator qo'ng'iroq qilib, buyurtmani tasdiqlaydi.</p>
+        <button className="button wide" disabled={sending}>{sending ? t("Yuborilmoqda") : t("Buyurtmani tasdiqlash")}</button>
+        <p>{t("Operator qo'ng'iroq qilib, buyurtmani tasdiqlaydi.")}</p>
       </aside>
     </form>
   );

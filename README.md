@@ -71,6 +71,15 @@ Tashqi xizmatsiz ishlaydi: suratdagi kiyimning rangi va umumiy shakli solishtiri
 
 `NAMUNA=1` turganda sayt qidiruvdan yopiq (noindex, bo'sh sitemap, AI robotlariga taqiq). `NAMUNA` olib tashlansa, o'zi ochiladi. `src/lib/seo.ts` schema.org ma'lumotini, `src/server/seo.ts` sahifa tavsiflari va `llms.txt`ni bazadan yasaydi. Ma'lumotga faqat sahifada ko'rinadigan narsa kiradi, namuna sharhlar bahoga qo'shilmaydi. Egasi uchun sahifa: `/boshqaruv/topilish`.
 
+## Tillar
+
+O'zbekcha manzil old qo'shimchasiz, ruscha `/ru/...`, inglizcha `/en/...`. Boshqaruv faqat o'zbekcha.
+
+- Koddagi yozuvlar o'zbekcha turadi: `t("Savatga")`. Tarjimasi `src/lib/i18n/` lug'atlarida, tarjimasi yo'q yozuv qo'shilsa, tip tekshiruvi to'xtatadi.
+- Egasi yozgan matnlar (tovar, bo'lim, banner) tarjimasi `translations` jadvalida, `/boshqaruv/tarjimalar`da yoziladi. Tarjima bo'lmasa, o'zbekchasi chiqadi.
+- Yangi til: `src/lib/i18n/core.ts` dagi `LANGS` va `LANG_INFO`, keyin lug'atlarga ustun.
+- `npm run db:seed:translations` namuna matnlar tarjimasini yozadi.
+
 ## Hali yo'q
 
 Ikkinchi tasdiq kodi, xaridorning SMS bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalar.

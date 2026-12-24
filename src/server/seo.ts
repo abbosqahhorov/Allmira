@@ -4,12 +4,14 @@ import { cache } from "react";
 import { z } from "zod";
 import { db } from "@/db";
 import { categories, productMedia, products, settings } from "@/db/schema";
+import { LANG_INFO, LANGS, localPath, OTHER_LANGS } from "@/lib/i18n/core";
 import { clip, hasAddress, siteUrl } from "@/lib/seo";
 import { formatDays, formatPhone, formatSom } from "@/lib/format";
 import type { Actor } from "./actor";
 import { getAllCards, getCategories, getCollections, getStores, withDescendants } from "./catalog";
 import { getContacts } from "./contacts";
 import { getZones } from "./content";
+import { getLang } from "./i18n";
 import { requireOwner } from "./products";
 import { getShownText, getSiteLook } from "./site";
 import { audit } from "./staff-auth";
@@ -19,10 +21,10 @@ const KEY = "search-codes";
 /** Sahifaning Google, Telegram va boshqa joyda ko'rinishi: sarlavha, tavsif, asosiy manzil, surat */
 export async function pageMeta({ title, description, path, image }: { title: string; description: string; path: string; image?: string | null }): Promise<Metadata> {
   const { logoText } = await getSiteLook();
-  const text = clip(description), images = [image ?? "/og"];
+  const text = clip(description), images = [image ?? "/og"], lang = await getLang(), own = localPath(lang, path);
   return {
-    title, description: text, alternates: { canonical: path },
-    openGraph: { type: "website", siteName: logoText, locale: "uz_UZ", url: path, title, description: text, images },
+    title, description: text, alternates: { canonical: own, languages: { ...Object.fromEntries(LANGS.map((l) => [l, localPath(l, path)])), "x-default": path } },
+    openGraph: { type: "website", siteName: logoText, locale: LANG_INFO[lang].og, alternateLocale: LANGS.filter((l) => l !== lang).map((l) => LANG_INFO[l].og), url: own, title, description: text, images },
     twitter: { card: "summary_large_image", title, description: text, images },
   };
 }
@@ -100,6 +102,7 @@ export async function llmsText() {
     block("Do'konlar", stores.filter(hasAddress).map((s) => [s.name, s.address, s.hours, s.phone && formatPhone(s.phone)].filter(Boolean).join(", "))),
     block("Aloqa", [contacts.phone && `Telefon: ${formatPhone(contacts.phone)}`, contacts.telegram && `Telegram: ${contacts.telegram}`, contacts.instagram && `Instagram: ${contacts.instagram}`]),
     block("Foydali sahifalar", [link("Barcha tovarlar", "/katalog"), link("Chegirmalar", "/chegirmalar"), link("Razmer jadvali", "/razmerlar"), link("Yetkazish va to'lov", "/yetkazish"), link("Savol va javoblar", "/savollar"), link("Do'konlar", "/dokonlar")]),
+    block("Boshqa tillarda", OTHER_LANGS.map((l) => link(LANG_INFO[l].name, `/${l}`))),
   ].filter(Boolean).join("\n\n")}\n`.replace(/\u00a0/g, " ");
 }
 

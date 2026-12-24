@@ -83,6 +83,8 @@ form:has(> .plain) { display: grid; gap: 12px; }
 .pairs div { display: flex; justify-content: space-between; gap: 20px; padding: 8px 0; }
 .pairs dt { color: var(--muted); }
 .pairs dd { text-align: right; font-weight: 500; }
+.translation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.translation textarea { min-height: 48px; }
 .history li { padding: 9px 0; border-bottom: 1px solid var(--line); }
 .history li:last-child { border: 0; }
 .history span { display: block; font-size: 14px; color: var(--muted); }
@@ -506,3 +508,4 @@ details[open] > summary { margin-bottom: 12px; }
   .panel.flush .setup { gap: 0; }
   .panel.flush .setup tr { border-radius: 0; border-top: 1px solid var(--line); }
 }
+@media (max-width: 1000px) { .translation { grid-template-columns: minmax(0, 1fr); } }

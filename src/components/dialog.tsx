@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./icon";
+import { useT } from "@/components/shop/i18n";
 
 /** Ochiq turgan paytdagina chiziladi: {open && <Dialog ...>} */
 export function Dialog({ title, className, onClose, children }: {
   title: string; className?: string; onClose: () => void; children: ReactNode;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -23,7 +25,7 @@ export function Dialog({ title, className, onClose, children }: {
     >
       <div className="dialog-head">
         <h2>{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Yopish"><Icon name="close" /></button>
+        <button type="button" onClick={onClose} aria-label={t("Yopish")}><Icon name="close" /></button>
       </div>
       <div>{children}</div>
     </dialog>

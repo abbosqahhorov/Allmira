@@ -16,6 +16,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:seed:extras": "tsx scripts/seed-extras.ts",
+    "db:seed:translations": "tsx scripts/seed-translations.ts",
     "db:seed:sales": "tsx scripts/seed-sales.ts",
     "photos:index": "tsx scripts/index-photos.ts",
     "staff:create": "tsx scripts/create-owner.ts"

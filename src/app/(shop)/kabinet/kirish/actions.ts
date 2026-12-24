@@ -4,6 +4,7 @@ import { UserError } from "@/lib/errors";
 import { formatPhone } from "@/lib/format";
 import { finishLogin, findCustomer, startLogin } from "@/server/customer-auth";
 import { closeCustomerSession, openCustomerSession, pendingLogin, savePendingLogin } from "@/server/customer-session";
+import { sayError } from "@/server/i18n";
 import { clientIp } from "@/server/request";
 import type { Account } from "@/components/shop/account";
 
@@ -13,9 +14,9 @@ async function attempt(run: () => Promise<LoginResult>): Promise<LoginResult> {
   try {
     return await run();
   } catch (error) {
-    if (error instanceof UserError) return { error: error.message };
+    if (error instanceof UserError) return { error: await sayError(error.message) };
     console.error("Xaridor kirolmadi", error);
-    return { error: "Hozir kirib bo'lmadi. Birozdan keyin qayta urining" };
+    return { error: await sayError("Hozir kirib bo'lmadi. Birozdan keyin qayta urining") };
   }
 }
 

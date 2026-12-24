@@ -5,13 +5,14 @@ import {
   attributes, attributeValues, brands, categories, categoryAttributes, collectionProducts, collections, looks, orderItems, orders,
   priceHistory, productAttributes, productCompanions, productMedia, products, productVariants, reviews, stock, stores, variantValues,
 } from "@/db/schema";
-import { normalizeSearch, productCode } from "@/lib/format";
+import { normalizeSearch, productCode, slugify } from "@/lib/format";
 import { isFactoryCode } from "@/lib/seo";
+import { getLang, getTr, translateAll, translators, trLabel } from "./i18n";
 import { currentPrice } from "./pricing";
 
 export type CategoryNode = { id: number; slug: string; name: string; image: string | null; description: string; parentId: number | null };
 
-export const getCategories = cache((): Promise<CategoryNode[]> =>
+const loadCategories = cache((): Promise<CategoryNode[]> =>
   db
     .select({
       id: categories.id, slug: categories.slug, name: categories.name, image: categories.image, description: categories.description, parentId: categories.parentId,
@@ -21,9 +22,19 @@ export const getCategories = cache((): Promise<CategoryNode[]> =>
     .orderBy(asc(categories.sort), asc(categories.id)),
 );
 
-export const getStores = cache(() =>
+export const getCategories = cache(async () => {
+  const rows = await loadCategories();
+  const tr = await translateAll(rows.map((c) => c.description));
+  return rows.map((c) => ({ ...c, name: tr(c.name), description: tr(c.description) }));
+});
+
+const loadStores = cache(() =>
   db.select().from(stores).where(eq(stores.isActive, true)).orderBy(asc(stores.sort), asc(stores.id)),
 );
+export const getStores = cache(async () => {
+  const [rows, tr] = await Promise.all([loadStores(), getTr()]);
+  return rows.map((s) => ({ ...s, name: tr(s.name), address: tr(s.address), landmark: tr(s.landmark), hours: tr(s.hours) }));
+});
 
 export type CardVariant = {
   id: number;
@@ -43,7 +54,8 @@ export type Card = {
   productId: number;
   slug: string;
   name: string;
-  category: { id: number; name: string };
+  /** type: filtr manzilidagi nomi, hamma tilda bir xil */
+  category: { id: number; name: string; type: string };
   collections: { id: number; name: string }[];
   href: string;
   color: { id: number; name: string; swatch: string | null } | null;
@@ -70,6 +82,9 @@ export type Card = {
   siblings: { key: string; href: string; name: string; swatch: string | null }[];
 };
 
+/** "Красное", "платья", "coats": qo'shimchasi boshqa bo'lsa ham topilsin deb so'z oxiri olib tashlanadi */
+const stem = (word: string) => (/^[а-яё]{5,}$/.test(word) ? word.replace(/[аеёиоуыэюяйь]{1,2}$/, "") : /^[a-z]{5,}s$/.test(word) ? word.replace(/e?s$/, "") : word);
+
 /** Kamida shuncha buyurtma bo'lsa, "Sotuvda 1-o'rin" yoziladi */
 const RANK_MIN = 3;
 const EMPTY = { average: 0, count: 0 };
@@ -77,7 +92,7 @@ const EMPTY = { average: 0, count: 0 };
 const byOrder = <T extends { sort: number; id: number }>(a: T, b: T) => a.sort - b.sort || a.id - b.id;
 
 /** Sotuvdagi tovarlar kartochkalari. Bitta so'rov davomida bir marta yig'iladi */
-export const getAllCards = cache(async (): Promise<Card[]> => {
+const loadCards = cache(async (): Promise<Card[]> => {
   const active = eq(products.status, "active");
   const [productRows, variantRows, valueRows, mediaRows, stockRows, reviewRows, soldRows, lowRows, collectionRows, factRows, filterRows] = await Promise.all([
     db
@@ -193,7 +208,7 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
         productId: product.id,
         slug: product.slug,
         name: product.name,
-        category: { id: product.categoryId, name: category },
+        category: { id: product.categoryId, name: category, type: slugify(category) },
         collections: (collectionsOf.get(product.id) ?? []).map(({ id, name }) => ({ id, name })),
         href: `/tovar/${product.slug}${valueId ? `?rang=${valueId}` : ""}`,
         color: visual ? { id: visual.valueId, name: visual.value, swatch: visual.swatch } : null,
@@ -236,6 +251,20 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
   });
 });
 
+/** Kartochkalar xaridor tilida. Raqam, havola va filtr belgilari o'zgarmaydi */
+export const getAllCards = cache(async (): Promise<Card[]> => {
+  const [cards, tr, lang] = await Promise.all([loadCards(), getTr(), getLang()]);
+  if (lang === "uz") return cards;
+  return cards.map((c) => ({
+    ...c, name: tr(c.name), category: { ...c.category, name: tr(c.category.name) },
+    collections: c.collections.map((x) => ({ ...x, name: tr(x.name) })),
+    color: c.color && { ...c.color, name: tr(c.color.name) },
+    filters: c.filters.map((x) => ({ ...x, name: tr(x.name), value: tr(x.value) })),
+    variants: c.variants.map((v) => ({ ...v, label: trLabel(tr, v.label), values: v.values.map((x) => ({ ...x, value: tr(x.value) })) })),
+    siblings: c.siblings.map((x) => ({ ...x, name: tr(x.name) })),
+  }));
+});
+
 function ownPrice(v: Parameters<typeof currentPrice>[0], now: Date) {
   const { price, onSale } = currentPrice(v, now);
   return { price, saleUntil: (onSale && v.saleUntil?.toISOString()) || null };
@@ -259,21 +288,26 @@ export function withDescendants(all: CategoryNode[], rootId: number): Set<number
 }
 
 export async function searchCards(query: string) {
-  const words = normalizeSearch(query).split(" ").filter(Boolean);
+  const words = normalizeSearch(query).split(" ").filter(Boolean).map(stem);
   if (!words.length) return [];
-  const [cards, cats] = await Promise.all([getAllCards(), getCategories()]);
+  const [shown, cards, cats, others] = await Promise.all([getAllCards(), loadCards(), loadCategories(), translators()]);
   const byId = new Map(cats.map((c) => [c.id, c]));
-  return cards.filter((card) => {
+  // Har tilda yozilgan so'z topiladi: "платье" ham, "ko'ylak" ham
+  return shown.filter((_, i) => {
+    const card = cards[i]!;
     const category = byId.get(card.category.id);
     const parent = category?.parentId ? byId.get(category.parentId) : undefined;
-    const haystack = normalizeSearch([card.name, card.color?.name, category?.name, parent?.name, ...card.collections.map((c) => c.name), productCode(card.productId)].filter(Boolean).join(" "));
+    const names = [card.name, card.color?.name, category?.name, parent?.name, ...card.collections.map((c) => c.name)].filter((x) => x !== undefined);
+    const haystack = normalizeSearch([...names, ...others.flatMap((tr) => names.map(tr)), productCode(card.productId)].join(" "));
     return words.every((w) => haystack.includes(w));
   });
 }
 
-export const getCollections = cache(() =>
-  db.select().from(collections).where(eq(collections.isActive, true)).orderBy(asc(collections.sort)),
-);
+export const getCollections = cache(async () => {
+  const rows = await db.select().from(collections).where(eq(collections.isActive, true)).orderBy(asc(collections.sort));
+  const tr = await getTr();
+  return rows.map((c) => ({ ...c, name: tr(c.name), subtitle: tr(c.subtitle) }));
+});
 
 export async function getCollectionCards(collectionId: number) {
   const rows = await db
@@ -325,7 +359,8 @@ export async function getLook() {
     const card = own.find((c) => c.color?.id === p.valueId) ?? own[0];
     return card ? [{ x: p.x, y: p.y, card }] : [];
   });
-  return points.length ? { ...look, points } : null;
+  const tr = await getTr();
+  return points.length ? { ...look, title: tr(look.title), subtitle: tr(look.subtitle), points } : null;
 }
 
 export const getProductDetails = cache(async (slug: string) => {
@@ -344,11 +379,16 @@ export const getProductDetails = cache(async (slug: string) => {
     .where(eq(productAttributes.productId, product.product.id))
     .orderBy(asc(productAttributes.id));
   const codes = await db.select({ id: productVariants.id, code: productVariants.barcode }).from(productVariants).where(eq(productVariants.productId, product.product.id));
-  const facts = new Map<string, string[]>(product.brand ? [["Brend", [product.brand]]] : []);
+  const { category } = product;
+  const tr = await translateAll([product.product.description, category.description, ...rows.map((r) => r.text ?? "")]);
+  const facts = new Map<string, string[]>(product.brand ? [[tr("Brend"), [product.brand]]] : []);
   for (const r of rows) {
-    const shown = `${r.value ?? r.text ?? ""}${r.unit ? ` ${r.unit}` : ""}`;
-    facts.set(r.name, [...(facts.get(r.name) ?? []), shown]);
+    const shown = `${trLabel(tr, r.value ?? r.text ?? "")}${r.unit ? ` ${tr(r.unit)}` : ""}`, name = tr(r.name);
+    facts.set(name, [...(facts.get(name) ?? []), shown]);
   }
   const barcodes = Object.fromEntries(codes.flatMap(({ id, code }) => (code && isFactoryCode(code) ? [[id, code]] : [])));
-  return { ...product.product, category: product.category, brand: product.brand, barcodes, facts: [...facts].map(([name, v]) => ({ name, value: v.join(", ") })) };
+  return {
+    ...product.product, name: tr(product.product.name), description: tr(product.product.description),
+    category: { ...category, name: tr(category.name), description: tr(category.description) }, brand: product.brand, barcodes, facts: [...facts].map(([name, v]) => ({ name, value: v.join(", ") })),
+  };
 });
