@@ -50,6 +50,13 @@
       "when": 1798106969660,
       "tag": "0006_customer_login",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798107298808,
+      "tag": "0007_customer_login_rls",
+      "breakpoints": true
     }
   ]
 }
