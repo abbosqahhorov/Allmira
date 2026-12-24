@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import * as t from "@/db/schema";
 import { normalizeSearch } from "@/lib/format";
+import { adviseChild, adviseWoman } from "@/lib/sizes";
 import { mySizes, readPrefs, writePrefs } from "@/lib/prefs";
 import { askQuestion, askRestock, countInquiries, listRestock, markHandled, sendContact } from "@/server/inquiries";
 import { listMyOrders } from "@/server/my-orders";
@@ -82,6 +83,24 @@ it("tanlangan razmer va hudud cookie'dan o'zgarmay qaytadi, buzuq qiymat e'tibor
   expect(readPrefs(writePrefs(prefs))).toEqual(prefs);
   expect(mySizes(prefs)).toEqual(["M", "116"]);
   expect(readPrefs("x.<script>.99")).toEqual({ zoneId: null, adult: "", child: "" });
+});
+
+it("bo'y va vazndan razmer: chegarada keyingisi ham aytiladi, bola uchun bo'y asosiy", () => {
+  const woman = (height: number, weight: number, loose = false) => adviseWoman({ height, weight, loose });
+  expect([[165, 55], [165, 60], [165, 65], [165, 72], [165, 85], [165, 95]].map(([h, w]) => woman(h!, w!).size)).toEqual(["S", "S", "M", "L", "XL", undefined]);
+  // Bir xil vaznda past bo'yli kengroq, erkin kiyim esa kattaroq
+  expect(woman(150, 60).size).toBe("M");
+  expect(woman(165, 60, true).size).toBe("M");
+  expect(woman(165, 60).next).toBe("M");
+  expect(woman(165, 57).next).toBeUndefined();
+  const labels = ["128", "104", "116"];
+  const child = (height: number, weight: number | null, loose = false) => adviseChild({ height, weight, loose }, labels);
+  expect(child(110, null)).toEqual({ size: "116", bigger: false });
+  expect(child(110, 18)).toEqual({ size: "116", bigger: false });
+  expect(child(110, 25)).toEqual({ size: "128", bigger: true });
+  expect(child(100, null, true)).toEqual({ size: "116", bigger: true });
+  expect(child(126, 40)).toEqual({ size: "128", bigger: false });
+  expect(child(130, null).size).toBeUndefined();
 });
 
 it("qidiruv tutuq belgisini farqlamaydi", () => {

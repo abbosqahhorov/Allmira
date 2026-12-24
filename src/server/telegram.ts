@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
@@ -11,7 +11,7 @@ import { audit } from "./staff-auth";
  * Xodimlar guruhiga xabar va xaridorning bot orqali kirishi. Bot tokenini egasi boshqaruvdagi Sozlamalar sahifasida o'zi kiritadi,
  * u faqat bazada turadi va hech qaysi sahifada qayta ko'rsatilmaydi.
  */
-type Config = { token: string; bot: string; secret?: string; chatId?: string; chatTitle?: string; seen?: { id: string; title: string } };
+type Config = { token: string; bot: string; secret?: string; /** Do'kon Telegram ichida ochiladi */ shop?: boolean; chatId?: string; chatTitle?: string; seen?: { id: string; title: string } };
 const KEY = "telegram";
 
 async function getConfig() {
@@ -23,7 +23,7 @@ const saveConfig = (value: Config) =>
 
 export async function telegramStatus() {
   const config = await getConfig();
-  return config && { bot: config.bot, chatTitle: config.chatId ? config.chatTitle ?? "Guruh" : null, login: Boolean(config.secret), seen: config.seen ?? null };
+  return config && { bot: config.bot, chatTitle: config.chatId ? config.chatTitle ?? "Guruh" : null, login: Boolean(config.secret), shop: Boolean(config.shop), seen: config.seen ?? null };
 }
 
 async function call<T>(token: string, method: string, body: object = {}): Promise<T> {
@@ -55,8 +55,66 @@ export async function connectBot(actor: Actor, token: string) {
   // Shu botning kaliti yangilansa, guruh ulanganicha qoladi
   const old = await getConfig();
   await saveConfig({ ...(old?.bot === bot.username && old), token, bot: bot.username, secret });
+  // Tugma chiqmasa ham bot ishlayveradi, egasi uni keyin alohida yoqadi
+  if (url) await setShopButton(token, true).then(() => patchConfig({ shop: true }), () => {});
   await audit(db, actor.id, "telegram_connected", "settings", KEY, { bot: bot.username });
   return bot.username;
+}
+
+// ---------------------------------------------------------------- Telegram ichidagi do'kon
+
+const siteAddress = (path: string) => new URL(path, process.env.SITE_URL ?? "http://localhost:3000");
+
+/** Bot suhbatidagi pastki chap tugma: do'kon Telegram'ning o'zida ochiladi */
+const setShopButton = (token: string, on: boolean) =>
+  call(token, "setChatMenuButton", { menu_button: on ? { type: "web_app", text: "Do'kon", web_app: { url: siteAddress("/").href } } : { type: "commands" } });
+
+async function patchConfig(changes: Partial<Config>) {
+  const config = await getConfig();
+  if (config) await saveConfig({ ...config, ...changes });
+}
+
+export async function switchShop(actor: Actor, on: boolean) {
+  requireOwner(actor);
+  const config = await getConfig();
+  if (!config?.secret) throw new UserError("Avval bot kalitini kiriting");
+  await setShopButton(config.token, on);
+  await patchConfig({ shop: on });
+  await audit(db, actor.id, on ? "telegram_shop_on" : "telegram_shop_off", "settings", KEY);
+}
+
+/** Xabar ostidagi tugma: sahifa Telegram ichida ochiladi. Do'kon yoqilmagan bo'lsa, o'rniga oddiy havola yoziladi */
+export async function shopLink(text: string, path: string): Promise<{ line: string; extra: object }> {
+  const url = siteAddress(path).href;
+  return (await getConfig())?.shop
+    ? { line: "", extra: { reply_markup: { inline_keyboard: [[{ text, web_app: { url } }]] } } }
+    : { line: url, extra: {} };
+}
+
+/** Do'kon ochilganda Telegram bergan ma'lumot shuncha daqiqa ichida kirishga yaraydi */
+const LAUNCH_MINUTES = 60;
+export type TelegramUser = { id: string; name: string };
+
+/**
+ * Kim ochganini Telegram bot kaliti bilan imzolaydi. Imzo mos kelmasa yoki eskirgan bo'lsa null:
+ * brauzerdan kelgan raqam yoki ismga o'zicha ishonib bo'lmaydi.
+ */
+export async function readLaunch(raw: string): Promise<TelegramUser | null> {
+  const config = await getConfig();
+  if (!config?.shop || raw.length > 4096) return null;
+  const fields = new URLSearchParams(raw), given = Buffer.from(fields.get("hash") ?? "", "hex");
+  fields.delete("hash");
+  const text = [...fields].map(([key, value]) => `${key}=${value}`).sort().join("\n");
+  const right = createHmac("sha256", createHmac("sha256", "WebAppData").update(config.token).digest()).update(text).digest();
+  if (given.length !== right.length || !timingSafeEqual(given, right)) return null;
+  const age = Date.now() / 1000 - Number(fields.get("auth_date"));
+  if (!(age > -60 && age < LAUNCH_MINUTES * 60)) return null;
+  try {
+    const user = JSON.parse(fields.get("user") ?? "") as { id?: unknown; first_name?: unknown };
+    return Number.isSafeInteger(user.id) ? { id: String(user.id), name: String(user.first_name ?? "").trim().slice(0, 80) } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Telegram xabarlarni shu manzilga yuboradi. Sirli so'zni faqat Telegram va baza biladi */
@@ -104,6 +162,7 @@ export async function disconnectBot(actor: Actor) {
   const config = await getConfig();
   // Kalit bekor qilingan bo'lsa ham uzish ishlaydi
   if (config?.secret) await call(config.token, "deleteWebhook").catch(() => {});
+  if (config?.shop) await setShopButton(config.token, false).catch(() => {});
   await db.delete(settings).where(eq(settings.key, KEY));
   await audit(db, actor.id, "telegram_disconnected", "settings", KEY);
 }

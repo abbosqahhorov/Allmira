@@ -8,7 +8,7 @@ export const ACTION: Record<string, string> = {
   banner_saved: "Bannerni saqladi", banner_shown: "Bannerni saytga chiqardi", banner_hidden: "Bannerni yashirdi", collection_saved: "To'plamni saqladi", ad_created: "Reklama havolasi ochdi",
   question_answered: "Savolga javob berdi", review_moderated: "Fikrni ko'rib chiqdi", receipt_created: "Kirim qildi", count_approved: "Sanoqni tasdiqladi",
   transfer_cancelled: "Ko'chirishni bekor qildi", transfer_missing: "Ko'chirishda kam chiqdi", product_draft: "Tovarni qoralamaga qaytardi",
-  telegram_connected: "Telegram botni uladi", telegram_disconnected: "Telegram botni uzdi", telegram_group_set: "Telegram guruhini tanladi",
+  telegram_connected: "Telegram botni uladi", telegram_disconnected: "Telegram botni uzdi", telegram_shop_on: "Do'konni Telegram ichida yoqdi", telegram_shop_off: "Do'konni Telegram ichida o'chirdi", telegram_group_set: "Telegram guruhini tanladi",
   look_changed: "Sayt ko'rinishini o'zgartirdi", prices_changed: "Asosiy narxni o'zgartirdi", variants_added: "Yangi rang yoki razmer qo'shdi", variant_shown: "Variantni qayta chiqardi", variant_hidden: "Variantni yashirdi",
   attribute_saved: "Xususiyatlar ro'yxatini o'zgartirdi", attribute_value_deleted: "Ro'yxatdan qiymat o'chirdi", brand_saved: "Brendni saqladi", brand_deleted: "Brendni o'chirdi",
   supplier_saved: "Yetkazib beruvchini saqladi", look_saved: "Obrazni saqladi", look_deleted: "Obrazni o'chirdi", backup_made: "Zaxira nusxa oldi", backup_downloaded: "Zaxira nusxani yuklab oldi", site_closed: "Saytni texnik ishlar uchun yopdi", site_opened: "Saytni ochdi", late_saved: "Kechikish chegarasini o'zgartirdi", page_saved: "Sayt matnini o'zgartirdi", page_reset: "Sayt matnini asl holiga qaytardi",

@@ -54,6 +54,15 @@ export default async function SettingsPage() {
               <button className={`button ${telegram.chatTitle && !telegram.seen ? "soft" : ""}`}>{telegram.seen ? t("Shu guruhni ulash") : t("Guruhni topish")}</button>
             </ActionForm>
             {telegram.login && (
+              <ActionForm action={updateTelegram}>
+                <h3>{t("Telegram ichidagi do'kon")}</h3>
+                <p>{telegram.shop
+                  ? t("Yoqilgan. Xaridor botdagi “Do'kon” tugmasini bossa, sayt Telegram ichida ochiladi va kabinetiga kodsiz kiradi. Buyurtma xabarlari ham shu yerda ochiladi.")
+                  : t("Yoqsangiz, botda “Do'kon” tugmasi chiqadi: sayt Telegram ichida ochiladi, xaridor kabinetiga kodsiz kiradi.")}</p>
+                <div className="buttons"><button className={`button ${telegram.shop ? "soft" : ""}`} name="action" value={telegram.shop ? "shop-off" : "shop-on"}>{telegram.shop ? t("O'chirish") : t("Yoqish")}</button></div>
+              </ActionForm>
+            )}
+            {telegram.login && (
               <div className="stack">
                 <h3>{t("Kechki hisobot")}</h3>
                 <p>{t("Har kuni 21:00 dan 22:00 gacha kunlik savdo shaxsiy Telegram'ingizga keladi. Guruhga yozilmaydi.")}</p>

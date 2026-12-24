@@ -2,6 +2,22 @@ import type { Dictionary } from "./core";
 
 /** Brauzerda ishlaydigan qismlar yozuvlari: kalit o'zbekcha, keyin ruscha va inglizcha. [a|b|c] ichidan songa mos shakl olinadi. Sahifa bilan xaridorga yuboriladi */
 export const UI = {
+  "Sizga mosi: {size}": ["Ваш размер: {size}", "Your size: {size}"],
+  "{n} kg": ["{n} кг", "{n} kg"],
+  "Bo'y va vazn": ["Рост и вес", "Height and weight"],
+  "Bo'yingiz": ["Ваш рост", "Your height"],
+  "Vazningiz": ["Ваш вес", "Your weight"],
+  "Vazni, kg (yozmasangiz ham bo'ladi)": ["Вес, кг (необязательно)", "Weight, kg (optional)"],
+  "Tanaga yaqin": ["По фигуре", "Close fit"],
+  "Erkinroq": ["Посвободнее", "Looser fit"],
+  "{size} razmerga ham yaqinsiz. Erkin turishini xohlasangiz, {next} oling.": ["Вы близки и к размеру {size}. Если любите свободнее, берите {next}.", "You are also close to size {size}. For a looser fit, take {next}."],
+  "Erkin tursin deb, bir razmer kattasi tanlandi.": ["Выбран размер на один больше, чтобы сидело свободно.", "We picked one size up for a comfortable fit."],
+  "{size} bor, sal erkin turadi": ["Есть {size}, сядет чуть свободнее", "{size} is in stock, slightly looser"],
+  "Bu taxminiy maslahat. Ko'krak aylanasini o'lchasangiz, aniqroq chiqadi.": ["Это примерный совет. По обхвату груди выйдет точнее.", "This is an estimate. Your chest measurement gives a more exact size."],
+  "O'lchovingiz faqat shu qurilmada saqlanadi.": ["Ваши мерки хранятся только на этом устройстве.", "Your measurements stay on this device only."],
+  "Bo'y va vaznga qarab topish": ["Подобрать по росту и весу", "Find by height and weight"],
+  "Raqamimni tasdiqlash": ["Подтвердить мой номер", "Confirm my number"],
+  "Kirsangiz, buyurtmalaringiz va bonusingiz shu yerda turadi, holati Telegram'ga yozib boriladi. Raqamingizni bir marta tasdiqlaysiz, kod kerak emas.": ["После входа здесь будут ваши заказы и бонусы, а статус заказа придёт в Telegram. Номер подтверждается один раз, код не нужен.", "Once you sign in, your orders and bonus stay here and order updates arrive in Telegram. You confirm your number once, no code needed."],
   "Bonusim": ["Мои бонусы", "My bonus"],
   "{n} bonus": ["{n} [бонус|бонуса|бонусов]", "{n} bonus"],
   "Har xariddan yig'iladi": ["Копятся с каждой покупки", "Earned on every order"],

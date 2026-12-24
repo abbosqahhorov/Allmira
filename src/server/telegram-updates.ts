@@ -5,7 +5,7 @@ import { muteOrderNews } from "./customer-news";
 import { confirmPhone, LOGIN_MINUTES, openLogin } from "./customer-auth";
 import { tFor } from "./i18n";
 import { linkOwner } from "./evening";
-import { moveGroup, rememberGroup, sendToUser } from "./telegram";
+import { moveGroup, rememberGroup, sendToUser, shopLink } from "./telegram";
 
 type BotT = ReturnType<typeof tFor>;
 type Chat = { id: number; type: string; title?: string };
@@ -60,10 +60,18 @@ async function talk(message: Message, telegramId: string) {
     if (!phone) return sendToUser(telegramId, t("Hozircha faqat +998 bilan boshlanadigan raqamlar qabul qilinadi."), noKeyboard);
     return answer(t, telegramId, await confirmPhone(telegramId, phone, (message.from?.first_name ?? "").trim().slice(0, 80), t.lang));
   }
+  const { line, extra } = await shopLink(t("Do'konni ochish"), localPath(t.lang, "/"));
+  if (!line) return sendToUser(telegramId, t("Assalomu alaykum! Do'kon shu yerda, Telegram ichida ochiladi."), extra);
   await sendToUser(telegramId, `${t("Allmira do'koni boti. Kabinetga kirishni saytdan boshlang:")}\n${siteLink(t)}`);
 }
 
-async function answer(t: BotT, telegramId: string, result: Awaited<ReturnType<typeof openLogin>>) {
+async function answer(t: BotT, telegramId: string, result: Awaited<ReturnType<typeof openLogin | typeof confirmPhone>>) {
+  if (result === "linked") {
+    // Pastdagi "Raqamimni yuborish" tugmasi yopiladi, keyin do'kon tugmasi chiqadi
+    await sendToUser(telegramId, t("Rahmat, raqamingiz tasdiqlandi. Buyurtma xabarlari ham shu yerga keladi."), noKeyboard);
+    const { line, extra } = await shopLink(t("Do'konni ochish"), localPath(t.lang, "/kabinet"));
+    return sendToUser(telegramId, line ? `${t("Kabinetga kirishni saytdan boshlang:")}\n${siteLink(t)}` : t("Kabinetingiz tayyor."), extra);
+  }
   if (result === "phone") {
     return sendToUser(telegramId, t("Assalomu alaykum! Allmira kabinetiga kirish uchun pastdagi tugma bilan telefon raqamingizni yuboring."), askPhone(t));
   }

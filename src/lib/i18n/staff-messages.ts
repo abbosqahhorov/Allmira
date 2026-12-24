@@ -325,4 +325,6 @@ export const STAFF_MESSAGES = {
   "Huquqlar saqlandi, hozirdan ishlaydi": ["Права сохранены и уже действуют", "Permissions saved and already in effect"],
   "Promo-kod tayyor": ["Промокод готов", "Promo code is ready"],
   "Bonus o'zgardi": ["Бонусы изменены", "Bonus changed"],
+  "Do'kon Telegram ichida ochiladi": ["Магазин теперь открывается в Telegram", "The shop now opens inside Telegram"],
+  "Do'kon tugmasi botdan olindi": ["Кнопка магазина убрана из бота", "The shop button was removed from the bot"],
 } as const satisfies Dictionary;

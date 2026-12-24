@@ -12,7 +12,7 @@ import { tFor, translatorFor } from "./i18n";
 import { cartSchema, quoteCart } from "./orders";
 import { requireOwner } from "./products";
 import { audit } from "./staff-auth";
-import { sendToUser } from "./telegram";
+import { sendToUser, shopLink } from "./telegram";
 
 /** Savatda qolgan tovarni eslatish. Faqat Telegram orqali kabinetiga kirgan xaridorga, haftasiga ko'pi bilan bir marta */
 const KEY = "cart_reminder";
@@ -82,8 +82,8 @@ export async function remindCarts(): Promise<{ ok: boolean }> {
       .where(and(eq(savedCarts.customerId, cart.customerId), eq(savedCarts.reminders, cart.reminders))).returning({ id: savedCarts.customerId });
     if (!mine.length) continue;
     try {
-      const url = new URL(localPath(lang, "/savat"), process.env.SITE_URL ?? "http://localhost:3000").href;
-      await sendToUser(telegramId!, [t("Savatingizda tovar qoldi. Hali sotuvda bor:"), ...names, "", url, "", t("Bunday eslatma kerak bo'lmasa: /eslatma_kerakmas")].join("\n"));
+      const { line, extra } = await shopLink(t("Savatni ochish"), localPath(lang, "/savat"));
+      await sendToUser(telegramId!, [t("Savatingizda tovar qoldi. Hali sotuvda bor:"), ...names, "", ...(line ? [line, ""] : []), t("Bunday eslatma kerak bo'lmasa: /eslatma_kerakmas")].join("\n"), extra);
       await count(SENT);
     } catch (error) {
       failed++;

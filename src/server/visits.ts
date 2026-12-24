@@ -17,7 +17,7 @@ export const PAGES: Record<string, string> = {
 const SOURCES: [RegExp, string][] = [
   [/(^|\.)instagram\.com$/, "Instagram"], [/(^|\.)(t\.me|telegram\.org)$/, "Telegram"], [/(^|\.)google\./, "Google"], [/(^|\.)(yandex\.|ya\.ru$)/, "Yandex"],
   [/(^|\.)(facebook\.com|fb\.com)$/, "Facebook"], [/(^|\.)(youtube\.com|youtu\.be)$/, "YouTube"], [/(^|\.)bing\.com$/, "Bing"],
-  [/(^|\.)(chatgpt\.com|claude\.ai|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com)$/, "AI yordamchi"],
+  [/(^|\.)(chatgpt\.com|claude\.ai|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com)$/, "AI yordamchi"], [/^mini\.t\.me$/, "Telegram do'koni"],
 ];
 /** Qayerdan kelgani: faqat sayt nomi, to'liq manzil saqlanmaydi */
 export function sourceOf(referrer: string, ownHost: string) {

@@ -129,3 +129,20 @@ Qaytarish faqat yangi, bo'sh bazaga: `RESTORE_DATABASE_URL=... npm run db:restor
 Xaridorning SMS bilan kirishi, Click/Payme, EasyPOS, ilovalarning Google Play va App Store'dagi nusxasi.
 
 `public/namuna` ichidagi suratlar sun'iy intellekt yaratgan namuna, haqiqiy tovar emas. Yuklangan suratlar server diskida turadi (`STORAGE_DIR`); diski doimiy bo'lmagan hostingda `src/server/storage.ts` bulut omboriga ulanishi kerak.
+
+## Telegram ichidagi do'kon
+
+- Bot ulanganda pastki chap burchakda "Do'kon" tugmasi chiqadi (Sozlamalar, "Telegram ichidagi do'kon"). `SITE_URL` https bo'lishi shart.
+- Telegram bergan imzo (`initData`) serverda bot kaliti bilan tekshiriladi va 60 daqiqa amal qiladi: `readLaunch`, `src/server/telegram.ts`.
+- Brauzer tomoni: `src/components/shop/telegram.tsx`. Telegram kodi faqat Telegram ichida yuklanadi. `web.telegram.org` oynasi uchun cookie `SameSite=None; Partitioned` bilan yoziladi.
+
+## Razmer maslahati
+
+`src/lib/sizes.ts`: ayolga bo'y va vazndan ko'krak aylanasi taxmin qilinadi, bolaga bo'yi asosiy. Bu taxmin, brend jadvali kelsa `WOMEN_SIZES` va `CHEST` shu yerda tuzatiladi. O'lchov faqat xaridor qurilmasida turadi.
+
+## Yuklama va himoya
+
+- Katalog har jarayonda xotirada turadi. `catalog_version` ketma-ketligi (0017) o'zgarsa qayta yuklanadi: tovar, narx, qoldiq kabi jadvallar triggeri uni oshiradi. Kartochkaga ta'sir qiladigan yangi jadval qo'shilsa, unga ham `bump_catalog()` triggeri kerak.
+- Ro'yxatda sahifasiga 36 tovar (`src/lib/pager.ts`).
+- Urinishlar chegarasi `claim()` orqali: avval yoziladi, keyin sanaladi, shuning uchun bir vaqtdagi so'rovlar ham chegaradan o'tmaydi.
+- Himoya sarlavhalari (CSP, HSTS, oynaga joylash) `next.config.ts` da. Yangi tashqi skript qo'shilsa, u yerga ham yoziladi.

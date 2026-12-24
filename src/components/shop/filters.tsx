@@ -45,7 +45,7 @@ function useParams() {
 
 /** Hudud va razmerlar cookie'da turadi, shunda narx va filtr serverda ham to'g'ri chiqadi */
 export function storePrefs(prefs: Prefs) {
-  document.cookie = `${PREFS_COOKIE}=${writePrefs(prefs)}; path=/; max-age=31536000; samesite=lax`;
+  document.cookie = `${PREFS_COOKIE}=${writePrefs(prefs)}; path=/; max-age=31536000; ${window.self === window.top ? "samesite=lax" : "samesite=none; secure; partitioned"}`;
 }
 
 /** O'zining va bolasining razmerini tanlash. Belgilangan razmer qayta bosilsa, olib tashlanadi */

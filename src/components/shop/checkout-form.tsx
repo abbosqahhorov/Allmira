@@ -9,6 +9,7 @@ import { addDays, formatPhone, normalizePhone } from "@/lib/format";
 import { Icon } from "../icon";
 import { EmptyCart, LoadFailed } from "./cart-view";
 import { clearCart, rememberOrder, savePlace, saveProfile, useAddresses, usePlace, useProfile } from "./store";
+import { inTelegram } from "./telegram";
 import { sumLines, useQuote } from "./use-quote";
 import { useRouter, useT } from "./i18n";
 
@@ -76,7 +77,7 @@ export function CheckoutForm({ zones, stores, today, myZoneId, signedIn }: { zon
       comment: text("comment"),
       ...offers.input,
       expectedTotal: total,
-    }).catch(() => ({ error: t("Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi"), fields: undefined }));
+    }, inTelegram()).catch(() => ({ error: t("Internet uzildi. Qayta bosing, buyurtma ikki marta ochilmaydi"), fields: undefined }));
     if ("token" in result) {
       setDone(true);
       rememberOrder(result.token);

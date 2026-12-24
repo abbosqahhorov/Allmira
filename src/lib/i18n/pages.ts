@@ -2,6 +2,13 @@ import type { Dictionary } from "./core";
 
 /** Faqat serverda chiziladigan sahifalar va Telegram bot yozuvlari */
 export const PAGES = {
+  "Do'konni ochish": ["Открыть магазин", "Open the shop"],
+  "Savatni ochish": ["Открыть корзину", "Open the bag"],
+  "Buyurtmani ochish": ["Открыть заказ", "Open the order"],
+  "Assalomu alaykum! Do'kon shu yerda, Telegram ichida ochiladi.": ["Здравствуйте! Магазин открывается прямо здесь, в Telegram.", "Hello! The shop opens right here in Telegram."],
+  "Rahmat, raqamingiz tasdiqlandi. Buyurtma xabarlari ham shu yerga keladi.": ["Спасибо, номер подтверждён. Сообщения о заказах тоже придут сюда.", "Thank you, your number is confirmed. Order updates will arrive here too."],
+  "Kabinetga kirishni saytdan boshlang:": ["Начните вход на сайте:", "Start signing in on the site:"],
+  "Kabinetingiz tayyor.": ["Ваш кабинет готов.", "Your account is ready."],
   "Sahifalar": ["Страницы", "Pages"],
   "Oldingi": ["Назад", "Previous"],
   "Keyingi": ["Далее", "Next"],

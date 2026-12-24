@@ -173,11 +173,12 @@ export async function keepCart(items: { variantId: number; qty: number }[]) {
 
 export type CheckoutResult = { token: string } | { error: string; fields?: Record<string, string> };
 
-export async function submitOrder(input: z.input<typeof checkoutSchema>): Promise<CheckoutResult> {
+/** inTelegram: faqat "qayerdan sotildi" hisobi uchun, narx va huquqqa ta'sir qilmaydi */
+export async function submitOrder(input: z.input<typeof checkoutSchema>, inTelegram = false): Promise<CheckoutResult> {
   try {
     const closed = await getClosedFor();
     if (closed && !closed.passed) return { error: await sayError("Saytni yangilayapmiz. Birozdan keyin buyurtma bering, savatingiz saqlanib turibdi") };
-    const { token, isNew } = await placeOrder(input, { ip: await clientIp(), adCode: (await cookies()).get(AD_COOKIE)?.value, customerId: (await currentCustomer())?.id });
+    const { token, isNew } = await placeOrder(input, { ip: await clientIp(), source: inTelegram === true ? "app" : "site", adCode: (await cookies()).get(AD_COOKIE)?.value, customerId: (await currentCustomer())?.id });
     // Mijoz Telegram javobini kutib qolmaydi
     if (isNew) {
       const visitor = { ip: await clientIp(), userAgent: (await headers()).get("user-agent") ?? "" };

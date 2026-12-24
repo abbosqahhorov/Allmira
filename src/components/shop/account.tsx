@@ -6,11 +6,13 @@ import { getMyOrders, type MyOrder } from "@/app/(shop)/actions";
 import { signOut, signOutOthers } from "@/app/(shop)/kabinet/kirish/actions";
 import { formatPhone, normalizePhone, ORDER_STATUS } from "@/lib/format";
 import type { UiKey } from "@/lib/i18n/ui";
+import { ADULT_LABELS, CHILD_LABELS } from "@/lib/sizes";
 import { mySizes, NO_PREFS, type Prefs } from "@/lib/prefs";
 import { stopPush } from "../push";
 import { Icon, type IconName } from "../icon";
 import { MySizes, storePrefs } from "./filters";
 import { useUnread } from "./notices";
+import { SizeFinder } from "./size-finder";
 import { addToCart, forgetMe, rememberOrder, saveAddresses, saveProfile, setQty, useAddresses, useFavorites, useMyOrders, useProfile } from "./store";
 import { toast } from "./toast";
 import { Link, usePath, useRouter, useT } from "./i18n";
@@ -160,10 +162,18 @@ export function SavedSizes({ initial }: { initial: Prefs }) {
   const t = useT();
   const router = useRouter();
   const [prefs, setPrefs] = useState(initial);
+  const change = (next: Prefs) => { setPrefs(next); storePrefs(next); router.refresh(); };
+  const finder = (group: "adult" | "child", labels: string[]) =>
+    <SizeFinder group={group} options={labels.map((label, id) => ({ id, label, available: 1 }))} onPick={(id) => change({ ...prefs, [group]: labels[id]! })} />;
   return (
     <>
       <p className="muted">{t("Belgilab qo'ysangiz, katalogda faqat mos tovarlarni ko'rsatish mumkin. Majburiy emas.")}</p>
-      <section className="panel"><MySizes prefs={prefs} onChange={(next) => { setPrefs(next); storePrefs(next); router.refresh(); }} /></section>
+      <section className="panel"><MySizes prefs={prefs} onChange={change} /></section>
+      <section className="panel stack">
+        <h2>{t("Bo'y va vaznga qarab topish")}</h2>
+        <p>{t("O'zimga")}: {finder("adult", ADULT_LABELS)}</p>
+        <p>{t("Bolamga")}: {finder("child", CHILD_LABELS)}</p>
+      </section>
       {mySizes(prefs).length > 0 && <div><Link className="button" href="/katalog?mening=1">{t("Mos tovarlarni ko'rish")}</Link></div>}
     </>
   );

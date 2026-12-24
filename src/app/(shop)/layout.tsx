@@ -9,6 +9,7 @@ import { CartKeeper } from "@/components/shop/cart-keeper";
 import { ClosedPage } from "@/components/shop/closed";
 import { BottomNav, Header, Languages } from "@/components/shop/header";
 import { OfflineNotice } from "@/components/shop/offline";
+import { MiniApp } from "@/components/shop/telegram";
 import { Toaster } from "@/components/shop/toast";
 import { Visit } from "@/components/shop/visit";
 import { getCategories, getCollections } from "@/server/catalog";
@@ -112,6 +113,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       <AddedDrawer />
       <Toaster />
       <AppHelper />
+      <MiniApp />
       {!look.isPreview && <Visit />}
     </I18nProvider>
   );

@@ -4,6 +4,7 @@ import { startTransition, useActionState, useEffect } from "react";
 import { begin, confirm } from "@/app/(shop)/kabinet/kirish/actions";
 import { Icon } from "../icon";
 import { saveProfile } from "./store";
+import { useTelegram, useTelegramSignIn } from "./telegram";
 import { toast } from "./toast";
 import { useRouter, useT } from "./i18n";
 
@@ -20,8 +21,18 @@ export function SignIn({ bot, link }: { bot: string; link: string | null }) {
     router.replace("/kabinet");
     router.refresh();
   }, [result, router]);
+  const quick = useTelegramSignIn(useTelegram());
   const error = [result, started].find((r) => r && "error" in r) as { error: string } | undefined;
 
+  if (quick && quick.state !== "failed") {
+    return (
+      <section className="panel stack">
+        <p>{t("Kirsangiz, buyurtmalaringiz va bonusingiz shu yerda turadi, holati Telegram'ga yozib boriladi. Raqamingizni bir marta tasdiqlaysiz, kod kerak emas.")}</p>
+        <div><button type="button" className="button" disabled={quick.state === "waiting"} onClick={quick.start}><Icon name="send" />{quick.state === "waiting" ? t("Tekshirilmoqda") : t("Raqamimni tasdiqlash")}</button></div>
+        <p className="muted">{t("Buyurtma berish uchun kirish shart emas.")}</p>
+      </section>
+    );
+  }
   if (!link) {
     return (
       <section className="panel stack">

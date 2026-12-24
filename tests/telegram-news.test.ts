@@ -8,7 +8,7 @@ import { eveningLink, eveningLinked, sendEvening, sendEveningNow } from "@/serve
 import { rejectExchange } from "@/server/exchanges";
 import { assignCourier, changeStatus } from "@/server/orders";
 import { finishSignIn } from "@/server/second-code";
-import { connectBot, linkGroup, rememberGroup } from "@/server/telegram";
+import { connectBot, linkGroup, rememberGroup, switchShop } from "@/server/telegram";
 import { handleUpdate } from "@/server/telegram-updates";
 import { deliver, fixture, order, receive, type Fixture } from "./helpers";
 
@@ -49,7 +49,13 @@ describe("xaridorga buyurtma holati", () => {
     const [row] = await db.select().from(t.orders).where(eq(t.orders.id, id));
     expect(to("77")).toHaveLength(1);
     expect(to("77")[0]).toMatch(/№ \d+/);
-    expect(to("77")[0]).toContain(`https://sinov.example/ru/buyurtma/${row!.token}`);
+    // Do'kon Telegram ichida yoqilgan: havola o'rniga shu yerda ochadigan tugma
+    const url = `https://sinov.example/ru/buyurtma/${row!.token}`;
+    expect(sent.at(-1)).toMatchObject({ reply_markup: { inline_keyboard: [[{ text: "Открыть заказ", web_app: { url } }]] } });
+    await switchShop(f.owner, false);
+    await tellOrder({ id });
+    expect(to("77").at(-1)).toContain(url);
+    sent = sent.slice(0, 1);
     expect(to("77")[0]).not.toContain("Tasdiqlandi");
     await assignCourier(f.owner, id, f.courier.id);
     await changeStatus(f.owner, id, "picked");

@@ -11,7 +11,7 @@ import { approveExchange, completeExchange, rejectExchange, requestExchange } fr
 import { tellExchange } from "@/server/customer-news";
 import { eveningLink, sendEveningNow, unlinkOwner } from "@/server/evening";
 import { requireRight, requireStaff } from "@/server/session";
-import { connectBot, disconnectBot, linkGroup } from "@/server/telegram";
+import { connectBot, disconnectBot, linkGroup, switchShop } from "@/server/telegram";
 import { acceptTransfer, cancelTransfer, createTransfer } from "@/server/transfers";
 import { attempt, text, wholeNumber, type FormResult } from "./form-tools";
 
@@ -162,6 +162,12 @@ export async function updateTelegram(_: FormResult, form: FormData): Promise<For
         return `@${await connectBot(actor, text(form, "token"))} ulandi`;
       case "group":
         return `“${await linkGroup(actor, text(form, "chatId"))}” guruhi ulandi, sinov xabari yuborildi`;
+      case "shop-on":
+        await switchShop(actor, true);
+        return "Do'kon Telegram ichida ochiladi";
+      case "shop-off":
+        await switchShop(actor, false);
+        return "Do'kon tugmasi botdan olindi";
       case "report":
         await sendEveningNow(actor);
         return "Hisobot Telegram'ingizga yuborildi";

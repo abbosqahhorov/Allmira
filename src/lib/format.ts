@@ -99,7 +99,7 @@ export const PAYMENT_METHOD = {
   payme: "Payme",
 } as const satisfies Record<PaymentMethod, string>;
 
-export const ORDER_SOURCE = { site: "Saytdan", app: "Ilovadan", phone: "Telefon orqali" } as const;
+export const ORDER_SOURCE = { site: "Saytdan", app: "Telegram do'konidan", phone: "Telefon orqali" } as const;
 
 export const STAFF_ROLE: Record<StaffRole, string> = {
   owner: "Egasi",

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { Place } from "@/lib/regions";
+import type { Measure, SizeGroup } from "@/lib/sizes";
 import { tell } from "./tell";
 
 /** Savat va sevimlilar brauzerda turadi. Narx saqlanmaydi, u har safar serverdan olinadi. */
@@ -118,7 +119,15 @@ const lastPlace = createStore<Place>("allmira-joy", (v): v is Place => typeof v 
 export const usePlace = () => lastPlace.use()[0] ?? NOWHERE;
 export const savePlace = (value: Place) => lastPlace.write([value]);
 
+/** Razmer maslahati uchun bo'y va vazn: o'ziniki va bolasiniki. Serverga yuborilmaydi */
+const isMeasure = (v: unknown): v is Measure =>
+  typeof v === "object" && v !== null && "height" in v && "weight" in v && "loose" in v &&
+  Number.isFinite(v.height) && (v.weight === null || Number.isFinite(v.weight)) && typeof v.loose === "boolean";
+const measures = { adult: createStore<Measure>("allmira-olchov", isMeasure), child: createStore<Measure>("allmira-olchov-bola", isMeasure) };
+export const useMeasure = (group: SizeGroup): Measure | undefined => measures[group].use()[0];
+export const saveMeasure = (group: SizeGroup, value: Measure) => measures[group].write([value]);
+
 /** Umumiy kompyuterda: ism, manzil, buyurtma va sevimlilar shu qurilmadan o'chadi */
 export function forgetMe() {
-  for (const list of [cart, favorites, seen, myOrders, noticesRead, profile, addresses, lastPlace]) list.write([]);
+  for (const list of [cart, favorites, seen, myOrders, noticesRead, profile, addresses, lastPlace, measures.adult, measures.child]) list.write([]);
 }

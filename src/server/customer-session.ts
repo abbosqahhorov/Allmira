@@ -14,9 +14,10 @@ const options = (maxAge: number) => ({
 export const pendingLogin = async () => (await cookies()).get(PENDING)?.value;
 export const savePendingLogin = async (secret: string) => (await cookies()).set(PENDING, secret, options(LOGIN_MINUTES * 60));
 
-export async function openCustomerSession(token: string) {
+/** framed: brauzerdagi Telegram saytni o'z oynasi ichida ochgan. U yerda faqat shu oynaga bog'langan (partitioned) cookie ishlaydi */
+export async function openCustomerSession(token: string, framed = false) {
   const jar = await cookies();
-  jar.set(SESSION, token, options(CUSTOMER_DAYS * 86_400));
+  jar.set(SESSION, token, { ...options(CUSTOMER_DAYS * 86_400), ...(framed && { sameSite: "none", secure: true, partitioned: true }) });
   jar.delete(PENDING);
 }
 export async function closeCustomerSession() {

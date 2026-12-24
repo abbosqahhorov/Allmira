@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { and, desc, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { customerLogins, customers, customerSessions } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import type { Lang } from "@/lib/i18n/core";
@@ -49,14 +49,19 @@ export async function openLogin(telegramId: string, startCode: string, lang: Lan
 
 /** Xaridor botda o'z raqamini yubordi */
 export async function confirmPhone(telegramId: string, phone: string, name: string, lang: Lang = "uz") {
+  // Raqamni Telegram tasdiqlagan, shuning uchun saytda kirish boshlanmagan bo'lsa ham ulanadi: Telegram ichidagi do'kon shunga tayanadi
+  const customerId = await linkPhone(telegramId, phone, name, lang);
   const [login] = await db
     .select({ id: customerLogins.id })
     .from(customerLogins)
     .where(and(eq(customerLogins.telegramId, telegramId), alive))
     .orderBy(desc(customerLogins.id))
     .limit(1);
-  if (!login) return "expired" as const;
-  const customerId = await db.transaction(async (tx) => {
+  return login ? issueCode(login.id, customerId, telegramId) : "linked" as const;
+}
+
+const linkPhone = (telegramId: string, phone: string, name: string, lang: Lang) =>
+  db.transaction(async (tx) => {
     const [before] = await tx.select().from(customers).where(eq(customers.phone, phone)).for("update");
     // Raqam boshqa odamga o'tgan: eski egasi hamma qurilmadan chiqadi
     if (before?.telegramId && before.telegramId !== telegramId) {
@@ -73,7 +78,21 @@ export async function confirmPhone(telegramId: string, phone: string, name: stri
       .returning({ id: customers.id });
     return customer!.id;
   });
-  return issueCode(login.id, customerId, telegramId);
+
+/** Telegram ichida ochilgan do'kon: kimligini Telegram imzolab bergan (readLaunch), kod so'ralmaydi. Raqami ulanmagan bo'lsa null */
+export async function openForTelegram(telegramId: string, userAgent: string, current: number | null) {
+  const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.telegramId, telegramId));
+  if (!customer) return null;
+  return { customerId: customer.id, token: customer.id === current ? null : await db.transaction((tx) => openSession(tx, customer.id, userAgent)) };
+}
+
+async function openSession(tx: Tx, customerId: number, userAgent: string) {
+  const token = randomBytes(32).toString("base64url");
+  await tx.delete(customerSessions).where(lt(customerSessions.expiresAt, sql`now()`));
+  await tx.insert(customerSessions).values({
+    tokenHash: hashToken(token), customerId, userAgent: userAgent.slice(0, 300), expiresAt: sql`now() + make_interval(days => ${CUSTOMER_DAYS})`,
+  });
+  return token;
 }
 
 async function issueCode(loginId: number, customerId: number, telegramId: string) {
@@ -95,16 +114,11 @@ export async function finishLogin(secret: string, code: string, userAgent = "") 
   if (!login) throw new UserError("Kod eskirgan. Kirishni qaytadan boshlang");
   if (!login.codeHash) throw new UserError("Avval botni oching va raqamingizni yuboring");
   if (login.codeHash !== hashToken(`${login.id}:${code}`)) throw new UserError("Kod noto'g'ri. Botdan kelgan oxirgi kodni yozing");
-  const token = randomBytes(32).toString("base64url");
   return db.transaction(async (tx) => {
     // Bitta kod bilan faqat bir marta kiriladi
     const used = await tx.delete(customerLogins).where(eq(customerLogins.id, login.id)).returning({ id: customerLogins.id });
     if (!used.length) throw new UserError("Kod eskirgan. Kirishni qaytadan boshlang");
-    await tx.delete(customerSessions).where(lt(customerSessions.expiresAt, sql`now()`));
-    await tx.insert(customerSessions).values({
-      tokenHash: hashToken(token), customerId: login.customerId!, userAgent: userAgent.slice(0, 300), expiresAt: sql`now() + make_interval(days => ${CUSTOMER_DAYS})`,
-    });
-    return token;
+    return openSession(tx, login.customerId!, userAgent);
   });
 }
 

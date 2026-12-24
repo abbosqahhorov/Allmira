@@ -7,7 +7,7 @@ import { localPath, type Lang } from "@/lib/i18n/core";
 import { tFor } from "./i18n";
 import { EXCHANGE_TITLE } from "./notices";
 import { orderDevices, push } from "./push";
-import { sendToUser } from "./telegram";
+import { sendToUser, shopLink } from "./telegram";
 
 /**
  * Buyurtma yangiliklari xaridorning Telegram'iga va xabar yoqilgan qurilmasiga. Telegram'ga faqat raqamini botda o'zi
@@ -30,9 +30,9 @@ async function tell(to: Reader, order: { id: number; token: string }, lines: Lin
 
 async function tellTelegram(to: Reader, token: string, lines: Lines) {
   if (!to.telegramId || to.muted) return;
-  const url = new URL(localPath(to.lang, `/buyurtma/${token}`), process.env.SITE_URL ?? "http://localhost:3000").href;
   try {
-    await sendToUser(to.telegramId, [...lines(tFor(to.lang)), url].filter(Boolean).join("\n"));
+    const t = tFor(to.lang), { line, extra } = await shopLink(t("Buyurtmani ochish"), localPath(to.lang, `/buyurtma/${token}`));
+    await sendToUser(to.telegramId, [...lines(t), line].filter(Boolean).join("\n"), extra);
   } catch (error) {
     // Botni yopib qo'ygan bo'lishi mumkin
     console.error("Xaridorga xabar ketmadi:", error instanceof UserError ? error.message : error);

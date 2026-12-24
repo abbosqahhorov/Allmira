@@ -50,3 +50,37 @@ export const sizeFor = (group: SizeGroup, cm: number, labels: string[]) =>
   group === "adult"
     ? WOMEN_SIZES.find((s) => cm <= s.max)?.size
     : labels.map(Number).sort((a, b) => a - b).find((s) => cm <= s)?.toString();
+
+/** Bo'y (sm) va vazn (kg). Bolaning vaznini yozish shart emas */
+export type Measure = { height: number; weight: number | null; loose: boolean };
+export const LIMITS = {
+  adult: { height: { min: 145, max: 185, start: 162 }, weight: { min: 40, max: 95, start: 60 } },
+  child: { weight: { min: 2, max: 70 } },
+};
+
+/**
+ * Ko'krak aylanasi vazn/bo'y ildiziga yaqin mutanosib o'sadi (tana silindrga o'xshatiladi).
+ * Tayanch: bo'yi 165 sm, vazni 66-70 kg ayollarda o'rtacha ko'krak 90-91 sm (AWAS o'lchovlari, harbiy ayollar),
+ * boshqalar uchun 3-4% qo'shildi. Bu taxmin: jadvaldagi o'lchov har doim aniqroq.
+ */
+const CHEST = 147;
+const LOOSE = 3;
+export const chestFrom = (m: Measure) => CHEST * Math.sqrt((m.weight ?? 0) / m.height) + (m.loose ? LOOSE : 0);
+
+/** Shu o'lchamdagi razmer. `next` chegaraga yaqin turganda keyingi razmerni aytadi */
+export function adviseWoman(m: Measure): { size?: string; next?: string } {
+  const chest = chestFrom(m);
+  const i = WOMEN_SIZES.findIndex((s) => chest < s.max + 1);
+  if (i < 0) return {};
+  return { size: WOMEN_SIZES[i]!.size, next: WOMEN_SIZES[i]!.max + 1 - chest <= 1 ? WOMEN_SIZES[i + 1]?.size : undefined };
+}
+
+/** Bola razmeri bo'yidan chiqadi. Bo'yiga nisbatan to'laroq bolaga yoki erkin kiyimga bir razmer kattasi */
+export function adviseChild(m: Measure, labels: string[]): { size?: string; bigger: boolean } {
+  const sizes = labels.map(Number).sort((a, b) => a - b);
+  const i = sizes.findIndex((s) => m.height <= s);
+  if (i < 0) return { bigger: false };
+  const full = m.weight !== null && m.weight / (m.height / 100) ** 2 > (m.height > 130 ? 19.5 : 18);
+  const bigger = (full || m.loose) && i + 1 < sizes.length;
+  return { size: String(sizes[bigger ? i + 1 : i]), bigger };
+}
