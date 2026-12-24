@@ -300,4 +300,7 @@ export const STAFF_MESSAGES = {
   "Ikkinchi kod allaqachon yoqilgan": ["Второй код уже включён", "The second code is already on"],
   "Ikkinchi kod o'chirildi": ["Второй код выключен", "The second code is off now"],
   "Ikkinchi kod o'chirildi. Xodim endi faqat parol bilan kiradi": ["Второй код выключен. Сотрудник теперь входит только по паролю", "The second code is off. The staff member now signs in with just the password"],
+  "Hisobot Telegram'ingizga yuborildi": ["Отчёт отправлен в ваш Telegram", "The report was sent to your Telegram"],
+  "Kechki hisobot to'xtatildi": ["Вечерний отчёт отключён", "The evening report is off"],
+  "Avval shaxsiy Telegram'ingizni ulang": ["Сначала подключите свой личный Telegram", "Connect your personal Telegram first"],
 } as const satisfies Dictionary;

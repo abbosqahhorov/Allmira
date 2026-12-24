@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, lt, ne, sql } from "drizzle-orm";
 import { db, type Executor } from "@/db";
-import { auditLog, staff, staffChallenges, staffSecond, staffSessions } from "@/db/schema";
+import { auditLog, staff, staffChallenges, staffSecond, staffSessions, type ChallengeKind } from "@/db/schema";
 import { deviceName } from "@/lib/device";
 import { UserError } from "@/lib/errors";
 import type { Actor } from "./actor";
@@ -66,12 +66,16 @@ export async function signIn(login: string, password: string, context: Visit): P
   const user = await checkPassword(login, password, context);
   const [second] = await db.select({ isOn: staffSecond.isOn }).from(staffSecond).where(eq(staffSecond.staffId, user.id));
   if (!second?.isOn) return { token: await openFor(user.id, context) };
+  return { challenge: await newChallenge(user.id, "code") };
+}
+
+export async function newChallenge(staffId: number, kind: ChallengeKind) {
   const challenge = randomBytes(32).toString("base64url");
   await db.delete(staffChallenges).where(lt(staffChallenges.expiresAt, sql`now()`));
   await db.insert(staffChallenges).values({
-    tokenHash: hashToken(challenge), staffId: user.id, expiresAt: sql`now() + make_interval(mins => ${CHALLENGE_MINUTES})`,
+    tokenHash: hashToken(challenge), kind, staffId, expiresAt: sql`now() + make_interval(mins => ${CHALLENGE_MINUTES})`,
   });
-  return { challenge };
+  return challenge;
 }
 
 export async function openFor(staffId: number, context: Visit, note?: string) {

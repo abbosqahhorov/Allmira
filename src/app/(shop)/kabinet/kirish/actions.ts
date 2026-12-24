@@ -5,7 +5,8 @@ import { headers } from "next/headers";
 import { UserError } from "@/lib/errors";
 import { formatPhone } from "@/lib/format";
 import { finishLogin, findCustomer, startLogin } from "@/server/customer-auth";
-import { closeCustomerSession, closeOtherSessions, openCustomerSession, pendingLogin, savePendingLogin } from "@/server/customer-session";
+import { closeCustomerSession, closeOtherSessions, currentCustomer, openCustomerSession, pendingLogin, savePendingLogin } from "@/server/customer-session";
+import { muteOrderNews } from "@/server/customer-news";
 import { sayError } from "@/server/i18n";
 import { clientIp } from "@/server/request";
 import type { Account } from "@/components/shop/account";
@@ -44,6 +45,12 @@ export async function confirm(_: LoginResult, form: FormData): Promise<LoginResu
 
 export async function signOutOthers() {
   await closeOtherSessions();
+  revalidatePath("/", "layout");
+}
+
+export async function switchOrderNews(on: boolean) {
+  const customer = await currentCustomer();
+  if (customer) await muteOrderNews({ id: customer.id }, !on);
   revalidatePath("/", "layout");
 }
 

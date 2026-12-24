@@ -10,6 +10,8 @@ import { getReturnable, orderExchanges, ownItems } from "@/server/exchanges";
 import type { PageKey } from "@/lib/i18n/pages";
 import { getAllCards } from "@/server/catalog";
 import { EXCHANGE_TITLE } from "@/server/notices";
+import { orderNewsState } from "@/server/customer-news";
+import { loginBot } from "@/server/telegram";
 import { reviewableItems } from "@/server/reviews";
 import { cancelExchange } from "../../actions";
 import { Link } from "@/components/shop/i18n";
@@ -47,6 +49,8 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const finished = ["delivered", "cancelled"].includes(order.status);
   const free = new Map(finished ? (await getAllCards()).flatMap((c) => c.variants.map((v) => [v.id, v.available])) : []);
   const again = items.flatMap((i) => (i.variantId !== null && (free.get(i.variantId) ?? 0) > 0 ? [{ variantId: i.variantId, qty: Math.min(i.qty, free.get(i.variantId)!) }] : []));
+  const news = finished ? null : await orderNewsState(order.customerId);
+  const canLink = !finished && !news && Boolean(await loginBot());
   const canExchange = returnable.some((r) => r.inTime);
 
   const reached = new Map<OrderStatus, Date>();
@@ -83,6 +87,8 @@ export default async function OrderPage({ params, searchParams }: Props) {
           })}
         </ol>
         {order.status === "failed" && <p>{t("Operator siz bilan bog'lanib, yangi kunni kelishadi.")}</p>}
+        {news === "on" && <p className="muted">{t("Holat o'zgarsa, Telegram'ingizga xabar boradi.")}</p>}
+        {canLink && <p className="muted">{t("Holat o'zgarsa, Telegram'da bilib turasizmi?")} <Link className="link" href="/kabinet/kirish">{t("Telegram'ni ulash")}</Link></p>}
         {order.status === "in_transit" && courierPhone && <a className="link" href={`tel:${courierPhone}`}>{t("Kuryerga qo'ng'iroq: {phone}", { phone: courierPhone })}</a>}
       </section>
       <section className="panel">

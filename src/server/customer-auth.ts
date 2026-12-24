@@ -3,6 +3,7 @@ import { and, desc, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { customerLogins, customers, customerSessions } from "@/db/schema";
 import { UserError } from "@/lib/errors";
+import type { Lang } from "@/lib/i18n/core";
 import { recordEvent, withinLimit } from "./limits";
 import { hashToken } from "./staff-auth";
 
@@ -36,19 +37,19 @@ export async function isLoginAlive(secret: string) {
 }
 
 /** Bot havolasi ochildi. Raqami oldin tasdiqlangan bo'lsa kod qaytadi, bo'lmasa raqam so'raladi */
-export async function openLogin(telegramId: string, startCode: string): Promise<{ code: string } | "phone" | "expired" | "limit"> {
+export async function openLogin(telegramId: string, startCode: string, lang: Lang = "uz"): Promise<{ code: string } | "phone" | "expired" | "limit"> {
   const [login] = await db
     .update(customerLogins)
     .set({ telegramId })
     .where(and(eq(customerLogins.startCode, startCode), alive, or(isNull(customerLogins.telegramId), eq(customerLogins.telegramId, telegramId))))
     .returning({ id: customerLogins.id });
   if (!login) return "expired";
-  const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.telegramId, telegramId));
+  const [customer] = await db.update(customers).set({ telegramLang: lang }).where(eq(customers.telegramId, telegramId)).returning({ id: customers.id });
   return customer ? issueCode(login.id, customer.id, telegramId) : "phone";
 }
 
 /** Xaridor botda o'z raqamini yubordi */
-export async function confirmPhone(telegramId: string, phone: string, name: string) {
+export async function confirmPhone(telegramId: string, phone: string, name: string, lang: Lang = "uz") {
   const [login] = await db
     .select({ id: customerLogins.id })
     .from(customerLogins)
@@ -65,10 +66,10 @@ export async function confirmPhone(telegramId: string, phone: string, name: stri
     await tx.update(customers).set({ telegramId: null }).where(eq(customers.telegramId, telegramId));
     const [customer] = await tx
       .insert(customers)
-      .values({ phone, name, telegramId })
+      .values({ phone, name, telegramId, telegramLang: lang })
       .onConflictDoUpdate({
         target: customers.phone,
-        set: { telegramId, name: sql`case when ${customers.name} = '' then excluded.name else ${customers.name} end` },
+        set: { telegramId, telegramLang: lang, telegramMuted: false, name: sql`case when ${customers.name} = '' then excluded.name else ${customers.name} end` },
       })
       .returning({ id: customers.id });
     return customer!.id;

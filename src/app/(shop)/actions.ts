@@ -13,8 +13,9 @@ import { UserError } from "@/lib/errors";
 import type { ExchangeRequest } from "@/lib/exchange";
 import { normalizePhone, normalizeSearch } from "@/lib/format";
 import { getLang, getTr, sayError, trLabel } from "@/server/i18n";
+import { tellOrder } from "@/server/customer-news";
 import { localPath } from "@/lib/i18n/core";
-import { alertExchange, alertNewOrder } from "@/server/alerts";
+import { alertExchange, alertLowStock, alertNewOrder } from "@/server/alerts";
 import { getAllCards, getCategories, getCompanions, oneEach, popular, searchCards } from "@/server/catalog";
 import { currentCustomer } from "@/server/customer-session";
 import { cancelOwnExchange, requestExchange } from "@/server/exchanges";
@@ -163,7 +164,7 @@ export async function submitOrder(input: z.input<typeof checkoutSchema>): Promis
     // Mijoz Telegram javobini kutib qolmaydi
     if (isNew) {
       const visitor = { ip: await clientIp(), userAgent: (await headers()).get("user-agent") ?? "" };
-      after(() => Promise.all([alertNewOrder(token), recordOrdered(visitor).catch((e: unknown) => console.error("Tashrif yozilmadi", e))]));
+      after(() => Promise.all([alertNewOrder(token), alertLowStock(token), tellOrder({ token }), recordOrdered(visitor).catch((e: unknown) => console.error("Tashrif yozilmadi", e))]));
     }
     return { token };
   } catch (error) {

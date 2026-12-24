@@ -27,6 +27,8 @@ function translator(lang: Lang) {
   return ready;
 }
 export const getT = cache(async () => translator(await getStaffLang()));
+/** Sahifadan tashqarida: xodimga yuboriladigan xabar */
+export const staffTFor = translator;
 
 /** Brauzerga faqat undagi oynalarga kerak yozuvlar boradi */
 const CLIENT_KEYS = [

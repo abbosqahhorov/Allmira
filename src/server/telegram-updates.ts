@@ -1,7 +1,9 @@
 import { normalizePhone } from "@/lib/format";
 import { isOther, localPath } from "@/lib/i18n/core";
+import { muteOrderNews } from "./customer-news";
 import { confirmPhone, LOGIN_MINUTES, openLogin } from "./customer-auth";
 import { tFor } from "./i18n";
+import { linkOwner } from "./evening";
 import { moveGroup, rememberGroup, sendToUser } from "./telegram";
 
 type BotT = ReturnType<typeof tFor>;
@@ -35,8 +37,15 @@ async function talk(message: Message, telegramId: string) {
   // Telegram'i ruscha yoki inglizcha bo'lsa, bot ham shu tilda yozadi
   const code = message.from?.language_code?.slice(0, 2);
   const t = tFor(isOther(code) ? code : "uz");
+  const ownerCode = message.text?.match(/^\/start x_([\w-]{43})$/)?.[1];
+  if (ownerCode) return linkOwner(telegramId, ownerCode);
+  if (message.text === "/stop") {
+    await muteOrderNews({ telegramId }, true);
+    return sendToUser(telegramId, t("Buyurtma xabarlari to'xtatildi. Qayta yoqish uchun /start deb yozing."));
+  }
+  if (message.text === "/start" && await muteOrderNews({ telegramId }, false)) return sendToUser(telegramId, t("Buyurtma xabarlari yoqildi."));
   const startCode = message.text?.match(/^\/start ([\w-]{32})$/)?.[1];
-  if (startCode) return answer(t, telegramId, await openLogin(telegramId, startCode));
+  if (startCode) return answer(t, telegramId, await openLogin(telegramId, startCode, t.lang));
   if (message.contact) {
     // Birovning raqamini kontaktlardan yuborib, uning kabinetiga kirib bo'lmaydi
     if (String(message.contact.user_id) !== telegramId) {
@@ -44,7 +53,7 @@ async function talk(message: Message, telegramId: string) {
     }
     const phone = normalizePhone(message.contact.phone_number);
     if (!phone) return sendToUser(telegramId, t("Hozircha faqat +998 bilan boshlanadigan raqamlar qabul qilinadi."), noKeyboard);
-    return answer(t, telegramId, await confirmPhone(telegramId, phone, (message.from?.first_name ?? "").trim().slice(0, 80)));
+    return answer(t, telegramId, await confirmPhone(telegramId, phone, (message.from?.first_name ?? "").trim().slice(0, 80), t.lang));
   }
   await sendToUser(telegramId, `${t("Allmira do'koni boti. Kabinetga kirishni saytdan boshlang:")}\n${siteLink(t)}`);
 }

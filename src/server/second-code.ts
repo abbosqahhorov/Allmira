@@ -77,7 +77,7 @@ async function tryCode(staffId: number, code: string, context: Visit) {
 }
 
 const openChallenge = (challenge: string) =>
-  and(eq(staffChallenges.tokenHash, hashToken(challenge)), gt(staffChallenges.expiresAt, sql`now()`), eq(staff.isActive, true));
+  and(eq(staffChallenges.tokenHash, hashToken(challenge)), eq(staffChallenges.kind, "code"), gt(staffChallenges.expiresAt, sql`now()`), eq(staff.isActive, true));
 
 export async function findChallenge(challenge: string) {
   const [row] = await db.select({ staffId: staff.id }).from(staffChallenges).innerJoin(staff, eq(staff.id, staffChallenges.staffId)).where(openChallenge(challenge));

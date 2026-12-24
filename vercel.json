@@ -9,6 +9,10 @@
     {
       "path": "/ishlar/zaxira",
       "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/ishlar/hisobot",
+      "schedule": "0 16 * * *"
     }
   ]
 }

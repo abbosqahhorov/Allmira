@@ -2,6 +2,19 @@ import type { Dictionary } from "./core";
 
 /** Faqat serverda chiziladigan sahifalar va Telegram bot yozuvlari */
 export const PAGES = {
+  "Holat o'zgarsa, Telegram'ingizga xabar boradi.": ["Когда статус изменится, вам придёт сообщение в Telegram.", "You will get a Telegram message when the status changes."],
+  "Holat o'zgarsa, Telegram'da bilib turasizmi?": ["Хотите узнавать о статусе в Telegram?", "Want status updates in Telegram?"],
+  "Telegram'ni ulash": ["Подключить Telegram", "Connect Telegram"],
+  "Telegram xabarlari": ["Сообщения в Telegram", "Telegram messages"],
+  "Buyurtma holati o'zgarsa, botdan xabar keladi.": ["Когда статус заказа изменится, бот пришлёт сообщение.", "The bot sends a message when an order's status changes."],
+  "Buyurtma xabarlari o'chirilgan.": ["Сообщения о заказах выключены.", "Order messages are off."],
+  "Xabarni to'xtatish": ["Не присылать", "Stop messages"],
+  "Xabarni yoqish": ["Присылать сообщения", "Turn on messages"],
+  "Jami: {sum}": ["Итого: {sum}", "Total: {sum}"],
+  "Olib ketish kodi: {code}": ["Код для получения: {code}", "Pickup code: {code}"],
+  "Xaridingiz uchun rahmat! Shu sahifada sharh yozishingiz yoki almashtirish so'rashingiz mumkin.": ["Спасибо за покупку! На этой странице можно оставить отзыв или попросить обмен.", "Thank you for your purchase! On this page you can write a review or ask for an exchange."],
+  "Buyurtma xabarlari to'xtatildi. Qayta yoqish uchun /start deb yozing.": ["Сообщения о заказах отключены. Чтобы включить снова, напишите /start.", "Order messages are off. Write /start to turn them back on."],
+  "Buyurtma xabarlari yoqildi.": ["Сообщения о заказах включены.", "Order messages are on."],
   "Kiyimni parvarish qilish": ["Уход за одеждой", "Clothing care"],
   "Oxirgi 30 kunda kelgan kiyimlar": ["Одежда, поступившая за последние 30 дней", "Clothes that arrived in the last 30 days"],
   "Oxirgi 30 kunda yangi tovar kelmadi": ["За последние 30 дней новинок не было", "No new arrivals in the last 30 days"],

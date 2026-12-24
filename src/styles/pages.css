@@ -532,3 +532,4 @@ dialog.catalog-menu { margin: 110px auto auto; width: min(1160px, calc(100% - 40
 /* Keyingi sahifa ochilguncha tepadagi chiziq */
 .going { position: fixed; inset: 0 0 auto; z-index: 90; height: 3px; background: var(--accent); transform-origin: left; animation: going 6s cubic-bezier(0.1, 0.7, 0.2, 1) 0.15s both; pointer-events: none; }
 @keyframes going { from { transform: scaleX(0); } to { transform: scaleX(0.92); } }
+.order-steps + p { margin-top: 14px; }

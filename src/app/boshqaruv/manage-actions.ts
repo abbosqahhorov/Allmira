@@ -7,11 +7,12 @@ import { UserError } from "@/lib/errors";
 import { formatSom, type StaffRole } from "@/lib/format";
 import type { Repricing } from "@/lib/repricing";
 import type { Actor } from "@/server/actor";
-import { alertNewOrder } from "@/server/alerts";
+import { alertLowStock, alertNewOrder } from "@/server/alerts";
 import { acceptCash } from "@/server/cash";
 import {
   changeCollectionProduct, createAd, createCategory, removeDiscount, reprice, saveBanner, saveCategory, saveCollection, saveZone, toggleBanner, updateAd,
 } from "@/server/marketing";
+import { tellOrder } from "@/server/customer-news";
 import { placeOrder, type checkoutSchema } from "@/server/orders";
 import { createStaff, dropSecond, resetPassword, saveCustomerNote, setStaffActive, updateStaff } from "@/server/people";
 import { requireStaff } from "@/server/session";
@@ -47,7 +48,7 @@ export async function phoneOrder(input: Omit<z.input<typeof checkoutSchema>, "gi
   const result = await attempt(async () => {
     const order = await placeOrder({ ...input, giftWrap: false }, { ip: "", source: "phone", staffId: actor.id });
     id = order.id;
-    if (order.isNew) after(() => alertNewOrder(order.token));
+    if (order.isNew) after(() => Promise.all([alertNewOrder(order.token), alertLowStock(order.token), tellOrder(order)]));
     return "Buyurtma ochildi";
   });
   if (result?.error) return { error: result.error };

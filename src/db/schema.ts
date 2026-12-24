@@ -62,6 +62,7 @@ export const staff = pgTable("staff", {
   /** Do'kon xodimi faqat shu do'kon bilan ishlaydi */
   storeId: integer("store_id").references(() => stores.id),
   passwordHash: text("password_hash").notNull(),
+  /** Egasining shaxsiy suhbati: kechki hisobot shu yerga boradi */
   telegramChatId: text("telegram_chat_id"),
   /** Boshqaruv shu tilda ochiladi */
   lang: text("lang").$type<Lang>().notNull().default("uz"),
@@ -92,9 +93,11 @@ export const staffSecond = pgTable("staff_second", {
   createdAt: createdAt(),
 }).enableRLS();
 
-/** Paroli to'g'ri kelgan, ikkinchi kodi kutilayotgan kirish */
+export type ChallengeKind = "code" | "telegram";
+/** Qisqa muddatli bir martalik kalitlar. code: paroli to'g'ri, ikkinchi kodi kutilmoqda. telegram: egasi shaxsiy Telegram'ini ulamoqda */
 export const staffChallenges = pgTable("staff_challenges", {
   tokenHash: text("token_hash").primaryKey(),
+  kind: text("kind").$type<ChallengeKind>().notNull().default("code"),
   staffId: integer("staff_id").notNull().references(() => staff.id, { onDelete: "cascade" }),
   expiresAt: at("expires_at").notNull(),
 }, (t) => [index("staff_challenges_staff_idx").on(t.staffId)]).enableRLS();
@@ -442,6 +445,10 @@ export const customers = pgTable("customers", {
   phone: text("phone").notNull().unique(),
   name: text("name").notNull().default(""),
   telegramId: text("telegram_id").unique(),
+  /** Bot xabarlari shu tilda boradi */
+  telegramLang: text("telegram_lang").$type<Lang>().notNull().default("uz"),
+  /** Buyurtma xabarlarini o'chirib qo'ygan. Kirish kodi baribir keladi */
+  telegramMuted: boolean("telegram_muted").notNull().default(false),
   staffNote: text("staff_note").notNull().default(""),
   createdAt: createdAt(),
 });

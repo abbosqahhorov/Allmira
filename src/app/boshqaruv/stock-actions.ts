@@ -8,6 +8,8 @@ import type { ExchangeRequest } from "@/lib/exchange";
 import { alertCount, alertMissing } from "@/server/alerts";
 import { addCountItem, approveCount, cancelCount, recount, saveCount, startCount } from "@/server/counts";
 import { approveExchange, completeExchange, rejectExchange, requestExchange } from "@/server/exchanges";
+import { tellExchange } from "@/server/customer-news";
+import { eveningLink, sendEveningNow, unlinkOwner } from "@/server/evening";
 import { requireStaff } from "@/server/session";
 import { connectBot, disconnectBot, linkGroup } from "@/server/telegram";
 import { acceptTransfer, cancelTransfer, createTransfer } from "@/server/transfers";
@@ -136,11 +138,21 @@ export async function updateExchange(exchangeId: number, _: FormResult, form: Fo
         throw new UserError("Noma'lum amal");
     }
   });
+  if (result?.ok) after(() => tellExchange(exchangeId));
   refresh();
   return result;
 }
 
 // ---------------------------------------------------------------- Telegram
+
+/** Bot suhbatini ochadi: egasi "Start" bosganda hisobot shu suhbatga ulanadi */
+export async function connectReport(_: FormResult): Promise<FormResult> {
+  const actor = await requireStaff("owner");
+  let link = "";
+  const result = await attempt(async () => { link = await eveningLink(actor); return "Ulanmoqda"; });
+  if (result?.ok) redirect(link);
+  return result;
+}
 
 export async function updateTelegram(_: FormResult, form: FormData): Promise<FormResult> {
   const actor = await requireStaff("owner");
@@ -150,6 +162,12 @@ export async function updateTelegram(_: FormResult, form: FormData): Promise<For
         return `@${await connectBot(actor, text(form, "token"))} ulandi`;
       case "group":
         return `“${await linkGroup(actor, text(form, "chatId"))}” guruhi ulandi, sinov xabari yuborildi`;
+      case "report":
+        await sendEveningNow(actor);
+        return "Hisobot Telegram'ingizga yuborildi";
+      case "report-off":
+        await unlinkOwner(actor);
+        return "Kechki hisobot to'xtatildi";
       case "disconnect":
         await disconnectBot(actor);
         return "Telegram uzildi";

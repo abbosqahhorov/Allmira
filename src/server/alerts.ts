@@ -1,9 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { deliveryZones, exchanges, orders, stockCounts, stores, transfers } from "@/db/schema";
+import { deliveryZones, exchanges, orderItems, orders, stockCounts, stores, transfers } from "@/db/schema";
 import { formatSom, PAYMENT_METHOD } from "@/lib/format";
 import { listItems } from "./admin-orders";
+import { LOW_STOCK, stockLevels } from "./attention";
 import { notifyStaff } from "./telegram";
+import { variantName } from "./variants";
 
 /** Mijozning telefoni va manzili guruhga yozilmaydi: ular havola orqali, login bilan ochiladi */
 export async function alertNewOrder(token: string) {
@@ -51,4 +53,19 @@ export async function alertCount(countId: number) {
     .innerJoin(stores, eq(stores.id, stockCounts.storeId))
     .where(eq(stockCounts.id, countId));
   if (row) await notifyStaff(`${row.store}: sanoq tugadi, tasdiqlash kerak`, `/boshqaruv/sanoq/${countId}`);
+}
+
+/** Shu buyurtma tufayli kam qolgan yoki tugagan razmerlar. Oldindan kam bo'lgani qayta yozilmaydi */
+export async function alertLowStock(token: string) {
+  const lines = await db.select({ id: orderItems.variantId, qty: sql<number>`sum(${orderItems.qty})`.mapWith(Number) })
+    .from(orderItems).innerJoin(orders, eq(orders.id, orderItems.orderId)).where(eq(orders.token, token)).groupBy(orderItems.variantId);
+  const crossed = (await stockLevels()).filter((v) => {
+    const before = v.free + (lines.find((l) => l.id === v.id)?.qty ?? 0);
+    return before !== v.free && ((v.free <= LOW_STOCK && before > LOW_STOCK) || (v.free <= 0 && before > 0));
+  });
+  if (!crossed.length) return;
+  await notifyStaff(
+    ["Tovar tugayapti", ...crossed.map((v) => `${variantName(v.name, v.label)}: ${v.free > 0 ? `${v.free} ta qoldi` : "tugadi"}`)].join("\n"),
+    `/boshqaruv/qoldiq?tur=${crossed.some((v) => v.free <= 0) ? "yoq" : "kam"}`,
+  );
 }

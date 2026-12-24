@@ -13,6 +13,7 @@ import { orderStatus } from "@/db/schema";
 import type { OrderStatus } from "@/lib/format";
 import { cleanLang, STAFF_LANG_COOKIE } from "@/lib/i18n/say";
 import { acceptReturn, assignCourier, changeStatus, moveToStore } from "@/server/orders";
+import { tellOrder } from "@/server/customer-news";
 import { changed, withChanges } from "@/server/changes";
 import { indexPhotos } from "@/server/photo-search";
 import { createProduct, getProductForAdmin, requireOwner, setProductStatus, updateProduct } from "@/server/products";
@@ -119,6 +120,7 @@ export async function updateOrder(orderId: number, _: FormResult, form: FormData
           pickupCode: text(form, "pickupCode"),
           paidWith: paidWith === "cash" || paidWith === "card" ? paidWith : undefined,
         });
+        after(() => tellOrder({ id: orderId }));
         return "Holat o'zgardi";
       }
       case "courier":
