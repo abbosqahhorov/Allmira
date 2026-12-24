@@ -4,17 +4,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { CardRail, discount } from "@/components/shop/card";
+import { JsonLd } from "@/components/shop/json-ld";
 import { Price } from "@/components/shop/price";
 import { BuyBox, Gallery, Together } from "@/components/shop/product-view";
 import { ReviewList, ReviewSummary } from "@/components/shop/reviews";
 import { MarkSeen, SeenRow } from "@/components/shop/seen";
 import { Rating } from "@/components/shop/stars";
 import { spreadColors } from "@/lib/filters";
+import { breadcrumbs, productNode } from "@/lib/seo";
 import { addDays, formatDay, formatSom, productCode, tashkentDay } from "@/lib/format";
 import { getAllCards, getCategories, getCompanions, getProductDetails, getStores, inStock, type Card } from "@/server/catalog";
+import { getZones } from "@/server/content";
 import { deliveryPrice } from "@/server/orders";
 import { getMyZone } from "@/server/prefs";
 import { getProductReviews, getPublicQuestions } from "@/server/reviews";
+import { pageMeta } from "@/server/seo";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ rang?: string | string[] }> };
 
@@ -29,20 +33,19 @@ async function find({ params, searchParams }: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { product, card } = await find(props);
-  return {
-    title: product.name,
-    description: product.description || undefined,
-    alternates: { canonical: card.href },
-    openGraph: card.photos[0] ? { images: [card.photos[0]] } : undefined,
-  };
+  // Ranglar bitta tovar: qidiruvda bitta asosiy manzil, ulashilganda tanlangan rang surati
+  return pageMeta({
+    path: `/tovar/${product.slug}`, title: product.name, image: card.photos[0],
+    description: `${formatSom(card.price)}${card.priceVaries ? "dan" : ""}. ${product.description || product.category.name}`,
+  });
 }
 
 const SHOWN_REVIEWS = 4;
 
 export default async function ProductPage(props: Props) {
   const { product, own, card, cards } = await find(props);
-  const [zone, stores, categories, reviews, questions, companions] = await Promise.all([
-    getMyZone(), getStores(), getCategories(), getProductReviews(product.id), getPublicQuestions(product.id), getCompanions([product.id]),
+  const [zone, zones, stores, categories, reviews, questions, companions] = await Promise.all([
+    getMyZone(), getZones(), getStores(), getCategories(), getProductReviews(product.id), getPublicQuestions(product.id), getCompanions([product.id]),
   ]);
   const parent = categories.find((c) => c.id === product.category.parentId);
   const today = tashkentDay();
@@ -52,13 +55,28 @@ export default async function ProductPage(props: Props) {
   const similar = spreadColors(cards.filter((c) => c.productId !== product.id && inStock(c)))
     .sort((a, b) => closeness(b) - closeness(a))
     .slice(0, 10);
+  const sizes = [...new Set(own.flatMap((c) => c.variants.filter((v) => v.available > 0 && v.label).map((v) => v.label)))];
+  const cheapest = Math.min(...own.map((c) => c.price));
+  const varies = own.some((c) => c.priceVaries || c.price !== cheapest);
   const faq = [
+    {
+      question: `${product.name} narxi qancha?`,
+      answer: `${formatSom(cheapest)}${varies ? "dan" : ""}. ${sizes.length ? `Hozir bor razmerlar: ${sizes.join(", ")}.` : own.some(inStock) ? "Hozir sotuvda bor." : "Hozir tugagan."}`,
+    },
+    ...(zones.length ? [{ question: "Yetkazish qancha turadi?", answer: `Hududga qarab ${formatSom(Math.min(...zones.map((z) => z.price)))}dan. Do'kondan olib ketish bepul.` }] : []),
     { question: "Buyurtma qilsam, do'konda kiyib ko'rsam bo'ladimi?", answer: "Ha. Buyurtmada Do'kondan olamanni tanlang, kiyib ko'rib, keyin to'laysiz." },
     ...(exchangeDays ? [{ question: "Razmeri to'g'ri kelmasa nima qilaman?", answer: `${exchangeDays} kun ichida boshqa razmerga almashtirasiz. Buyurtma sahifasidagi Almashtirish tugmasini bosing.` }] : []),
   ];
 
+  const trail: [string, string][] = [parent, product.category].flatMap((c) => (c ? [[c.name, `/katalog/${c.slug}`]] : []));
   return (
     <>
+      <JsonLd
+        data={[
+          breadcrumbs([...trail, [product.name, `/tovar/${product.slug}`]]),
+          productNode({ ...product, code: productCode(product.id), category: product.category.name }, own, reviews, exchangeDays, product.category.returnPolicy !== "exchange_only"),
+        ]}
+      />
       <MarkSeen cardKey={card.key} />
       <div className="wrap section">
         <nav className="crumbs" aria-label="Yo'l">

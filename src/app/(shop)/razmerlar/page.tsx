@@ -1,8 +1,9 @@
 import { InfoPage } from "@/components/shop/page";
 import { SizeFinder } from "@/components/shop/size-finder";
 import { BABY_SIZES, CHILD_SIZES, WOMEN_SIZES } from "@/lib/sizes";
+import { pageMeta } from "@/server/seo";
 
-export const metadata = { title: "Razmer jadvali" };
+export const generateMetadata = () => pageMeta({ path: "/razmerlar", title: "Razmer jadvali: ayollar, bolalar va chaqaloqlar", description: "Ayollar razmeri ko'krak, bel va son bo'yicha, bolalar razmeri yosh va bo'y bo'yicha santimetrda. Qanday o'lchash ham yozilgan." });
 
 const Table = ({ title, head, rows }: { title: string; head: string[]; rows: string[][] }) => (
   <section className="panel">

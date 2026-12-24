@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { InfoPage } from "@/components/shop/page";
 import { getShownText } from "@/server/site";
+import { pageMeta } from "@/server/seo";
 
-export const metadata = { title: "Almashtirish va qaytarish" };
+export async function generateMetadata() {
+  const { parts } = await getShownText("almashtirish");
+  return pageMeta({ path: "/almashtirish", title: "Almashtirish va qaytarish", description: parts.slice(3).map((p) => `${p.title}: ${p.text}`).join(" ") });
+}
 
 export default async function ReturnsPage() {
   const { parts } = await getShownText("almashtirish");

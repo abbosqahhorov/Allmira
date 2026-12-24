@@ -6,6 +6,7 @@ import type { Actor } from "@/server/actor";
 import { createAttribute, deleteBrand, deleteValue, moveValue, saveBrand, saveValue, setCategoryAttributes, type AttributeRole } from "@/server/attributes";
 import { saveLateMinutes } from "@/server/lateness";
 import { addVariants, changeCompanion, saveDetails, setVariantActive } from "@/server/product-setup";
+import { saveSearchCodes } from "@/server/seo";
 import { requireStaff } from "@/server/session";
 import { saveSupplier } from "@/server/suppliers";
 import { amount, attempt, text, type FormResult } from "./form-tools";
@@ -95,6 +96,13 @@ export async function editSupplier(id: number | null, _: FormResult, form: FormD
   return run(async (actor) => {
     await saveSupplier(actor, id, { name: text(form, "name"), phone: text(form, "phone"), note: text(form, "note") });
     return id ? "Saqlandi" : "Qo'shildi";
+  });
+}
+
+export async function changeSearchCodes(_: FormResult, form: FormData) {
+  return run(async (actor) => {
+    await saveSearchCodes(actor, { google: text(form, "google"), yandex: text(form, "yandex"), bing: text(form, "bing") });
+    return "Saqlandi";
   });
 }
 

@@ -6,14 +6,15 @@ import {
   priceHistory, productAttributes, productCompanions, productMedia, products, productVariants, reviews, stock, stores, variantValues,
 } from "@/db/schema";
 import { normalizeSearch, productCode } from "@/lib/format";
+import { isFactoryCode } from "@/lib/seo";
 import { currentPrice } from "./pricing";
 
-export type CategoryNode = { id: number; slug: string; name: string; image: string | null; parentId: number | null };
+export type CategoryNode = { id: number; slug: string; name: string; image: string | null; description: string; parentId: number | null };
 
 export const getCategories = cache((): Promise<CategoryNode[]> =>
   db
     .select({
-      id: categories.id, slug: categories.slug, name: categories.name, image: categories.image, parentId: categories.parentId,
+      id: categories.id, slug: categories.slug, name: categories.name, image: categories.image, description: categories.description, parentId: categories.parentId,
     })
     .from(categories)
     .where(eq(categories.isActive, true))
@@ -29,6 +30,8 @@ export type CardVariant = {
   /** Rangdan boshqa qiymatlar: razmer, hajm. Variantsiz tovarda bo'sh */
   label: string;
   available: number;
+  price: number;
+  saleUntil: string | null;
   /** Qoldiq do'konlar bo'yicha */
   stores: Record<number, number>;
   values: { attributeId: number; valueId: number; value: string; sort: number }[];
@@ -218,6 +221,7 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
           return {
             id: v.id,
             label: values.map((x) => x.value).join(", "),
+            ...ownPrice(v, now),
             // Bitta do'kondagi eng ko'p son: buyurtma qatori bitta do'kondan yig'iladi
             available: Math.max(0, ...perStore.map((s) => s.free)),
             stores: Object.fromEntries(perStore.map((s) => [s.storeId, s.free])),
@@ -231,6 +235,11 @@ export const getAllCards = cache(async (): Promise<Card[]> => {
     return cards.map((c) => ({ ...c, siblings }));
   });
 });
+
+function ownPrice(v: Parameters<typeof currentPrice>[0], now: Date) {
+  const { price, onSale } = currentPrice(v, now);
+  return { price, saleUntil: (onSale && v.saleUntil?.toISOString()) || null };
+}
 
 export const inStock = (card: Card) => card.variants.some((v) => v.available > 0);
 
@@ -334,10 +343,12 @@ export const getProductDetails = cache(async (slug: string) => {
     .leftJoin(attributeValues, eq(attributeValues.id, productAttributes.valueId))
     .where(eq(productAttributes.productId, product.product.id))
     .orderBy(asc(productAttributes.id));
+  const codes = await db.select({ id: productVariants.id, code: productVariants.barcode }).from(productVariants).where(eq(productVariants.productId, product.product.id));
   const facts = new Map<string, string[]>(product.brand ? [["Brend", [product.brand]]] : []);
   for (const r of rows) {
     const shown = `${r.value ?? r.text ?? ""}${r.unit ? ` ${r.unit}` : ""}`;
     facts.set(r.name, [...(facts.get(r.name) ?? []), shown]);
   }
-  return { ...product.product, category: product.category, facts: [...facts].map(([name, v]) => ({ name, value: v.join(", ") })) };
+  const barcodes = Object.fromEntries(codes.flatMap(({ id, code }) => (code && isFactoryCode(code) ? [[id, code]] : [])));
+  return { ...product.product, category: product.category, brand: product.brand, barcodes, facts: [...facts].map(([name, v]) => ({ name, value: v.join(", ") })) };
 });

@@ -239,6 +239,7 @@ const categorySchema = z.object({
   name,
   returnPolicy: z.enum(["exchange_and_refund", "exchange_only", "defect_only"]),
   returnDays: z.number({ error: "Necha kunligini yozing" }).int().min(0).max(365),
+  description: z.string().trim().max(2000, "Matn 2000 belgidan oshmasin"),
   isActive: z.boolean(),
 });
 

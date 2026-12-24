@@ -169,7 +169,7 @@ export async function editZone(id: number | null, _: FormResult, form: FormData)
 export async function editCategory(id: number, _: FormResult, form: FormData) {
   return run(["owner"], async (actor) => {
     await saveCategory(actor, id, {
-      name: text(form, "name"), returnPolicy: text(form, "returnPolicy") as "defect_only", returnDays: amount(form, "returnDays"), isActive: form.get("isActive") === "on",
+      name: text(form, "name"), returnPolicy: text(form, "returnPolicy") as "defect_only", returnDays: amount(form, "returnDays"), description: text(form, "description"), isActive: form.get("isActive") === "on",
     });
     return "Saqlandi";
   });

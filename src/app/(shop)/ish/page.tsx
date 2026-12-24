@@ -2,8 +2,12 @@ import { FeedbackForm, NameField, PhoneField } from "@/components/shop/feedback-
 import { InfoPage } from "@/components/shop/page";
 import { getShownText } from "@/server/site";
 import { submitJob } from "../actions";
+import { pageMeta } from "@/server/seo";
 
-export const metadata = { title: "Ish joylari" };
+export async function generateMetadata() {
+  const { parts } = await getShownText("ish");
+  return pageMeta({ path: "/ish", title: "Ish joylari", description: `${parts[0]!.title}. ${parts[0]!.text}` });
+}
 
 export default async function JobsPage() {
   const { parts: [main, ...jobs] } = await getShownText("ish");

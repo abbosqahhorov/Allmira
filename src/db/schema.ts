@@ -108,6 +108,8 @@ export const categories = pgTable("categories", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   image: text("image"),
+  /** Bo'lim sahifasida va Google'da chiqadigan matn */
+  description: text("description").notNull().default(""),
   returnPolicy: returnPolicy("return_policy").notNull().default("exchange_and_refund"),
   returnDays: integer("return_days").notNull().default(14),
   /** Kosmetika kabi turlarda kirimda yaroqlilik sanasi so'raladi */

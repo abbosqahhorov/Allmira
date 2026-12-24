@@ -6,19 +6,23 @@ import { Banners } from "@/components/shop/banners";
 import { CardRail, discount } from "@/components/shop/card";
 import { Countdown } from "@/components/shop/countdown";
 import { AddLook, AgePicker, ProductTabs, type AgeGroup } from "@/components/shop/home-tabs";
+import { JsonLd } from "@/components/shop/json-ld";
 import { Perks } from "@/components/shop/perks";
 import { Price } from "@/components/shop/price";
 import { SeenRow } from "@/components/shop/seen";
 import { Stars } from "@/components/shop/stars";
 import { StoreGrid } from "@/components/shop/stores";
 import { spreadColors } from "@/lib/filters";
+import { organization } from "@/lib/seo";
 import { formatDay, formatSom, tashkentDay } from "@/lib/format";
 import { AGE_GROUPS, CHILD_LABELS } from "@/lib/sizes";
 import { getAllCards, getCategories, getCollections, getLook, inStock, popular, type Card, type CategoryNode } from "@/server/catalog";
+import { getContacts } from "@/server/contacts";
 import { getBanners } from "@/server/content";
 import { getTopReviews } from "@/server/reviews";
 import type { HomeSectionId } from "@/lib/page-texts";
-import { getHomeSections } from "@/server/site";
+import { pageMeta } from "@/server/seo";
+import { getHomeSections, getShownText, getSiteLook } from "@/server/site";
 
 const hasSize = (card: Card, sizes: string[]) => card.variants.some((v) => v.available > 0 && sizes.includes(v.label));
 
@@ -30,6 +34,12 @@ function sideLinks(categories: CategoryNode[], cards: Card[]) {
   return [...children, ...roots.slice(1)]
     .flatMap((c) => { const card = inside(c.id); return card ? [{ ...c, photo: card.photos[0] }] : []; })
     .slice(0, 9);
+}
+
+export async function generateMetadata() {
+  const [main] = (await getShownText("umumiy")).parts;
+  // Bosh sahifa sarlavhasiga do'kon nomi ikkinchi marta qo'shilmaydi
+  return { ...(await pageMeta({ path: "/", title: main!.title, description: main!.text })), title: { absolute: main!.title } };
 }
 
 export default async function HomePage() {
@@ -163,5 +173,11 @@ export default async function HomePage() {
       </section>
     ),
   };
-  return <>{sections.filter((s) => s.show).map((s) => <Fragment key={s.id}>{blocks[s.id]}</Fragment>)}</>;
+  const [site, { parts }, contacts] = await Promise.all([getSiteLook(), getShownText("umumiy"), getContacts()]);
+  return (
+    <>
+      <JsonLd data={organization({ name: site.logoText, logo: site.logoImage, description: parts[0]!.text, contacts })} />
+      {sections.filter((s) => s.show).map((s) => <Fragment key={s.id}>{blocks[s.id]}</Fragment>)}
+    </>
+  );
 }

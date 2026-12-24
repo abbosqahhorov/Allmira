@@ -12,6 +12,7 @@ import { Toaster } from "@/components/shop/toast";
 import { getCategories, getCollections } from "@/server/catalog";
 import { getContacts } from "@/server/contacts";
 import { getMyZone } from "@/server/prefs";
+import { getSearchCodes } from "@/server/seo";
 import { getShownLook, getShownText } from "@/server/site";
 import { themeColors, themeCss } from "@/lib/theme";
 import { Logo } from "@/components/shop/logo";
@@ -21,8 +22,11 @@ import { PreviewBar } from "@/components/shop/preview-bar";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [[main], look] = await Promise.all([getShownText("umumiy").then((t) => t.parts), getShownLook()]);
-  return { title: { default: main!.title, template: `%s | ${look.logoText}` }, description: main!.text };
+  const [[main], look, codes] = await Promise.all([getShownText("umumiy").then((t) => t.parts), getShownLook(), getSearchCodes()]);
+  return {
+    title: { default: main!.title, template: `%s | ${look.logoText}` }, description: main!.text,
+    verification: { google: codes.google || undefined, yandex: codes.yandex || undefined, other: codes.bing ? { "msvalidate.01": codes.bing } : undefined },
+  };
 }
 export async function generateViewport() {
   return { themeColor: themeColors(await getShownLook()).accent };

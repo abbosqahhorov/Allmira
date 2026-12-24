@@ -5,8 +5,13 @@ import { ProductLine } from "@/components/shop/product-line";
 import { ReviewList, ReviewSummary } from "@/components/shop/reviews";
 import { getAllCards } from "@/server/catalog";
 import { getProductReviews, type Review } from "@/server/reviews";
+import { pageMeta } from "@/server/seo";
 
-export const metadata = { title: "Sharhlar" };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const card = (await getAllCards()).find((c) => c.slug === slug) ?? notFound();
+  return pageMeta({ path: `/tovar/${slug}/sharhlar`, title: `${card.name}: sharhlar`, description: `${card.name} olgan xaridorlarning sharhlari`, image: card.photos[0] });
+}
 
 const VIEWS: Record<string, [string, (r: Review) => boolean]> = {
   hammasi: ["Hammasi", () => true],

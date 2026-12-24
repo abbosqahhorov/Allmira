@@ -3,10 +3,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddLook } from "@/components/shop/home-tabs";
+import { JsonLd } from "@/components/shop/json-ld";
 import { Listing } from "@/components/shop/listing";
 import type { SearchParams } from "@/lib/filters";
 import { formatSom } from "@/lib/format";
+import { listingText } from "@/lib/listing-text";
+import { breadcrumbs, itemList } from "@/lib/seo";
 import { getCollectionCards, getCollections, inStock, oneEach } from "@/server/catalog";
+import { pageMeta } from "@/server/seo";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 
@@ -16,7 +20,9 @@ async function find(params: Props["params"]) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: (await find(params)).name };
+  const collection = await find(params);
+  const cards = await getCollectionCards(collection.id);
+  return pageMeta({ path: `/toplam/${collection.slug}`, title: collection.name, description: listingText(cards, collection.subtitle || collection.name), image: collection.image ?? cards[0]?.photos[0] });
 }
 
 export default async function CollectionPage({ params, searchParams }: Props) {
@@ -32,6 +38,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
       tabs={all.map((c) => ({ href: `/toplam/${c.slug}`, name: c.name, current: c.id === collection.id }))}
       intro={(
         <>
+          <JsonLd data={[breadcrumbs([["To'plamlar", "/toplamlar"], [collection.name, `/toplam/${collection.slug}`]]), itemList(collection.name, cards)]} />
           <nav className="crumbs" aria-label="Yo'l"><Link href="/toplamlar">To'plamlar</Link> / {collection.name}</nav>
           <div className="collection-hero">
             <div>

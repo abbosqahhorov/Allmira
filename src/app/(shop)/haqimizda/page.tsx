@@ -1,8 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { DEFAULT_ABOUT_IMAGE, getShownLook, getShownText } from "@/server/site";
+import { pageMeta } from "@/server/seo";
 
-export const metadata = { title: "Biz haqimizda" };
+export async function generateMetadata() {
+  const [{ parts }, look] = await Promise.all([getShownText("haqimizda"), getShownLook()]);
+  return pageMeta({ path: "/haqimizda", title: "Biz haqimizda", description: parts[0]!.text, image: look.aboutImage });
+}
 
 export default async function AboutPage() {
   const [{ parts: [main, ...points] }, look] = await Promise.all([getShownText("haqimizda"), getShownLook()]);

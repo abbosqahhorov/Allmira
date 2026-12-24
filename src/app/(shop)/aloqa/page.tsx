@@ -6,8 +6,9 @@ import { formatPhone } from "@/lib/format";
 import { getStores } from "@/server/catalog";
 import { getContacts } from "@/server/contacts";
 import { submitContact } from "../actions";
+import { pageMeta } from "@/server/seo";
 
-export const metadata = { title: "Aloqa" };
+export const generateMetadata = () => pageMeta({ path: "/aloqa", title: "Aloqa", description: "Savolingiz bormi? Bizga yozing yoki qo'ng'iroq qiling. Telefon, Telegram va do'konlar manzili." });
 
 export default async function ContactPage() {
   const [contacts, stores] = await Promise.all([getContacts(), getStores()]);

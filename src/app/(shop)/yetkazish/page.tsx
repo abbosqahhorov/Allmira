@@ -3,8 +3,12 @@ import { InfoPage } from "@/components/shop/page";
 import { formatDays, formatSom } from "@/lib/format";
 import { getZones } from "@/server/content";
 import { getShownText } from "@/server/site";
+import { pageMeta } from "@/server/seo";
 
-export const metadata = { title: "Yetkazish va to'lov" };
+export async function generateMetadata() {
+  const [zones, { parts }] = await Promise.all([getZones(), getShownText("yetkazish")]);
+  return pageMeta({ path: "/yetkazish", title: "Yetkazish va to'lov", description: `${zones.slice(0, 2).map((z) => `${z.name}: ${formatSom(z.price)}, ${formatDays(z)}.`).join(" ")} ${parts[1]!.text}` });
+}
 
 export default async function DeliveryPage() {
   const [zones, { parts }] = await Promise.all([getZones(), getShownText("yetkazish")]);

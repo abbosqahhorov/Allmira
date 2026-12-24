@@ -2,8 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { InfoPage } from "@/components/shop/page";
 import { getAllCards, getCollections } from "@/server/catalog";
+import { pageMeta } from "@/server/seo";
 
-export const metadata = { title: "To'plamlar" };
+export async function generateMetadata() {
+  const list = await getCollections();
+  return pageMeta({ path: "/toplamlar", title: "To'plamlar", description: `Tayyor to'plamlar: ${list.map((c) => c.name).join(", ")}` });
+}
 
 export default async function CollectionsPage() {
   const [collections, cards] = await Promise.all([getCollections(), getAllCards()]);

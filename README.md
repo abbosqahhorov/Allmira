@@ -67,6 +67,10 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 
 Tashqi xizmatsiz ishlaydi: suratdagi kiyimning rangi va umumiy shakli solishtiriladi (`src/lib/photo-features.ts`). Kiyim turini tanimaydi, shuning uchun xaridor bo'limni o'zi tanlay oladi. Yangi suratlar yuklanganda hisoblanadi, eskilari uchun `npm run photos:index`. Xaridor surati saqlanmaydi.
 
+## Qidiruv va AI (SEO, GEO, AEO)
+
+`NAMUNA=1` turganda sayt qidiruvdan yopiq (noindex, bo'sh sitemap, AI robotlariga taqiq). `NAMUNA` olib tashlansa, o'zi ochiladi. `src/lib/seo.ts` schema.org ma'lumotini, `src/server/seo.ts` sahifa tavsiflari va `llms.txt`ni bazadan yasaydi. Ma'lumotga faqat sahifada ko'rinadigan narsa kiradi, namuna sharhlar bahoga qo'shilmaydi. Egasi uchun sahifa: `/boshqaruv/topilish`.
+
 ## Hali yo'q
 
 Ikkinchi tasdiq kodi, xaridorning SMS bilan kirishi, bonus va promo-kod, Click/Payme, EasyPOS, ilovalar.

@@ -24,12 +24,14 @@ export async function PopularRail({ title = "Boshqa xaridorlar tanlagani", excep
 }
 
 /** Katalog, chegirmalar, to'plam va qidiruv natijasi uchun umumiy sahifa */
-export async function Listing({ title, cards, params, tabs = [], emptyText, intro }: {
+export async function Listing({ title, cards, params, tabs = [], emptyText, about, intro }: {
   title: string;
   cards: Card[];
   params: SearchParams;
   tabs?: { href: string; name: string; current: boolean }[];
   emptyText?: string;
+  /** Ro'yxat ostidagi matn, egasi bo'lim sozlamasida yozadi */
+  about?: string;
   /** Sarlavha o'rniga chiqadigan katta qism */
   intro?: ReactNode;
 }) {
@@ -74,6 +76,7 @@ export async function Listing({ title, cards, params, tabs = [], emptyText, intr
           </div>
         )}
       </div>
+      {about && <section className="wrap section about"><div><h2>{title}</h2><p className="text">{about}</p></div></section>}
       {shown.length < FEW && <PopularRail except={shown.map((c) => c.productId)} />}
       <SeenRow />
     </>
