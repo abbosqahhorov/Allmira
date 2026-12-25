@@ -13,8 +13,9 @@ export const IMPORT_COLUMNS = [
 
 export type ImportField = (typeof IMPORT_COLUMNS)[number]["key"];
 /** line: Excel'dagi qator raqami */
-export type ImportRow = { line: number } & Record<ImportField, string>;
-export type ImportProblem = { line: number; field: ImportField; message: string };
+/** extra: qo'shimcha ustunlar, nomi bilan: "Mato", "Fasl" yoki o'lcham "Uzunligi (sm)" */
+export type ImportRow = { line: number; extra?: Record<string, string> } & Record<ImportField, string>;
+export type ImportProblem = { line: number; field: string; message: string };
 
 export type ImportCheck = {
   /** Qo'shishga tayyor tovarlar va ularning razmer-ranglari soni */
@@ -27,7 +28,7 @@ export type ImportCheck = {
   duplicates: { line: number; name: string }[];
   /** O'zi to'g'ri, lekin shu tovarning boshqa qatorida xato bor */
   waiting: number;
-  /** Ro'yxatda yo'q rang va razmerlar */
+  /** Ro'yxatda yo'q rang, razmer va xususiyat qiymatlari */
   newValues: { name: string; values: string[] }[];
 };
 

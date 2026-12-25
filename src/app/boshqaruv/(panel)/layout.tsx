@@ -29,7 +29,7 @@ const NAV: [string, [string, IconName, string][]][] = [
   ]],
   ["Sayt bezagi", [
     ["/korinish", "sliders", "Sayt ko'rinishi"], ["/matnlar", "message", "Sayt matnlari"], ["/tarjimalar", "message", "Tarjimalar"], ["/bannerlar", "image", "Bannerlar"], ["/obrazlar", "heart", "Obrazlar"],
-    ["/topilish", "search", "Google va AI"],
+    ["/qidiruv-sozlari", "search", "Qidiruv lug'ati"], ["/topilish", "search", "Google va AI"],
   ]],
   ["Sozlamalar", [
     ["/dokonlar", "store", "Do'konlar"], ["/xodimlar", "user", "Xodimlar"], ["/hududlar", "truck", "Yetkazish hududlari"],

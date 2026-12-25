@@ -85,7 +85,7 @@ export async function editPromo(id: number | null, _: FormResult, form: FormData
 
 export async function changeBonusRules(_: FormResult, form: FormData) {
   return run(async (actor) => {
-    await saveBonusRules(actor, { on: form.has("on"), percent: amount(form, "percent"), share: amount(form, "share"), days: amount(form, "days") });
+    await saveBonusRules(actor, { on: form.has("on"), percent: amount(form, "percent"), share: amount(form, "share"), days: amount(form, "days"), review: optional(form, "review") ?? 0 });
     return "Saqlandi, saytda yangilandi";
   });
 }

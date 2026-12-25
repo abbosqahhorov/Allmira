@@ -85,7 +85,7 @@ export function productNode(p: Product, cards: Card[], reviews: ReviewLike[], ex
       : undefined,
     review: real.length ? real.slice(0, 5).map((r) => ({
       "@type": "Review", author: { "@type": "Person", name: r.customerName }, datePublished: r.createdAt.toISOString().slice(0, 10),
-      reviewBody: r.text, reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
+      reviewBody: r.text || undefined, reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
     })) : undefined,
   };
   const policy = exchangeDays > 0 ? {

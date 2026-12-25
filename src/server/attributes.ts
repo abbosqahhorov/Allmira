@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { attributes, attributeValues, brands, categories, categoryAttributes, products } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { slugify } from "@/lib/format";
+import { isMeasure, MEASURES, type Measure } from "@/lib/product-details";
 import { swatchFor } from "@/lib/swatches";
 import { changed, withChanges } from "./changes";
 import { need, type Actor } from "./actor";
@@ -174,6 +175,18 @@ export async function setCategoryAttributes(actor: Actor, categoryId: number, ra
       { list: names(old) }, { list: names(sorted) }, { list: "Xususiyatlar" },
     )) });
   });
+}
+
+/** Shu turdagi tovarda qaysi o'lchamlar so'raladi */
+export async function setCategoryMeasures(actor: Actor, categoryId: number, keys: string[]) {
+  need(actor, "tovar_ozgartirish");
+  const measures = (Object.keys(MEASURES) as Measure[]).filter((m) => keys.includes(m));
+  if (!keys.every(isMeasure)) throw new UserError("Sahifani yangilab, qayta urining");
+  const [before] = await db.select().from(categories).where(eq(categories.id, categoryId));
+  if (!before) throw new UserError("Kategoriya topilmadi");
+  await db.update(categories).set({ measures }).where(eq(categories.id, categoryId));
+  const names = (list: string[]) => list.filter(isMeasure).map((m) => MEASURES[m]).join(", ");
+  await audit(db, actor.id, "category_saved", "category", categoryId, { name: before.name, ...withChanges(changed({ list: names(before.measures) }, { list: names(measures) }, { list: "O'lchamlar" })) });
 }
 
 // ---------------------------------------------------------------- Brendlar

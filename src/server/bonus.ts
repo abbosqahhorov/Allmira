@@ -21,6 +21,7 @@ const rulesSchema = z.object({
   percent: z.number({ error: "Foizni raqam bilan yozing" }).int().min(1, "Bonus foizi 1 dan 50 gacha bo'lsin").max(50, "Bonus foizi 1 dan 50 gacha bo'lsin"),
   share: z.number({ error: "Foizni raqam bilan yozing" }).int().min(1, "Bonusdan to'lanadigan ulush 1 dan 100 gacha bo'lsin").max(100, "Bonusdan to'lanadigan ulush 1 dan 100 gacha bo'lsin"),
   days: z.number({ error: "Kunni raqam bilan yozing" }).int().min(7, "Muddat 7 kundan 1000 kungacha bo'lsin").max(1000, "Muddat 7 kundan 1000 kungacha bo'lsin"),
+  review: z.number({ error: "Bonusni raqam bilan yozing" }).int().min(0, "Sharh bonusi 0 dan 100 000 gacha bo'lsin").max(100_000, "Sharh bonusi 0 dan 100 000 gacha bo'lsin"),
 });
 
 export async function saveBonusRules(actor: Actor, raw: BonusRules) {
@@ -28,7 +29,7 @@ export async function saveBonusRules(actor: Actor, raw: BonusRules) {
   const value = rulesSchema.parse(raw), before = await getBonusRules();
   await db.insert(settings).values({ key: KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
   await audit(db, actor.id, "bonus_rules_saved", "settings", KEY, withChanges(changed(before, value, {
-    on: "Bonus tizimi", percent: "Xariddan bonus, %", share: "Bonusdan to'lanadigan ulush, %", days: "Bonus muddati, kun",
+    on: "Bonus tizimi", percent: "Xariddan bonus, %", share: "Bonusdan to'lanadigan ulush, %", days: "Bonus muddati, kun", review: "Suratli sharh uchun bonus",
   })));
 }
 
@@ -102,7 +103,7 @@ export async function changeBonus(actor: Actor, customerId: number, amount: numb
 }
 
 export const BONUS_KIND = {
-  earn: "Xarid uchun berildi", spend: "Buyurtmada ishlatildi", back: "Buyurtmadan qaytdi", reverse: "Tovar qaytarilgani uchun olindi", manual: "Do'kon o'zgartirdi",
+  earn: "Xarid uchun berildi", spend: "Buyurtmada ishlatildi", back: "Buyurtmadan qaytdi", reverse: "Tovar qaytarilgani uchun olindi", manual: "Do'kon o'zgartirdi", review: "Suratli sharh uchun berildi",
 } as const satisfies Record<BonusKind, string>;
 
 export async function bonusHistory(customerId: number, limit = 50) {

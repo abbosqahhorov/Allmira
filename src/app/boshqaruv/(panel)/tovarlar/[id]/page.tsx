@@ -3,6 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/form";
+import { VideoForm } from "@/components/admin/video-form";
+import { AutoSelect } from "@/components/admin/auto-select";
+import { Completeness, CopyForm, MeasureTable, ModelForm } from "@/components/admin/product-info";
 import { PhotoForm } from "@/components/admin/photo-form";
 import { swatchStyle } from "@/components/shop/card";
 import { db } from "@/db";
@@ -10,11 +13,13 @@ import { priceHistory, productVariants, staff } from "@/db/schema";
 import { formatNumber } from "@/lib/format";
 import { getStores } from "@/server/catalog";
 import { getProductForAdmin, listProductsForAdmin } from "@/server/products";
+import { getProductInfo, productChecks } from "@/server/product-info";
 import { getProductSetup } from "@/server/product-setup";
+import { VIEWS } from "@/lib/product-details";
 import { can } from "@/server/actor";
 import { requireRight } from "@/server/session";
 import { correctStock, publishProduct, removePhoto, saveProduct, uploadPhotos } from "../../../actions";
-import { addProductVariants, editCompanion, editDetails, showVariant } from "../../../setup-actions";
+import { addProductVariants, editCompanion, editDetails, editPhotoView, showVariant } from "../../../setup-actions";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Tovar") });
@@ -25,9 +30,11 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
   const id = Number((await params).id);
   const product = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getProductForAdmin(id) : null;
   if (!product) notFound();
-  const [stores, setup, all, history] = await Promise.all([
+  const [stores, setup, info, checks, all, history] = await Promise.all([
     getStores(),
     getProductSetup(id, product.categoryId),
+    getProductInfo(id, product.categoryId),
+    productChecks([id]),
     listProductsForAdmin(),
     db
       .select({ h: priceHistory, staff: staff.fullName })
@@ -54,16 +61,21 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
         </div>
       </div>
 
+      <Completeness {...checks.get(id)!} />
+
       {/* Faqat ko'rish huquqi borda hamma maydon va tugma o'chiq turadi */}
       <fieldset className="plain stack" disabled={!edits}>
-      <section className="panel stack">
+      <CopyForm product={product} info={info} />
+      <section className="panel stack" id="suratlar">
         <h2>{t("Suratlar")}</h2>
+        <p className="muted">{t("Tartibi: oldi, orqasi, kiygan holati, mato yaqindan, muhim joyi. Saytda ham shu tartibda chiqadi.")}</p>
         {product.media.length > 0 && (
           <div className="photo-list">
             {product.media.map((m) => (
               <figure key={m.id}>
-                <Image src={m.path} alt="" width={220} height={280} />
+                {m.kind === "video" ? <video src={m.path} controls playsInline preload="metadata" /> : <Image src={m.path} alt="" width={220} height={280} />}
                 <figcaption>{product.colors.find((c) => c.id === m.valueId)?.name}</figcaption>
+                {m.kind === "photo" && <ActionForm action={editPhotoView.bind(null, id, m.id)}><AutoSelect name="view" defaultValue={m.view ?? ""} aria-label={t("Suratda nima")}><option value="">{t("Belgilanmagan")}</option>{Object.entries(VIEWS).map(([key, name]) => <option key={key} value={key}>{t.say(name)}</option>)}</AutoSelect></ActionForm>}
                 <ActionForm action={removePhoto.bind(null, id, m.id)}><button>{t("Olib tashlash")}</button></ActionForm>
               </figure>
             ))}
@@ -73,16 +85,19 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
           <div className="inline">
             {product.colors.length > 0 && <label className="field"><span>{t("Rangi")}</span><select name="colorId">{product.colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
             <label className="field"><span>{t("Suratlar (JPG, PNG, WebP)")}</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required style={{ paddingBlock: 12 }} /></label>
+            <label className="field"><span>{t("Suratda nima")}</span><select name="view" defaultValue=""><option value="">{t("Keyin belgilayman")}</option>{Object.entries(VIEWS).map(([key, name]) => <option key={key} value={key}>{t.say(name)}</option>)}</select></label>
             <button className="button soft">{t("Yuklash")}</button>
           </div>
         </PhotoForm>
+        <VideoForm productId={id} colors={product.colors} />
       </section>
 
-      <section className="panel">
+      <section className="panel" id="nomi">
         <h2>{t("Nomi va narxlari")}</h2>
         <ActionForm action={saveProduct.bind(null, id)}>
           <label className="field"><span>{t("Nomi")}</span><input name="name" defaultValue={product.name} required maxLength={120} /></label>
-          <label className="field"><span>{t("Tavsifi")}</span><textarea name="description" defaultValue={product.description} rows={3} maxLength={3000} /></label>
+          <label className="field"><span>{t("Tavsifi")}</span><textarea name="description" defaultValue={product.description} rows={4} maxLength={3000} placeholder={t("Birinchi gapda: bu nima va qachon kiyiladi. Keyin bichimi, qulay joylari va nima bilan kiyish.")} /></label>
+          <p className="muted note">{t("Mato, o'lcham va yuvishni bu yerga yozmang: ular pastdagi maydonlardan hamma tovarda bir xil tartibda chiqadi.")}</p>
           <div className="scroll-x">
             <table className="table compact">
               <thead><tr><th>{t("Variant")}</th><th>{t("Narxi, so'm")}</th><th>{t("Chegirma narxi")}</th><th>{t("Shtrix-kod")}</th></tr></thead>
@@ -130,7 +145,10 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
         <p className="muted">{t("Yashirilgan variant saytda chiqmaydi, eski buyurtmalarda qoladi.")}</p>
       </section>
 
-      <section className="panel">
+      <MeasureTable product={product} info={info} />
+      <ModelForm product={product} info={info} />
+
+      <section className="panel" id="xususiyat">
         <h2>{t("Turi va xususiyatlari")}</h2>
         <ActionForm action={editDetails.bind(null, id)}>
           <div className="two">

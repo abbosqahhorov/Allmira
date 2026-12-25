@@ -2,6 +2,11 @@ import type { Dictionary } from "./core";
 
 /** Serverdan xaridorga qaytadigan xabarlar. {…} o'rnida har xil son yoki nom keladi */
 export const MESSAGES = {
+  "Bo'yni santimetrda yozing": ["Укажите рост в сантиметрах", "Enter the height in centimetres"],
+  "Vaznni kilogrammda yozing": ["Укажите вес в килограммах", "Enter the weight in kilograms"],
+  "Yoshini raqam bilan yozing": ["Укажите возраст числом", "Enter the age as a number"],
+  "Bolaning yoshi 17 dan oshmasin": ["Возраст ребёнка должен быть не больше 17", "The child's age must be 17 or under"],
+  "Ko'pi bilan 5 ta surat qo'shsa bo'ladi": ["Можно добавить не больше 5 фото", "You can add up to 5 photos"],
   "Viloyat va tumanni tanlang": ["Выберите область и район", "Choose a region and district"],
   "Bonus faqat kabinetingizga ulangan raqamga berilgan buyurtmada ishlaydi": ["Бонусы работают только в заказе на номер, привязанный к вашему кабинету", "Bonus only works when you order with the phone number linked to your account"],
   "Bonusingiz o'zgardi. Tekshirib, qaytadan tasdiqlang": ["Ваши бонусы изменились. Проверьте и подтвердите ещё раз", "Your bonus has changed. Please check and confirm again"],

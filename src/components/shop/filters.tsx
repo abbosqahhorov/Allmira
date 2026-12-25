@@ -271,14 +271,14 @@ export function ClearFilters() {
   return <button type="button" className="button" onClick={clear}>{t("Filtrlarni tozalash")}</button>;
 }
 
-export function SortSelect({ value }: { value: string }) {
+export function SortSelect({ value, ranked = false }: { value: string; ranked?: boolean }) {
   const t = useT();
   const { set } = useParams();
   return (
     <label className="sort">
       <span>{t("Saralash")}</span>
       <select value={value} onChange={(e) => set({ saralash: e.target.value })}>
-        {Object.entries(SORTS).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}
+        {Object.entries(SORTS).map(([id, name]) => <option key={id} value={id}>{t(ranked && id === "yangi" ? "Eng mosi oldin" : name)}</option>)}
       </select>
     </label>
   );

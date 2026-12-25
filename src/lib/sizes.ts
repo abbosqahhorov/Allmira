@@ -45,6 +45,9 @@ export function sizeGroup(labels: string[]): SizeGroup | null {
   return null;
 }
 
+/** "Qora, M" kabi yorliqdagi razmer qaysi guruhdan */
+export const labelGroup = (label: string): SizeGroup | null => label.split(", ").map((x) => sizeGroup([x])).find(Boolean) ?? null;
+
 /** Ko'krak aylanasi yoki bola bo'yiga to'g'ri keladigan razmer */
 export const sizeFor = (group: SizeGroup, cm: number, labels: string[]) =>
   group === "adult"

@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { submitRestock } from "@/app/(shop)/actions";
+import type { UiKey } from "@/lib/i18n/ui";
+import type { Fit, FitAdvice, Measure } from "@/lib/product-details";
 import { sizeGroup } from "@/lib/sizes";
 import type { Card } from "@/server/catalog";
 import { Dialog } from "../dialog";
@@ -14,7 +16,7 @@ import { addToCart } from "./store";
 import { toast } from "./toast";
 import { Link, useRouter, useT } from "./i18n";
 
-export function Gallery({ name, cardKey, photos, cutout }: { name: string; cardKey: string; photos: string[]; cutout: string | null }) {
+export function Gallery({ name, cardKey, photos, cutout, video, caption }: { name: string; cardKey: string; photos: string[]; cutout: string | null; video: string | null; caption: string | undefined }) {
   const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
@@ -23,35 +25,52 @@ export function Gallery({ name, cardKey, photos, cutout }: { name: string; cardK
   const images = [
     ...photos.map((src) => ({ src, className: undefined as string | undefined })),
     ...(cutout ? [{ src: cutout, className: "cutout" }] : []),
-    ...(photos.length === 1 && main ? [{ src: main, className: "close-up" }] : []),
+    ...(photos.length === 1 && main && !video ? [{ src: main, className: "close-up" }] : []),
   ];
+  const frames = images.length + (video ? 1 : 0);
+  const show = (i: number) => track.current!.scrollTo({ left: i * track.current!.clientWidth, behavior: "smooth" });
   return (
     <div className="gallery">
-      {images.length > 1 && (
+      {frames > 1 && (
         <div className="gallery-thumbs">
           {images.map((m, i) => (
-            <button key={i} type="button" aria-label={t("{i}-surat", { i: i + 1 })} aria-pressed={i === current} onClick={() => track.current!.scrollTo({ left: i * track.current!.clientWidth, behavior: "smooth" })}>
+            <button key={i} type="button" aria-label={t("{i}-surat", { i: i + 1 })} aria-pressed={i === current} onClick={() => show(i)}>
               <Image className={m.className} src={m.src} alt="" width={184} height={230} />
             </button>
           ))}
+          {video && <button type="button" className="film" aria-label={t("Video")} aria-pressed={current === images.length} onClick={() => show(images.length)}>{main && <Image src={main} alt="" width={184} height={230} />}<Icon name="play" /></button>}
         </div>
       )}
       <div className="gallery-main">
         <div className="gallery-track" ref={track} tabIndex={0} role="group" aria-label={t("Tovar suratlari")} onScroll={(e) => setCurrent(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
           {images.map((m, i) => <div key={i}><Image className={m.className} src={m.src} alt={t("{name}, {i}-surat", { name, i: i + 1 })} width={900} height={1200} priority={i === 0} sizes="(max-width: 820px) 100vw, 760px" /></div>)}
+          {/* Bosilmaguncha yuklanmaydi: mobil internet tejaladi */}
+          {video && <div className="film"><FilmFrame src={video} poster={main} away={current !== images.length} /></div>}
         </div>
         <LikeButton cardKey={cardKey} name={name} />
-        {images.length > 1 && <span className="gallery-count">{current + 1} / {images.length}</span>}
+        {video && current !== images.length && <button type="button" className="film-button" onClick={() => show(images.length)}><Icon name="play" />{t("Video")}</button>}
+        {frames > 1 && <span className="gallery-count">{current + 1} / {frames}</span>}
       </div>
+      {caption && <p className="gallery-caption">{caption}</p>}
     </div>
   );
 }
 
+function FilmFrame({ src, poster, away }: { src: string; poster: string | undefined; away: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  // Boshqa suratga o'tilsa, ovozi orqada qolib ketmaydi
+  useEffect(() => { if (away) video.current?.pause(); }, [away]);
+  return <video ref={video} src={src} poster={poster && `/_next/image?url=${encodeURIComponent(poster)}&w=828&q=75`} controls playsInline loop preload="none" />;
+}
+
+const ADVICE: Record<Fit, UiKey> = { small: "Kichikroq keladi, bir razmer katta oling", true: "Razmeriga mos keladi", large: "Kattaroq keladi, bir razmer kichik oling" };
+
 export type BuyOption = SizeOption & { stores: Record<number, number> };
 
-export function BuyBox({ price, color, options, stores, children, after }: {
+export function BuyBox({ price, color, options, stores, advice, measures, rows, children, after }: {
   /** Telefonda pastdagi tugma yonida ko'rinadi */
   price: ReactNode; color: string | undefined; options: BuyOption[]; stores: { id: number; name: string }[]; children: ReactNode; after: ReactNode;
+  advice: FitAdvice | null; measures: { key: Measure; name: string }[]; rows: { id: number; row: Partial<Record<Measure, number>> }[];
 }) {
   const t = useT();
   const router = useRouter();
@@ -59,6 +78,7 @@ export function BuyBox({ price, color, options, stores, children, after }: {
   const [picked, setPicked] = useState<number | null>(single?.id ?? null);
   const [missing, setMissing] = useState<number | null>(null);
   const option = options.find((o) => o.id === picked);
+  const own = rows.find((r) => r.id === picked)?.row;
   const wanted = options.find((o) => o.id === missing);
   const soldOut = options.every((o) => o.available <= 0);
   const group = sizeGroup(options.map((o) => o.label));
@@ -76,6 +96,8 @@ export function BuyBox({ price, color, options, stores, children, after }: {
             {group && <SizeFinder group={group} options={options} onPick={setPicked} />}
           </div>
           <SizeButtons options={options} selected={picked} onPick={setPicked} onMissing={setMissing} />
+          {advice && <p className={`fit-advice ${advice.fit}`}><Icon name="info" /><span><b>{t(ADVICE[advice.fit])}</b>{advice.votes > 0 && ` ${t("{of} xaridordan {n} tasi shunday degan", { of: advice.of, n: advice.votes })}`}</span></p>}
+          {rows.length > 0 && <p className="size-line">{own ? `${option!.label}: ${measures.flatMap((m) => (own[m.key] === undefined ? [] : [`${m.name.toLowerCase()} ${own[m.key]!.toLocaleString("ru-RU")} ${t("sm")}`])).join(", ")}. ` : ""}<a className="link" href="#olchamlar">{t("Kiyimning o'lchamlari, sm")}</a></p>}
         </div>
       )}
       <div className="buy-actions">

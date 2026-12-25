@@ -9,14 +9,15 @@ import { ZodError, type z } from "zod";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { AD_COOKIE } from "@/lib/ads";
+import { fold } from "@/lib/search";
 import { UserError } from "@/lib/errors";
 import type { ExchangeRequest } from "@/lib/exchange";
-import { normalizePhone, normalizeSearch } from "@/lib/format";
+import { normalizePhone } from "@/lib/format";
 import { getLang, getTr, sayError, trLabel } from "@/server/i18n";
 import { tellOrder } from "@/server/customer-news";
 import { localPath } from "@/lib/i18n/core";
 import { alertExchange, alertLowStock, alertNewOrder } from "@/server/alerts";
-import { getAllCards, getCategories, getCompanions, oneEach, popular, searchCards } from "@/server/catalog";
+import { getAllCards, getCategories, getCompanions, oneEach, popular } from "@/server/catalog";
 import { currentCustomer } from "@/server/customer-session";
 import { cancelOwnExchange, requestExchange } from "@/server/exchanges";
 import { applyForJob, askQuestion, askRestock, sendContact } from "@/server/inquiries";
@@ -29,7 +30,8 @@ import { listNotices } from "@/server/notices";
 import { listMyOrders } from "@/server/my-orders";
 import { findByPhoto, indexPhotos } from "@/server/photo-search";
 import { clientIp } from "@/server/request";
-import { writeReview } from "@/server/reviews";
+import { searchCatalog, searchTips } from "@/server/search";
+import { markHelpful, writeReview } from "@/server/reviews";
 import { notifyStaff } from "@/server/telegram";
 import { recordOrdered } from "@/server/visits";
 
@@ -56,13 +58,17 @@ export async function getCards(keys: string[]) {
 /** Qidiruv ochilganda yoki yozilganda chiqadigan takliflar */
 export async function suggest(query: string) {
   const words = String(query).trim().slice(0, 80);
-  if (!words) return { cards: popular(await getAllCards()).slice(0, 6), total: 0, categories: [] };
-  const [found, categories] = await Promise.all([searchCards(words), getCategories()]);
-  const cards = oneEach(found);
+  if (!words) {
+    const [all, tips] = await Promise.all([getAllCards(), searchTips("")]);
+    return { cards: popular(all).slice(0, 6), total: 0, categories: [], tips, fixed: null };
+  }
+  const [{ cards: found, fixed }, categories, tips] = await Promise.all([searchCatalog(words, true), getCategories(), searchTips(words)]);
+  const cards = oneEach(found), typed = fold(words);
   return {
     cards: cards.slice(0, 6),
     total: found.length,
-    categories: categories.filter((c) => normalizeSearch(c.name).includes(normalizeSearch(words))).slice(0, 4).map(({ slug, name }) => ({ slug, name })),
+    tips, fixed,
+    categories: categories.filter((c) => fold(c.name).includes(typed)).slice(0, 4).map(({ slug, name }) => ({ slug, name })),
   };
 }
 
@@ -119,6 +125,8 @@ async function receive(save: () => Promise<unknown>, thanks: string, alert: stri
   }
 }
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
+/** Bo'sh qoldirilgani null */
+const number = (form: FormData, name: string) => { const raw = field(form, name).trim(); return raw ? Number(raw.replace(",", ".")) : null; };
 
 export async function submitQuestion(productId: number, _: FormState, form: FormData) {
   return receive(
@@ -150,9 +158,19 @@ export async function submitReview(token: string, orderItemId: number, _: FormSt
   return receive(
     () => writeReview(token, Number(orderItemId), {
       rating: Number(form.get("rating")), fit: fit === "small" || fit === "true" || fit === "large" ? fit : null, text: field(form, "text"),
-    }),
+      quality: number(form, "quality"), comfort: number(form, "comfort"), likePhoto: number(form, "likePhoto"),
+      recommend: field(form, "recommend") ? field(form, "recommend") === "ha" : null,
+      height: number(form, "height"), weight: number(form, "weight"), childAge: number(form, "childAge"),
+    }, form.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0)),
     "Rahmat! Sharhingiz ko'rib chiqilgach, saytda chiqadi", "Yangi sharh keldi, ko'rib chiqing",
   );
+}
+
+/** Bitta manzildan bitta sharhga ikki kunda bir marta: undan eski hisoblar bazadan o'chib turadi. Bosganini qurilmaning o'zi ham eslaydi */
+export async function voteHelpful(reviewId: number) {
+  const id = Number(reviewId), ip = await clientIp();
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+  if (await claim({ key: `helpful:${id}:${ip}`, max: 1, minutes: 2880 }, { key: `helpful:${ip}`, max: 60, minutes: 60 })) await markHelpful(id);
 }
 
 /** Buyurtma oynasidagi promo va bonus. Kodni taxmin qilib topib bo'lmasin: xato kod bir manzildan soatiga 20 marta */

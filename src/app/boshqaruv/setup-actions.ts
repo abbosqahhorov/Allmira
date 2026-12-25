@@ -1,19 +1,22 @@
 "use server";
 
+import { removeSearchWords, saveSearchWords } from "@/server/search";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { UserError } from "@/lib/errors";
 import { OTHER_LANGS } from "@/lib/i18n/core";
 import type { Actor } from "@/server/actor";
-import { createAttribute, deleteBrand, deleteValue, moveValue, saveBrand, saveValue, setCategoryAttributes, type AttributeRole } from "@/server/attributes";
+import { createAttribute, deleteBrand, deleteValue, moveValue, saveBrand, saveValue, setCategoryAttributes, setCategoryMeasures, type AttributeRole } from "@/server/attributes";
 import { backupNow } from "@/server/backup";
 import { closeSite, openSite, PASS_COOKIE } from "@/server/closed";
 import { saveLateMinutes } from "@/server/lateness";
 import { addVariants, changeCompanion, saveDetails, setVariantActive } from "@/server/product-setup";
+import { copyInfo, saveMeasures, saveModels, setPhotoView } from "@/server/product-info";
 import { saveSearchCodes } from "@/server/seo";
 import { requireStaff } from "@/server/session";
 import { saveTranslations } from "@/server/translations";
 import { saveSupplier } from "@/server/suppliers";
+import { FITS, type Fit } from "@/lib/product-details";
 import { amount, attempt, text, type FormResult } from "./form-tools";
 
 async function run(work: (actor: Actor) => Promise<string>): Promise<FormResult> {
@@ -52,6 +55,10 @@ export async function editCategoryAttributes(categoryId: number, _: FormResult, 
   });
 }
 
+export async function editCategoryMeasures(categoryId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => { await setCategoryMeasures(actor, categoryId, form.getAll("measure").map(String)); return "Saqlandi"; });
+}
+
 export async function editBrand(id: number | null, _: FormResult, form: FormData) {
   return run(async (actor) => {
     if (id && text(form, "action") === "delete") { await deleteBrand(actor, id); return "O'chirildi"; }
@@ -84,6 +91,33 @@ export async function editDetails(productId: number, _: FormResult, form: FormDa
     });
     return "Saqlandi";
   });
+}
+
+/** Maydon nomi "olcham-<razmer>:<qayeri>" */
+export async function editMeasures(productId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    await saveMeasures(actor, productId, [...form.keys()].filter((name) => name.startsWith("olcham-")).map((name) => {
+      const [key = "", measure = ""] = name.slice("olcham-".length).split(":");
+      return { key, measure, text: text(form, name) };
+    }));
+    return "Saqlandi";
+  });
+}
+
+export async function editModels(productId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    const fit = text(form, "fit");
+    await saveModels(actor, productId, form.getAll("color").map(String).map((key) => ({ key, size: text(form, `size-${key}`), height: text(form, `height-${key}`) ? amount(form, `height-${key}`) : null })), FITS.includes(fit as Fit) ? fit as Fit : null);
+    return "Saqlandi";
+  });
+}
+
+export async function copyFrom(productId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => { await copyInfo(actor, productId, Number(form.get("fromId"))); return "Ko'chirildi. Yorliq bilan solishtirib ko'ring"; });
+}
+
+export async function editPhotoView(productId: number, mediaId: number, _: FormResult, form: FormData) {
+  return run(async (actor) => { await setPhotoView(actor, productId, mediaId, text(form, "view")); return "Saqlandi"; });
 }
 
 export async function editCompanion(productId: number, _: FormResult, form: FormData) {
@@ -144,4 +178,13 @@ export async function changeClosing(_: FormResult, form: FormData) {
 
 export async function changeLateMinutes(_: FormResult, form: FormData) {
   return run(async (actor) => { await saveLateMinutes(actor, amount(form, "minutes")); return "Saqlandi"; });
+}
+
+// ---------------------------------------------------------------- Qidiruv lug'ati
+
+export async function editSearchWords(id: number | null, _: FormResult, form: FormData) {
+  return run(async (actor) => { await saveSearchWords(actor, id, text(form, "words")); return "Saqlandi, saytda yangilandi"; });
+}
+export async function dropSearchWords(id: number, _: FormResult, _form: FormData) {
+  return run(async (actor) => { await removeSearchWords(actor, id); return "O'chirildi"; });
 }

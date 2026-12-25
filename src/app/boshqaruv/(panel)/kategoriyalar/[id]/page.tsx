@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { CategoryFields } from "@/components/admin/category-fields";
 import { ActionForm } from "@/components/admin/form";
 import { getCategoryForAdmin, listAttributes } from "@/server/attributes";
+import { MEASURES } from "@/lib/product-details";
 import { requireRight } from "@/server/session";
 import { editCategory } from "../../../manage-actions";
-import { editCategoryAttributes } from "../../../setup-actions";
+import { editCategoryAttributes, editCategoryMeasures } from "../../../setup-actions";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Kategoriya sozlamasi") });
@@ -66,6 +67,16 @@ export default async function CategorySettingsPage({ params }: { params: Promise
             <h2>{t("Nomi va qaytarish qoidasi")}</h2>
             <ActionForm action={editCategory.bind(null, id)}><CategoryFields category={category} /></ActionForm>
           </section>
+          {!category.children && (
+            <section className="panel" id="olcham">
+              <h2>{t("Razmer o'lchamlari")}</h2>
+              <ActionForm action={editCategoryMeasures.bind(null, id)}>
+                <p className="muted">{t("Shu turdagi kiyimning qayerlari o'lchanadi? Belgilanganlari har tovarda so'raladi va saytda jadval bo'lib chiqadi.")}</p>
+                <div className="options">{Object.entries(MEASURES).map(([key, name]) => <label key={key}><input type="checkbox" name="measure" value={key} defaultChecked={category.measures.some((m) => m === key)} />{t.say(name)}</label>)}</div>
+                <button className="button">{t("Saqlash")}</button>
+              </ActionForm>
+            </section>
+          )}
           <section className="panel">
             <h2>{t("Qanday ishlaydi")}</h2>
             <p><b>{t("Xaridor tanlaydi:")}</b> {t("razmer yoki rang kabi. Har biriga alohida qoldiq yuritiladi.")}</p>

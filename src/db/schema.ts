@@ -11,6 +11,7 @@
 import { sql } from "drizzle-orm";
 import type { Device } from "../lib/device";
 import type { Lang } from "../lib/i18n/core";
+import type { Measure, Measures, Models, View } from "../lib/product-details";
 import {
   bigint,
   boolean,
@@ -168,6 +169,13 @@ export const translations = pgTable("translations", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.lang, t.key] })]);
 
+/** Qidiruvda bir xil hisoblanadigan so'zlar: "kofta, jemper, sviter". Tayyor ro'yxati src/lib/synonyms.ts da */
+export const searchWords = pgTable("search_words", {
+  id: id(),
+  words: text("words").array().notNull(),
+  createdAt: createdAt(),
+}).enableRLS();
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
@@ -189,6 +197,8 @@ export const categories = pgTable("categories", {
   returnDays: integer("return_days").notNull().default(14),
   /** Kosmetika kabi turlarda kirimda yaroqlilik sanasi so'raladi */
   tracksExpiry: boolean("tracks_expiry").notNull().default(false),
+  /** Shu turdagi kiyimning qayerlari santimetrda yoziladi */
+  measures: text("measures").array().$type<Measure[]>().notNull().default(sql`'{}'`),
   isActive: boolean("is_active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
 }, (t) => [index("categories_parent_idx").on(t.parentId)]);
@@ -234,6 +244,7 @@ export const brands = pgTable("brands", {
 // ---------------------------------------------------------------- Tovarlar
 
 export const productStatus = pgEnum("product_status", ["draft", "active", "hidden"]);
+export const reviewFit = pgEnum("review_fit", ["small", "true", "large"]);
 export const productUnit = pgEnum("product_unit", ["piece", "gram", "cm"]);
 
 export const products = pgTable("products", {
@@ -245,6 +256,12 @@ export const products = pgTable("products", {
   brandId: integer("brand_id").references(() => brands.id),
   unit: productUnit("unit").notNull().default("piece"),
   status: productStatus("status").notNull().default("draft"),
+  /** Har razmerning o'lchami, santimetrda */
+  measures: jsonb("measures").$type<Measures>().notNull().default({}),
+  /** Suratdagi modelning bo'yi va kiygan razmeri, rang bo'yicha */
+  models: jsonb("models").$type<Models>().notNull().default({}),
+  /** Xodim bilgan maslahat: kichikroq yoki kattaroq keladi. Bo'sh bo'lsa, sharhlardan chiqadi */
+  fit: reviewFit("fit"),
   createdAt: createdAt(),
   publishedAt: at("published_at"),
 }, (t) => [index("products_category_idx").on(t.categoryId), index("products_status_idx").on(t.status)]);
@@ -299,6 +316,8 @@ export const productMedia = pgTable("product_media", {
   valueId: integer("value_id").references(() => attributeValues.id),
   kind: mediaKind("kind").notNull().default("photo"),
   path: text("path").notNull(),
+  /** Suratda nima ko'ringani: oldi, orqasi, mato (src/lib/product-details.ts). Saytdagi tartib shundan chiqadi */
+  view: text("view").$type<View>(),
   /** Surat bo'yicha qidiruv uchun rangi va shakli (src/lib/photo-features.ts). Bo'sh bo'lsa, keyin hisoblanadi */
   features: jsonb("features").$type<PhotoFeatures>(),
   sort: integer("sort").notNull().default(0),
@@ -781,7 +800,6 @@ export const productQuestions = pgTable("product_questions", {
 
 // ---------------------------------------------------------------- Sharhlar, tayyor obraz va murojaatlar
 
-export const reviewFit = pgEnum("review_fit", ["small", "true", "large"]);
 export const reviewStatus = pgEnum("review_status", ["pending", "published", "hidden"]);
 
 export const reviews = pgTable("reviews", {
@@ -792,7 +810,19 @@ export const reviews = pgTable("reviews", {
   customerName: text("customer_name").notNull(),
   rating: integer("rating").notNull(),
   fit: reviewFit("fit"),
+  /** Yozmagan bo'lsa, bo'sh */
   text: text("text").notNull(),
+  /** Qo'shimcha baholar, 1 dan 5 gacha: sifati, qulayligi, suratga mosligi */
+  quality: integer("quality"),
+  comfort: integer("comfort"),
+  likePhoto: integer("like_photo"),
+  recommend: boolean("recommend"),
+  photos: text("photos").array().notNull().default(sql`'{}'`),
+  /** Xaridorning yoki bolaning o'lchami, sharh yonida ko'rinadi: sm, kg, yosh */
+  height: integer("height"),
+  weight: integer("weight"),
+  childAge: integer("child_age"),
+  helpful: integer("helpful").notNull().default(0),
   sizeLabel: text("size_label").notNull().default(""),
   reply: text("reply"),
   status: reviewStatus("status").notNull().default("pending"),
@@ -803,6 +833,7 @@ export const reviews = pgTable("reviews", {
 }, (t) => [
   index("reviews_product_idx").on(t.productId, t.status),
   check("reviews_rating", sql`${t.rating} between 1 and 5`),
+  check("reviews_marks", sql`${t.quality} between 1 and 5 and ${t.comfort} between 1 and 5 and ${t.likePhoto} between 1 and 5`),
   check("reviews_author", sql`${t.isSample} or ${t.orderItemId} is not null`),
 ]);
 
@@ -870,7 +901,7 @@ export const pushOrders = pgTable("push_orders", {
   orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.subId, t.orderId] }), index("push_orders_order_idx").on(t.orderId)]).enableRLS();
 
-export type BonusKind = "earn" | "spend" | "back" | "reverse" | "manual";
+export type BonusKind = "earn" | "spend" | "back" | "reverse" | "manual" | "review";
 /**
  * Mijoz bonusi, 1 bonus = 1 so'm. Musbat qator bir ulush: left undan qolgani, muddati tugagani hisobga kirmaydi.
  * Sarflanganda avval muddati yaqini ketadi. Balans = muddati o'tmagan left yig'indisi (src/server/bonus.ts).

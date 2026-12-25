@@ -46,7 +46,7 @@ async function Pager({ path, params, page, pages }: { path: string; params: Sear
 }
 
 /** Katalog, chegirmalar, to'plam va qidiruv natijasi uchun umumiy sahifa */
-export async function Listing({ title, path, cards, params, tabs = [], emptyText, about, intro, faq = false }: {
+export async function Listing({ title, path, cards, params, tabs = [], emptyText, about, intro, notice, ranked = false, faq = false }: {
   title: string;
   /** Shu sahifa manzili, keyingi sahifalar havolasi uchun */
   path: string;
@@ -58,6 +58,10 @@ export async function Listing({ title, path, cards, params, tabs = [], emptyText
   about?: string;
   /** Sarlavha o'rniga chiqadigan katta qism */
   intro?: ReactNode;
+  /** Sarlavha ostidagi izoh */
+  notice?: ReactNode;
+  /** Tovarlar mosligi bo'yicha terilgan: saralash tanlanmasa, shu tartib qoladi */
+  ranked?: boolean;
   /** Bo'lim ostida narx, razmer va do'konlar haqida savol-javob */
   faq?: boolean;
 }) {
@@ -80,6 +84,7 @@ export async function Listing({ title, path, cards, params, tabs = [], emptyText
             <h1 className="listing-title">{title} <small>{t("{n} ta", { n: shown.length })}</small></h1>
           </>
         )}
+        {notice}
         {cards.length ? (
           <div className="listing">
             <aside className="filters" aria-label={t("Filtr")}><FilterPanel {...panel} /></aside>
@@ -89,7 +94,7 @@ export async function Listing({ title, path, cards, params, tabs = [], emptyText
                 <div className="subcategories">
                   {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={t.current ? "page" : undefined}>{t.name}</Link>)}
                 </div>
-                <SortSelect value={filters.sort} />
+                <SortSelect value={filters.sort} ranked={ranked} />
               </div>
               <ActiveFilters facets={facets} filters={filters} />
               {shown.length ? <><CardGrid cards={shown.slice(from, to)} /><Pager path={path} params={params} page={page} pages={pages} /></> : (

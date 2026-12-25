@@ -51,7 +51,7 @@ describe("hisob", () => {
     expect(splitOffers(lines, ten, 10_000, 17_000).map((x) => [x.promoOff, x.bonusOff])).toEqual([[10_000, 9000], [0, 8000]]);
   });
   it("bonus minglab sarflanadi, yuzlab yig'iladi", () => {
-    const rules = { on: true, percent: 3, share: 30, days: 365 };
+    const rules = { on: true, percent: 3, share: 30, days: 365, review: 0 };
     expect([bonusLimit(rules, 120_000, 1_000_000), bonusLimit(rules, 120_000, 3600), bonusLimit({ ...rules, on: false }, 120_000, 9000)]).toEqual([36_000, 3000, 0]);
     expect([bonusFor(rules, 123_456), bonusFor(rules, -5)]).toEqual([3700, 0]);
   });
@@ -169,10 +169,10 @@ describe("bonus", () => {
     expect(await orderProfit(id)).toBe(26_000);
   });
   it("qoidalarni faqat egasi o'zgartiradi, o'chirilganda bonus yig'ilmaydi", async () => {
-    await expect(saveBonusRules(f.sellerA, { on: true, percent: 5, share: 50, days: 100 })).rejects.toThrow("egasi");
-    await expect(saveBonusRules(f.owner, { on: true, percent: 90, share: 50, days: 100 })).rejects.toThrow();
-    await saveBonusRules(f.owner, { on: false, percent: 5, share: 50, days: 100 });
-    expect(await getBonusRules()).toEqual({ on: false, percent: 5, share: 50, days: 100 });
+    await expect(saveBonusRules(f.sellerA, { on: true, percent: 5, share: 50, days: 100, review: 0 })).rejects.toThrow("egasi");
+    await expect(saveBonusRules(f.owner, { on: true, percent: 90, share: 50, days: 100, review: 0 })).rejects.toThrow();
+    await saveBonusRules(f.owner, { on: false, percent: 5, share: 50, days: 100, review: 0 });
+    expect(await getBonusRules()).toEqual({ on: false, percent: 5, share: 50, days: 100, review: 0 });
     const { id } = await order(f);
     await deliver(f, id);
     expect(await db.$count(bonusEntries)).toBe(0);

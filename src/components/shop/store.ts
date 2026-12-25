@@ -127,7 +127,12 @@ const measures = { adult: createStore<Measure>("allmira-olchov", isMeasure), chi
 export const useMeasure = (group: SizeGroup): Measure | undefined => measures[group].use()[0];
 export const saveMeasure = (group: SizeGroup, value: Measure) => measures[group].write([value]);
 
+/** "Foydali bo'ldi" deb belgilangan sharhlar */
+const helped = createStore<number>("allmira-foydali", (v): v is number => Number.isSafeInteger(v));
+export const useHelped = helped.use;
+export const addHelped = (id: number) => helped.write([id, ...helped.read()].slice(0, 200));
+
 /** Umumiy kompyuterda: ism, manzil, buyurtma va sevimlilar shu qurilmadan o'chadi */
 export function forgetMe() {
-  for (const list of [cart, favorites, seen, myOrders, noticesRead, profile, addresses, lastPlace, measures.adult, measures.child]) list.write([]);
+  for (const list of [cart, favorites, seen, myOrders, noticesRead, profile, addresses, lastPlace, helped, measures.adult, measures.child]) list.write([]);
 }

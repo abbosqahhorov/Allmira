@@ -150,7 +150,7 @@ export async function setProductStatus(actor: Actor, productId: number, status: 
   need(actor, "tovar_ozgartirish");
   await db.transaction(async (tx) => {
     if (status === "active") {
-      const [photos] = await tx.select({ n: count() }).from(productMedia).where(eq(productMedia.productId, productId));
+      const [photos] = await tx.select({ n: count() }).from(productMedia).where(and(eq(productMedia.productId, productId), eq(productMedia.kind, "photo")));
       if (!photos!.n) throw new UserError("Saytga chiqarish uchun kamida bitta surat yuklang");
       const [missing] = await tx.select({ name: attributes.name }).from(products)
         .innerJoin(categoryAttributes, and(eq(categoryAttributes.categoryId, products.categoryId), eq(categoryAttributes.isRequired, true), eq(categoryAttributes.isVariant, false)))

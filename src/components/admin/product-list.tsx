@@ -8,7 +8,7 @@ import type { listProductsForAdmin } from "@/server/products";
 import { useT } from "./i18n";
 
 const STATUS = { draft: "Qoralama", active: "Saytda", hidden: "Yashirin" };
-type Product = Awaited<ReturnType<typeof listProductsForAdmin>>[number];
+type Product = Awaited<ReturnType<typeof listProductsForAdmin>>[number] & { percent: number };
 
 /** Belgilangan tovarlar narxini birdan o'zgartirish yoki yorlig'ini chop etish mumkin */
 export function ProductList({ products }: { products: Product[] }) {
@@ -31,7 +31,7 @@ export function ProductList({ products }: { products: Product[] }) {
         <thead>
           <tr>
             <th className="tick"><input type="checkbox" checked={all} onChange={() => setPicked(all ? [] : products.map((p) => p.id))} aria-label={t("Hammasini belgilash")} /></th>
-            <th>{t("Tovar")}</th><th>{t("Kategoriya")}</th><th>{t("Narxi")}</th><th className="number">{t("Qoldiq")}</th><th>{t("Holat")}</th>
+            <th>{t("Tovar")}</th><th>{t("Kategoriya")}</th><th>{t("Narxi")}</th><th className="number">{t("Qoldiq")}</th><th>{t("To'liqligi")}</th><th>{t("Holat")}</th>
           </tr>
         </thead>
         <tbody>
@@ -42,6 +42,7 @@ export function ProductList({ products }: { products: Product[] }) {
               <td data-label={t("Kategoriya")}>{p.category}</td>
               <td data-label={t("Narxi")} className="nowrap price-cell">{p.salePrice ? <span><b className="sale">{t.som(p.salePrice)}</b> <s className="muted">{t.som(p.minPrice)}</s></span> : <b>{t.som(p.minPrice)}</b>}</td>
               <td data-label={t("Qoldiq")} className="number"><div>{t("{n} ta", { n: p.free })}{p.soldOut > 0 && <div className="minus">{t("{n} razmer tugagan", { n: p.soldOut })}</div>}</div></td>
+              <td data-label={t("To'liqligi")} className="nowrap">{p.percent}%</td>
               <td data-label={t("Holat")}><span className={`status ${p.status}`}>{t.say(STATUS[p.status])}</span></td>
             </tr>
           ))}

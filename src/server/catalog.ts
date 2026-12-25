@@ -6,7 +6,8 @@ import {
   attributes, attributeValues, brands, categories, categoryAttributes, collectionProducts, collections, looks, orderItems, orders,
   priceHistory, productAttributes, productCompanions, productMedia, products, productVariants, reviews, stock, stores, variantValues,
 } from "@/db/schema";
-import { normalizeSearch, productCode, slugify } from "@/lib/format";
+import { slugify } from "@/lib/format";
+import { byView, MEASURES, isMeasure } from "@/lib/product-details";
 import { isFactoryCode } from "@/lib/seo";
 import { getLang, getTr, translateAll, translators, trLabel } from "./i18n";
 import { currentPrice } from "./pricing";
@@ -14,6 +15,7 @@ import { shared } from "./shared";
 
 export type CategoryNode = { id: number; slug: string; name: string; image: string | null; description: string; parentId: number | null };
 
+export const getRawCategories = () => loadCategories();
 const loadCategories = cache((): Promise<CategoryNode[]> =>
   db
     .select({
@@ -89,9 +91,6 @@ export type Card = {
   siblings: { key: string; href: string; name: string; swatch: string | null }[];
 };
 
-/** "Красное", "платья", "coats": qo'shimchasi boshqa bo'lsa ham topilsin deb so'z oxiri olib tashlanadi */
-const stem = (word: string) => (/^[а-яё]{5,}$/.test(word) ? word.replace(/[аеёиоуыэюяйь]{1,2}$/, "") : /^[a-z]{5,}s$/.test(word) ? word.replace(/e?s$/, "") : word);
-
 /** Kamida shuncha buyurtma bo'lsa, "Sotuvda 1-o'rin" yoziladi */
 const RANK_MIN = 3;
 const EMPTY = { average: 0, count: 0 };
@@ -136,7 +135,7 @@ const collectCards = shared(async (): Promise<Card[]> => {
       .where(active)
       .orderBy(asc(attributes.id)),
     db
-      .select({ m: { id: productMedia.id, productId: productMedia.productId, valueId: productMedia.valueId, kind: productMedia.kind, path: productMedia.path, sort: productMedia.sort } })
+      .select({ m: { id: productMedia.id, productId: productMedia.productId, valueId: productMedia.valueId, kind: productMedia.kind, path: productMedia.path, view: productMedia.view, sort: productMedia.sort } })
       .from(productMedia)
       .innerJoin(products, eq(products.id, productMedia.productId))
       .where(active),
@@ -212,7 +211,7 @@ const collectCards = shared(async (): Promise<Card[]> => {
 
   return productRows.flatMap(({ product, category, brand }) => {
     const variants = (variantsOf.get(product.id) ?? []).sort(byOrder);
-    const media = (mediaOf.get(product.id) ?? []).sort(byOrder);
+    const media = (mediaOf.get(product.id) ?? []).sort((a, b) => byView(a, b) || byOrder(a, b));
     const groups = Map.groupBy(variants, (v) => valuesOf.get(v.id)?.find((x) => x.isVisual)?.valueId ?? 0);
     const cards = [...groups].map(([valueId, group]): Card => {
       const visual = valuesOf.get(group[0]!.id)?.find((x) => x.isVisual);
@@ -279,6 +278,8 @@ const collectCards = shared(async (): Promise<Card[]> => {
 });
 /** Bitta sahifa davomida ro'yxat almashib qolmaydi */
 const loadCards = cache(() => collectCards());
+/** Tarjima qilinmagan ro'yxat, getAllCards bilan bir xil tartibda: qidiruv uchun */
+export const getRawCards = () => loadCards();
 
 /** Kartochkalar xaridor tilida. Raqam, havola va filtr belgilari o'zgarmaydi */
 export const getAllCards = cache(async (): Promise<Card[]> => {
@@ -325,22 +326,6 @@ export function withDescendants(all: CategoryNode[], rootId: number): Set<number
     }
   }
   return ids;
-}
-
-export async function searchCards(query: string) {
-  const words = normalizeSearch(query).split(" ").filter(Boolean).map(stem);
-  if (!words.length) return [];
-  const [shown, cards, cats, others] = await Promise.all([getAllCards(), loadCards(), loadCategories(), translators()]);
-  const byId = new Map(cats.map((c) => [c.id, c]));
-  // Har tilda yozilgan so'z topiladi: "платье" ham, "ko'ylak" ham
-  return shown.filter((_, i) => {
-    const card = cards[i]!;
-    const category = byId.get(card.category.id);
-    const parent = category?.parentId ? byId.get(category.parentId) : undefined;
-    const names = [card.name, card.color?.name, category?.name, parent?.name, ...card.collections.map((c) => c.name)].filter((x) => x !== undefined);
-    const haystack = normalizeSearch([...names, ...others.flatMap((tr) => names.map(tr)), productCode(card.productId)].join(" "));
-    return words.every((w) => haystack.includes(w));
-  });
 }
 
 export const getCollections = cache(async () => {
@@ -427,8 +412,12 @@ export const getProductDetails = cache(async (slug: string) => {
     facts.set(name, { slug: r.slug, values: [...(facts.get(name)?.values ?? []), shown] });
   }
   const barcodes = Object.fromEntries(codes.flatMap(({ id, code }) => (code && isFactoryCode(code) ? [[id, code]] : [])));
+  // Faqat shu turda so'raladigan va kamida bitta razmerda yozilgan o'lchamlar
+  const measures = category.measures.filter((m) => isMeasure(m) && Object.values(product.product.measures).some((row) => row[m] !== undefined)).map((key) => ({ key, name: MEASURES[key] }));
+  const videos = Object.fromEntries((await db.select({ valueId: productMedia.valueId, path: productMedia.path }).from(productMedia).where(and(eq(productMedia.productId, product.product.id), eq(productMedia.kind, "video"))))
+    .map((m) => [m.valueId ?? 0, m.path]));
   return {
-    ...product.product, name: tr(product.product.name), description: tr(product.product.description),
+    ...product.product, videos, measured: measures, name: tr(product.product.name), description: tr(product.product.description),
     category: { ...category, name: tr(category.name), description: tr(category.description) }, brand: product.brand, barcodes, facts: [...facts].map(([name, { slug, values }]) => ({ slug, name, value: values.join(", ") })),
   };
 });

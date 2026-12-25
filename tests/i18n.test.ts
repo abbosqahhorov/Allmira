@@ -8,7 +8,8 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-allmira-l
 import { db } from "@/db";
 import * as t from "@/db/schema";
 import { localPath, splitPath } from "@/lib/i18n/core";
-import { getProductDetails, searchCards } from "@/server/catalog";
+import { searchCatalog } from "@/server/search";
+import { getProductDetails } from "@/server/catalog";
 import { builtIn, tFor } from "@/server/i18n";
 import { countMissing, listPhrases, saveTranslations } from "@/server/translations";
 import { fixture, receive, type Fixture } from "./helpers";
@@ -65,8 +66,8 @@ describe("sayt tillari", () => {
     expect((await getProductDetails("koylak"))!.name).toBe("Bahorgi libos");
     request.lang = "ru";
     expect((await getProductDetails("koylak"))!.name).toBe("Весенний наряд");
-    expect((await searchCards("весенний")).map((c) => c.productId)).toEqual([f.productId]);
-    expect((await searchCards("bahorgi")).map((c) => c.productId)).toEqual([f.productId]);
+    expect((await searchCatalog("весенний")).cards.map((c) => c.productId)).toEqual([f.productId]);
+    expect((await searchCatalog("bahorgi")).cards.map((c) => c.productId)).toEqual([f.productId]);
     request.lang = "en";
     expect((await getProductDetails("koylak"))!.name).toBe("Bahorgi libos");
 

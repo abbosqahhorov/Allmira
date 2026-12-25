@@ -127,6 +127,20 @@
       "when": 1798146230352,
       "tag": "0017_catalog_version",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798159406385,
+      "tag": "0018_product_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798159659197,
+      "tag": "0019_reviews",
+      "breakpoints": true
     }
   ]
 }

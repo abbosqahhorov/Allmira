@@ -1,0 +1,91 @@
+/**
+ * Bir ma'nodagi so'zlar: qaysi biri yozilsa ham, qolganlari bo'yicha topiladi. Egasi boshqaruvda o'zinikini qo'shadi.
+ * Kirill va lotin, katta-kichik harf, tutuq belgisi va qo'shimchalarni (-lar, -ni) qidiruvning o'zi hal qiladi, bu yerga yozilmaydi.
+ */
+export const SYNONYMS: string[][] = [
+  // Kiyim turlari
+  ["ko'ylak", "платье", "dress", "libos"],
+  ["rubashka", "erkakcha ko'ylak", "рубашка", "сорочка", "shirt"],
+  ["bluzka", "блузка", "блуза", "blouse", "kofta", "кофта"],
+  ["futbolka", "футболка", "mayka", "майка", "t-shirt", "tshirt", "tee"],
+  ["sviter", "свитер", "sweater", "jemper", "джемпер", "jumper", "pulover", "пуловер", "to'qima", "trikotaj", "трикотаж", "knitwear"],
+  ["kardigan", "кардиган", "cardigan"],
+  ["xudi", "худи", "hoodie", "tolstovka", "толстовка", "svitshot", "свитшот", "sweatshirt"],
+  ["palto", "пальто", "coat"],
+  ["kurtka", "куртка", "jacket", "puxovik", "пуховик", "pufer", "puffer"],
+  ["plash", "плащ", "trench", "тренч", "raincoat"],
+  ["jilet", "жилет", "жилетка", "nimcha", "vest"],
+  ["pidjak", "пиджак", "жакет", "blazer", "блейзер"],
+  ["shim", "ishton", "брюки", "штаны", "trousers", "pants"],
+  ["jinsi", "jins", "джинсы", "jeans", "denim", "деним"],
+  ["losina", "лосины", "legginsi", "леггинсы", "leggings"],
+  ["shorti", "shortik", "шорты", "shorts"],
+  ["yubka", "юбка", "skirt"],
+  ["kostyum", "костюм", "suit", "dvoyka", "двойка", "troyka", "тройка"],
+  ["sport kostyumi", "спортивный костюм", "tracksuit"],
+  ["kombinezon", "комбинезон", "romper", "overall", "jumpsuit"],
+  ["bodi", "боди", "bodysuit", "onesie", "slip", "слип", "ползунки"],
+  ["pijama", "пижама", "pajamas", "pyjamas", "uy kiyimi", "домашняя одежда"],
+  ["xalat", "халат", "robe"],
+  ["ichki kiyim", "нижнее бельё", "белье", "underwear"],
+  ["paypoq", "носки", "socks", "kolgotka", "колготки", "tights"],
+  ["maktab formasi", "maktab", "школьная форма", "школа", "school uniform", "school", "forma"],
+  ["to'plam", "набор", "комплект", "komplekt", "set"],
+  // Aksessuar va poyabzal
+  ["sumka", "сумка", "сумочка", "bag", "handbag", "klatch", "клатч"],
+  ["ryukzak", "рюкзак", "backpack", "portfel", "портфель"],
+  ["sharf", "шарф", "scarf", "ro'mol", "платок", "палантин"],
+  ["shapka", "шапка", "hat", "qalpoq", "beanie", "bosh kiyim", "головной убор", "kepka", "кепка", "cap", "panama", "панама", "beret", "берет"],
+  ["qo'lqop", "перчатки", "gloves", "варежки", "mittens"],
+  ["kamar", "ремень", "belt", "poyas", "пояс"],
+  ["poyabzal", "oyoq kiyim", "обувь", "shoes", "footwear"],
+  ["krossovka", "кроссовки", "sneakers", "keda", "кеды"],
+  ["etik", "сапоги", "boots", "botinka", "ботинки"],
+  // Kimga
+  ["ayollar", "ayol", "xotin-qizlar", "женский", "женщина", "women", "woman", "ladies"],
+  ["qizlar", "qiz", "qizcha", "qizaloq", "девочка", "girl"],
+  ["o'g'il bolalar", "o'g'il bola", "o'g'il", "bolakay", "мальчик", "boy"],
+  ["chaqaloqlar", "chaqaloq", "go'dak", "малыш", "новорождённый", "новорожденный", "baby", "newborn"],
+  // Ranglar
+  ["qora", "чёрный", "черный", "black"],
+  ["oq", "белый", "white"],
+  ["qizil", "alvon", "красный", "red"],
+  ["to'q qizil", "bordo", "бордовый", "bordoviy", "burgundy", "vino rang"],
+  ["ko'k", "синий", "blue", "havorang", "голубой"],
+  ["yashil", "зелёный", "зеленый", "green"],
+  ["sariq", "жёлтый", "желтый", "yellow"],
+  ["pushti", "розовый", "pink"],
+  ["jigarrang", "коричневый", "brown"],
+  ["kulrang", "серый", "grey", "gray"],
+  ["bej", "бежевый", "beige", "sutrang", "молочный", "krem", "кремовый"],
+  ["binafsha", "siyohrang", "фиолетовый", "purple", "violet"],
+  // Mato
+  ["paxta", "хлопок", "хб", "cotton", "ko'ylaklik"],
+  ["jun", "шерсть", "шерстяной", "wool"],
+  ["atlas", "атлас", "сатин", "satin", "shoyi", "ipak", "шёлк", "шелк", "silk"],
+  ["baxmal", "бархат", "велюр", "velvet", "velyur"],
+  ["charm", "teri", "кожа", "кожаный", "leather", "ekokoja", "экокожа"],
+  ["zig'ir", "лён", "лен", "linen", "lyon"],
+  ["poliester", "полиэстер", "polyester", "sintetika", "синтетика"],
+  // Fasl va kun
+  ["qish", "qishki", "зима", "зимний", "winter"],
+  ["yoz", "yozgi", "лето", "летний", "summer"],
+  ["bahor", "bahorgi", "весна", "весенний", "spring"],
+  ["kuz", "kuzgi", "осень", "осенний", "autumn", "fall"],
+  ["issiq", "iliq", "тёплый", "теплый", "warm", "утеплённый"],
+  ["bayram", "bayramona", "праздник", "праздничный", "нарядный", "party", "festive"],
+  ["to'y", "свадьба", "вечерний", "wedding", "evening", "kechki"],
+  ["ish", "ishga", "ofis", "офис", "деловой", "office", "work"],
+  // Uzunligi, bichimi
+  ["uzun", "длинный", "long"],
+  ["kalta", "qisqa", "короткий", "short", "mini", "мини"],
+  ["keng", "bo'sh", "свободный", "широкий", "oversize", "оверсайз", "loose", "wide"],
+];
+
+/** Birinchi so'z yozilsa, keyingilari ham chiqadi, teskarisi emas: "bolalar" qizlarni ham topadi, "qizlar" esa faqat qizlarni */
+export const WIDER: [string[], string[]][] = [
+  [["bolalar", "bola", "farzand", "детский", "дети", "ребёнок", "ребенок", "kids", "children", "child"], ["qizlar", "o'g'il bolalar", "chaqaloqlar"]],
+  [["ustki kiyim", "верхняя одежда", "outerwear"], ["ustki kiyim", "palto", "kurtka", "plash", "jilet"]],
+  [["qish", "qishki", "зимний", "winter"], ["issiq", "palto"]],
+  [["yozgi", "yoz", "летний", "summer"], ["yengil"]],
+];

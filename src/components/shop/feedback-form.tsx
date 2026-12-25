@@ -2,9 +2,18 @@
 
 import { startTransition, useActionState, type ReactNode } from "react";
 import type { FormState } from "@/app/(shop)/actions";
+import { shrink } from "@/lib/shrink";
 import { formatPhone, normalizePhone } from "@/lib/format";
 import { useProfile } from "./store";
 import { useT } from "./i18n";
+
+/** Besh surat ham bitta so'rovga sig'adi */
+async function shrinkPhotos(form: FormData) {
+  const photos = form.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  form.delete("photos");
+  for (const photo of photos) form.append("photos", await shrink(photo, 0.8, 1400));
+  return form;
+}
 
 /** Xaridor yuboradigan qisqa forma. Yuborilgach o'rnida javob chiqadi */
 export function FeedbackForm({ action, button, children }: {
@@ -16,7 +25,7 @@ export function FeedbackForm({ action, button, children }: {
   return (
     <form
       className="feedback"
-      onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget); startTransition(() => run(data)); }}
+      onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget); startTransition(async () => { const ready = await shrinkPhotos(data); startTransition(() => run(ready)); }); }}
     >
       {children}
       {state?.error && <p className="error" role="alert">{state.error}</p>}

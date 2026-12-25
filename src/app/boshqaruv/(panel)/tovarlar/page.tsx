@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ProductList } from "@/components/admin/product-list";
 import { normalizeSearch, productCode } from "@/lib/format";
+import { productChecks } from "@/server/product-info";
 import { listProductsForAdmin } from "@/server/products";
 import { can } from "@/server/actor";
 import { requireRight } from "@/server/session";
@@ -8,7 +9,9 @@ import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Tovarlar") });
 
-type Product = Awaited<ReturnType<typeof listProductsForAdmin>>[number];
+type Product = Awaited<ReturnType<typeof listProductsForAdmin>>[number] & { percent: number };
+/** Shundan pasti "Ma'lumoti kam" bo'limiga tushadi */
+const ENOUGH = 80;
 const TABS: [string, string, (p: Product) => boolean][] = [
   ["", "Hammasi", () => true],
   ["saytda", "Saytda", (p) => p.status === "active"],
@@ -16,6 +19,7 @@ const TABS: [string, string, (p: Product) => boolean][] = [
   ["yashirin", "Yashirin", (p) => p.status === "hidden"],
   ["chegirma", "Chegirmada", (p) => p.salePrice !== null],
   ["tugagan", "Razmeri tugagan", (p) => p.soldOut > 0],
+  ["kam", "Ma'lumoti kam", (p) => p.percent < ENOUGH],
 ];
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ tur?: string; q?: string }> }) {
@@ -23,7 +27,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const edits = can(await requireRight("tovar_korish"), "tovar_ozgartirish");
   const { tur, q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 80) : "";
-  const all = await listProductsForAdmin();
+  const [rows, checks] = await Promise.all([listProductsForAdmin(), productChecks()]);
+  const all = rows.map((p) => ({ ...p, percent: checks.get(p.id)?.percent ?? 0 }));
   const [tab, , matches] = TABS.find((x) => x[0] === tur) ?? TABS[0]!;
   const words = normalizeSearch(query);
   const products = all.filter((p) => matches(p) && (!words || normalizeSearch(`${p.name} ${p.category} ${productCode(p.id)}`).includes(words)));

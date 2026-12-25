@@ -300,7 +300,7 @@ export async function createCategory(actor: Actor, raw: { name: string; parentId
       .insert(categories)
       .values({
         name: title, parentId: parent?.id ?? null, slug: `${parent ? `${parent.slug}-` : ""}${slugify(title) || "tur"}-${Date.now().toString(36)}`, sort: (last?.sort ?? 0) + 1,
-        ...(like && { returnPolicy: like.returnPolicy, returnDays: like.returnDays, tracksExpiry: like.tracksExpiry }),
+        ...(like && { returnPolicy: like.returnPolicy, returnDays: like.returnDays, tracksExpiry: like.tracksExpiry, measures: like.measures }),
       })
       .returning({ id: categories.id });
     const own = like ? await tx.select().from(categoryAttributes).where(eq(categoryAttributes.categoryId, like.id)) : [];

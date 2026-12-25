@@ -13,7 +13,7 @@ async function recordVisit(code: string, visitorId: string) {
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Tildan tashqari manzillar: /ru/boshqaruv kabi yozilsa, tilsiz manzilga o'tadi */
-const NO_LANGUAGE = /^\/(boshqaruv|telegram|og|icon|robots\.txt|sitemap\.xml|llms\.txt|namuna|rasm|belgi|ishlar|oflayn|sw\.js|ilova\.webmanifest)(\/|$)/;
+const NO_LANGUAGE = /^\/(boshqaruv|telegram|og|icon|robots\.txt|sitemap\.xml|llms\.txt|namuna|rasm|video|belgi|ishlar|oflayn|sw\.js|ilova\.webmanifest)(\/|$)/;
 
 /** /ru/katalog ichkarida /katalog bo'lib ochiladi, tili sarlavhada boradi. Brauzerdagi manzil o'zgarmaydi */
 function inLanguage(request: NextRequest) {

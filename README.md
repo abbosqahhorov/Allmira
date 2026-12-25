@@ -11,6 +11,7 @@ npm install
 cp .env.example .env      # bazaning manzilini yozing
 npm run db:migrate        # jadvallarni ochadi
 npm run db:seed           # namuna tovarlar (faqat bo'sh bazaga), xodimlar parolini ekranga chiqaradi
+npm run db:seed:details   # namuna mato, o'lcham va razmer maslahati
 npm run db:seed:extras    # namuna sharh, to'plam va hududlar
 npm run db:seed:sales     # oxirgi 8 kunlik namuna savdo
 npm run dev
@@ -91,6 +92,16 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - Tovar va bo'lim ostidagi savollar bazadagi hozirgi ma'lumotdan yig'iladi (`src/server/faq.ts`). Bilinmagan narsa haqida savol chiqmaydi: yuvish yozilmagan bo'lsa, "Qanday yuviladi?" ham yo'q.
 - `/kabinet/xabarlar`: oxirgi 30 kundagi buyurtma holati, sevimlilar narxi tushishi va tugagan razmerning qayta kelishi. Alohida jadval yo'q, tayyor tarixdan o'qiladi (`src/server/notices.ts`).
 - Texnik ishlar (`src/server/closed.ts`): egasi Sozlamalarda saytni yopadi, vaqti o'tsa sayt o'zi ochiladi.
+
+## Tovar ma'lumoti
+
+- O'lchamlar (`products.measures`) razmer bo'yicha, santimetrda; qaysi joyi so'ralishini kategoriya belgilaydi. Model bo'yi rang bo'yicha. Razmer maslahatini xodim yozadi, yozmasa sharhlardan chiqadi (kamida 3 ta, yarmidan ko'pi bir xil bo'lsa).
+- Video MP4 (H.264), 30 soniya va 24 MB gacha. Brauzer 3 MB lik bo'laklarda yuboradi, suratga olingan joy fayldan o'chiriladi.
+- Mato, fasl va o'lcham Excel faylda ham bo'lishi mumkin: ustun nomi xususiyat nomi bilan bir xil yoziladi.
+
+## Matnli qidiruv
+
+`src/lib/search.ts` xotiradagi ro'yxatdan qidiradi: lotin va kirill, imlo xatosi, qo'shimchalar, ruscha-inglizcha nomlar (`src/lib/synonyms.ts`), gapdagi yosh, jins, narx va fasl. Do'konning o'z so'zlari va topilmagan qidiruvlar: `/boshqaruv/qidiruv-sozlari`.
 
 ## Surat bo'yicha qidiruv
 

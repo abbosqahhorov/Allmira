@@ -11,6 +11,7 @@ import { getT } from "@/server/staff-i18n";
 export const generateMetadata = async () => ({ title: (await getT())("Murojaatlar") });
 
 const FIT = { small: "kichik keldi", true: "aynan mos", large: "katta keldi" };
+const marksOf = (r: { quality: number | null; comfort: number | null; likePhoto: number | null }) => ([["Sifati", r.quality], ["Qulayligi", r.comfort], ["Suratga mosligi", r.likePhoto]] as const).filter(([, n]) => n !== null);
 const REVIEW_STATUS = { pending: ["Yangi", "new"], published: ["Saytda", "active"], hidden: ["Yashirin", "cancelled"] } as const;
 const Phone = ({ value }: { value: string }) => <a className="link" href={`tel:${value}`}>{formatPhone(value)}</a>;
 const None = ({ children }: { children: string }) => <p className="panel muted">{children}</p>;
@@ -41,9 +42,10 @@ async function Reviews() {
     return (
       <section key={r.id} className="panel stack">
         <div className="page-head"><span><b>{r.customerName}</b> <Stars value={r.rating} /></span><span className={`status ${tone}`}>{status}</span></div>
-        <p>{r.text}</p>
+        {r.text && <p>{r.text}</p>}
+        {r.photos.length > 0 && <div className="review-shots">{r.photos.map((src) => <a key={src} href={src} target="_blank" rel="noreferrer"><Image src={src} alt={t("Xaridor yuborgan surat")} width={144} height={180} /></a>)}</div>}
         <p className="muted">
-          <Link className="link" href={`/tovar/${slug}`}>{product}</Link>{r.sizeLabel && `, ${r.sizeLabel}`}{r.fit && `, ${t.say(FIT[r.fit])}`}, {t.dateTime(r.createdAt)}{r.isSample && `, ${t("namuna sharh")}`}
+          <Link className="link" href={`/tovar/${slug}`}>{product}</Link>{r.sizeLabel && `, ${r.sizeLabel}`}{r.fit && `, ${t.say(FIT[r.fit])}`}{marksOf(r).map(([name, n]) => `, ${t.say(name).toLowerCase()} ${n}/5`)}{r.recommend !== null && `, ${r.recommend ? t("tavsiya qiladi") : t("tavsiya qilmaydi")}`}{r.childAge !== null && `, ${t("bolasi {n} yoshda", { n: r.childAge })}`}{r.height !== null && `, ${r.height} ${t("sm")}`}{r.weight !== null && `, ${r.weight} ${t("kg")}`}, {t.dateTime(r.createdAt)}{r.isSample && `, ${t("namuna sharh")}`}
         </p>
         <ActionForm action={decideReview.bind(null, r.id)}>
           <label className="field"><span>{t("Do'kon javobi (ixtiyoriy)")}</span><textarea name="reply" rows={2} maxLength={1000} defaultValue={r.reply ?? ""} /></label>

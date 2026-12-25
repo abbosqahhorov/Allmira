@@ -119,3 +119,23 @@ describe("shtrix-kod", () => {
     expect(barcodeBars("x".repeat(21))).toBeNull();
   });
 });
+
+it("mato, fasl va santimetrdagi o'lchamni ham oladi, xatosini aytadi", async () => {
+  const [palto] = await db.update(t.categories).set({ measures: ["uzunlik"] }).where(eq(t.categories.slug, "a-p")).returning();
+  const [season, made] = await db.insert(t.attributes).values([{ slug: "fasl", name: "Fasl" }, { slug: "tarkibi", name: "Tarkibi", type: "text" }]).returning();
+  const [winter] = await db.insert(t.attributeValues).values([{ attributeId: season!.id, value: "Qish" }]).returning();
+  await db.insert(t.categoryAttributes).values([{ categoryId: palto!.id, attributeId: season!.id, sort: 5 }, { categoryId: palto!.id, attributeId: made!.id, sort: 6 }]);
+  const head = ["Nomi", "Kategoriya", "Rang", "Razmer", "Narxi", "Fasl", "Tarkibi", "Uzunligi (sm)", "Izoh"];
+  const rows = await readProductFile(await fileOf([head, ["Jun palto", "Palto", "Ko'k", "S", 690000, "qish, Kuz", "70% jun", "108,5", "x"], ["Jun palto", "Palto", "Ko'k", "M", 690000, "", "", "uzun", ""]]));
+  expect(rows[0]!.extra).toEqual({ Fasl: "qish, Kuz", Tarkibi: "70% jun", "Uzunligi (sm)": "108,5" });
+  const check = await checkImport(f.owner, rows, false);
+  expect(check.problems.map((p) => p.field)).toEqual(["Fasl", "Uzunligi (sm)"]);
+  expect(check.newValues).toEqual([{ name: "Fasl", values: ["Kuz"] }]);
+  rows[1]!.extra = { "Uzunligi (sm)": "110" };
+  await importProducts(f.owner, { rows, acceptNew: true, storeId: null });
+  const [product] = await db.select().from(t.products).where(eq(t.products.name, "Jun palto")).orderBy(t.products.id);
+  const sizes = await db.select().from(t.attributeValues), idOf = (value: string) => String(sizes.find((x) => x.value === value)!.id);
+  expect(product!.measures).toEqual({ [idOf("S")]: { uzunlik: 108.5 }, [idOf("M")]: { uzunlik: 110 } });
+  const facts = await db.select().from(t.productAttributes).where(eq(t.productAttributes.productId, product!.id));
+  expect(facts.map((x) => x.valueId ?? x.valueText).sort()).toEqual([winter!.id, Number(idOf("Kuz")), "70% jun"].sort());
+});

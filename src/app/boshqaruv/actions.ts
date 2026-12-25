@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import QRCode from "qrcode";
 import { db } from "@/db";
 import { products, productMedia, productVariants, staff, stock, stores, suppliers } from "@/db/schema";
@@ -23,7 +23,8 @@ import { confirmSecond, finishSignIn, startSecond, stopSecond } from "@/server/s
 import { challengeToken, currentStaff, dropChallenge, dropSessionCookie, keepChallenge, openSession, requireRight, requireStaff, sessionToken } from "@/server/session";
 import { audit, checkPassword, setPassword, signIn, signOut } from "@/server/staff-auth";
 import { receiveStock, setOnHand } from "@/server/stock";
-import { saveImage } from "@/server/storage";
+import { isView } from "@/lib/product-details";
+import { hasWholeVideo, saveImage } from "@/server/storage";
 import { variantLabel, variantName } from "@/server/variants";
 import { amount, attempt, text, wholeNumber, type FormResult } from "./form-tools";
 
@@ -200,10 +201,11 @@ export async function uploadPhotos(productId: number, _: FormResult, form: FormD
     const files = form.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
     if (!files.length) throw new UserError("Surat tanlang");
     if (files.length > 10) throw new UserError("Bir martada 10 tagacha surat yuklang");
+    const view = text(form, "view");
     let sort = Math.max(-1, ...product.media.map((m) => m.sort)) + 1;
     for (const file of files) {
       const path = await saveImage(file);
-      await db.insert(productMedia).values({ productId, valueId: colorId, path, sort: sort++ });
+      await db.insert(productMedia).values({ productId, valueId: colorId, path, view: isView(view) ? view : null, sort: sort++ });
     }
     await audit(db, actor.id, "photos_added", "product", productId, { name: product.name, count: files.length });
     after(() => indexPhotos());
@@ -213,16 +215,36 @@ export async function uploadPhotos(productId: number, _: FormResult, form: FormD
   return result;
 }
 
+/** Bo'laklari /boshqaruv/video orqali yetib kelgan videoni tovarga biriktiradi. Har rangda bitta video turadi */
+export async function attachVideo(productId: number, colorId: number | null, name: string): Promise<FormResult> {
+  const actor = await requireRight("tovar_ozgartirish");
+  const result = await attempt(async () => {
+    const product = await getProductForAdmin(productId);
+    if (!product) throw new UserError("Tovar topilmadi");
+    if (product.colors.length ? !product.colors.some((c) => c.id === colorId) : colorId !== null) throw new UserError("Rangni tanlang");
+    if (!(await hasWholeVideo(name))) throw new UserError("Video yuklanmadi. Qayta urining");
+    await db.transaction(async (tx) => {
+      await tx.delete(productMedia).where(and(eq(productMedia.productId, productId), eq(productMedia.kind, "video"), colorId === null ? isNull(productMedia.valueId) : eq(productMedia.valueId, colorId)));
+      await tx.insert(productMedia).values({ productId, valueId: colorId, kind: "video", path: `/video/${name}`, sort: 1000 });
+      await audit(tx, actor.id, "video_added", "product", productId, { name: product.name });
+    });
+    return "Video yuklandi";
+  });
+  revalidatePath("/boshqaruv/tovarlar", "layout");
+  return result;
+}
+
 export async function removePhoto(productId: number, mediaId: number, _: FormResult): Promise<FormResult> {
   const actor = await requireRight("tovar_ozgartirish");
   const result = await attempt(async () => {
     const product = await getProductForAdmin(productId);
-    if (product?.status === "active" && product.media.filter((m) => m.kind === "photo").length <= 1) {
+    const removed = product?.media.find((m) => m.id === mediaId);
+    if (removed?.kind === "photo" && product?.status === "active" && product.media.filter((m) => m.kind === "photo").length <= 1) {
       throw new UserError("Saytdagi tovarda kamida bitta surat qolsin. Avval yangisini yuklang");
     }
     await db.delete(productMedia).where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)));
     await audit(db, actor.id, "photo_removed", "product", productId, { name: product?.name });
-    return "Surat olib tashlandi";
+    return removed?.kind === "video" ? "Video olib tashlandi" : "Surat olib tashlandi";
   });
   revalidatePath("/boshqaruv/tovarlar", "layout");
   return result;

@@ -12,6 +12,7 @@ import { MarkSeen, SeenRow } from "@/components/shop/seen";
 import { Rating } from "@/components/shop/stars";
 import { discount, spreadColors } from "@/lib/filters";
 import { breadcrumbs, productNode } from "@/lib/seo";
+import { fitAdvice, sizeKey } from "@/lib/product-details";
 import { addDays, productCode, tashkentDay } from "@/lib/format";
 import { getAllCards, getCategories, getCompanions, getProductDetails, getStores, inStock, type Card } from "@/server/catalog";
 import { productFaq } from "@/server/faq";
@@ -21,7 +22,7 @@ import { getProductReviews, getPublicQuestions } from "@/server/reviews";
 import { pageMeta } from "@/server/seo";
 import { Link } from "@/components/shop/i18n";
 import { priceText } from "@/lib/i18n/core";
-import { getT } from "@/server/i18n";
+import { getT, getTr, trLabel } from "@/server/i18n";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ rang?: string | string[] }> };
 
@@ -45,9 +46,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 const SHOWN_REVIEWS = 4;
+/** Hamma tovarda bir xil tartib: mato, keyin bichim, oxirida parvarish. Ro'yxatda yo'g'i o'rtada qoladi */
+const FACT_ORDER = [/^brend/, /mato/, /tarkib/, /astar/, /qalin/, /choz/, /fasl|mavsum/, /bichim/, /uzun/, /yeng/, /qayer/, /davlat/, /yuv|parvarish/];
+const factOrder = (slug: string) => { const at = FACT_ORDER.findIndex((x) => x.test(slug)); return at < 0 ? FACT_ORDER.length - 2.5 : at; };
 
 export default async function ProductPage(props: Props) {
-  const t = await getT();
+  const [t, tr] = await Promise.all([getT(), getTr()]);
   const { product, own, card, cards } = await find(props);
   const [zone, stores, categories, reviews, questions, companions] = await Promise.all([
     getMyZone(), getStores(), getCategories(), getProductReviews(product.id), getPublicQuestions(product.id), getCompanions([product.id]),
@@ -61,6 +65,12 @@ export default async function ProductPage(props: Props) {
     .sort((a, b) => closeness(b) - closeness(a))
     .slice(0, 10);
   const faq = await productFaq(t, { product, own, reviews, stores, exchangeDays });
+
+  const colorKey = String(card.color?.id ?? 0), model = product.models[colorKey];
+  // Bitta rangning videosi boshqasida ham ko'rinadi: harakatda matosi va bichimi bir xil
+  const video = product.videos[colorKey] ?? Object.values(product.videos)[0] ?? null;
+  const advice = fitAdvice(product.fit, reviews);
+  const sizes = card.variants.map((v) => ({ id: v.id, label: v.label, row: product.measures[sizeKey(v.values.map((x) => x.valueId))] ?? {} })).filter((s) => product.measured.some((m) => s.row[m.key] !== undefined));
 
   const trail: [string, string][] = [parent, product.category].flatMap((c) => (c ? [[c.name, `/katalog/${c.slug}`]] : []));
   return (
@@ -80,7 +90,8 @@ export default async function ProductPage(props: Props) {
         </nav>
         {/* key: rang almashganda tanlangan razmer va surat yangidan boshlanadi */}
         <div className="product" key={card.key}>
-          <Gallery name={product.name} cardKey={card.key} photos={card.photos} cutout={card.cutout} />
+          <Gallery name={product.name} cardKey={card.key} photos={card.photos} cutout={card.cutout} video={video}
+            caption={model && (model.size ? t("Modelning bo'yi {n} sm, {size} razmer kiygan", { n: model.height, size: trLabel(tr, model.size) }) : t("Modelning bo'yi {n} sm", { n: model.height }))} />
           <div className="buy">
             <h1>{product.name}</h1>
             <div className="buy-top">
@@ -106,7 +117,7 @@ export default async function ProductPage(props: Props) {
             )}
             <BuyBox
               price={<b className={card.onSale ? "sale" : undefined}>{t.som(card.price)}</b>} color={card.color?.name}
-              options={card.variants} stores={stores.map(({ id, name }) => ({ id, name }))}
+              options={card.variants} advice={advice} measures={product.measured.map((m) => ({ key: m.key, name: t(m.name) }))} rows={sizes} stores={stores.map(({ id, name }) => ({ id, name }))}
               after={exchangeDays > 0 && <li><Icon name="exchange" /><span><b>{t("{n} kun ichida almashtirasiz", { n: exchangeDays })}</b>{t("Razmeri to'g'ri kelmasa, istalgan do'konda")}</span></li>}
             >
               {zone && (
@@ -126,9 +137,23 @@ export default async function ProductPage(props: Props) {
         <div><h2>{t("Tovar haqida")}</h2><p>{product.description}</p></div>
         <dl className="facts">
           <div><dt>{t("Bo'lim")}</dt><dd>{parent ? `${parent.name}, ${product.category.name.toLowerCase()}` : product.category.name}</dd></div>
-          {product.facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}
+          {[...product.facts].sort((a, b) => factOrder(a.slug) - factOrder(b.slug)).map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}
         </dl>
       </section>
+      {sizes.length > 0 && (
+        <section className="wrap section" id="olchamlar">
+          <div className="section-head"><h2>{t("Kiyimning o'lchamlari")}</h2></div>
+          <div className="panel">
+            <div className="scroll-x">
+              <table className="size-table">
+                <thead><tr><th>{t("Razmer")}</th>{product.measured.map((m) => <th key={m.key}>{t(m.name)}</th>)}</tr></thead>
+                <tbody>{sizes.map((s) => <tr key={s.id}><th scope="row">{s.label || product.name}</th>{product.measured.map((m) => <td key={m.key}>{s.row[m.key]?.toLocaleString("ru-RU") ?? "–"}</td>)}</tr>)}</tbody>
+              </table>
+            </div>
+            <p className="muted">{t("Santimetrda. Kiyim tekis yoyib o'lchangan, 1 sm farq bo'lishi mumkin. O'zingizga yaxshi turadigan kiyimni ham shunday o'lchab, solishtiring.")}</p>
+          </div>
+        </section>
+      )}
       {companions.length > 0 && inStock(card) && (
         <section className="wrap section">
           <div className="section-head"><h2>{t("Birga olsangiz")}</h2></div>
@@ -139,7 +164,7 @@ export default async function ProductPage(props: Props) {
         <div className="section-head"><h2>{t("Sharhlar")}</h2></div>
         {reviews.length ? (
           <div className="reviews">
-            <ReviewSummary reviews={reviews} />
+            <ReviewSummary reviews={reviews} href={`/tovar/${product.slug}/sharhlar`} />
             <div className="review-list">
               <ReviewList reviews={reviews.slice(0, SHOWN_REVIEWS)} />
               {reviews.length > SHOWN_REVIEWS && <Link className="button soft" href={`/tovar/${product.slug}/sharhlar`}>{t("Barcha {n} ta sharh", { n: reviews.length })}</Link>}

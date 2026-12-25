@@ -1,9 +1,9 @@
 import type { PromoKind } from "@/db/schema";
 
-/** on: bonus yig'iladi va sarflanadi. percent: xariddan qaytadigani. share: xaridning ko'pi bilan shuncha foizi bonusdan. days: necha kundan keyin kuyadi */
-export type BonusRules = { on: boolean; percent: number; share: number; days: number };
+/** on: bonus yig'iladi va sarflanadi. percent: xariddan qaytadigani. share: xaridning ko'pi bilan shuncha foizi bonusdan. days: necha kundan keyin kuyadi. review: suratli sharhga beriladigani, 0 bo'lsa berilmaydi */
+export type BonusRules = { on: boolean; percent: number; share: number; days: number; review: number };
 /** Egasi hali o'zgartirmagan bo'lsa */
-export const BONUS_DEFAULT: BonusRules = { on: true, percent: 3, share: 30, days: 365 };
+export const BONUS_DEFAULT: BonusRules = { on: true, percent: 3, share: 30, days: 365, review: 0 };
 
 const STEP = 1000;
 /** Kasr so'mlar kuryerni ham, mijozni ham qiynamasin: bonus minglab sarflanadi, yuzlab yig'iladi */

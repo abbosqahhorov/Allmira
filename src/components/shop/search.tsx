@@ -61,10 +61,12 @@ export function Search() {
           {!query.trim() && (
             <>
               <b>{t("Tez qidirish")}</b>
-              <div className="pills">{COMMON.map((w) => <button key={w} type="button" onClick={() => go(t(w))}>{t(w)}</button>)}</div>
+              <div className="pills">{(found.tips.length >= 4 ? found.tips : COMMON.map((w) => t(w))).map((w) => <button key={w} type="button" onClick={() => go(w)}>{w}</button>)}</div>
               <Link className="link" href="/skaner" onClick={close}><Icon name="scan" /> {t("Do'kondagi yorliqni skanerlash")}</Link>
             </>
           )}
+          {query.trim() && found.tips.length > 0 && <div className="search-tips">{found.tips.map((w) => <button key={w} type="button" onClick={() => go(w)}><Icon name="search" />{w}</button>)}</div>}
+          {query.trim() && found.fixed && found.cards.length > 0 && <p className="muted">{t("“{fixed}” bo'yicha ko'rsatdik.", { fixed: found.fixed })}</p>}
           {found.categories.length > 0 && (
             <div className="pills">{found.categories.map((c) => <Link key={c.slug} href={`/katalog/${c.slug}`} onClick={close}>{t("{name} bo'limi", { name: c.name })}</Link>)}</div>
           )}

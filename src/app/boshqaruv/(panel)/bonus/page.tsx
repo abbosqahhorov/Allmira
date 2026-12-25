@@ -26,6 +26,7 @@ export default async function BonusPage() {
             <label className="field"><span>{t("Xariddan necha foiz bonus beriladi")}</span><input name="percent" inputMode="numeric" required defaultValue={rules.percent} /></label>
             <label className="field"><span>{t("Xaridning ko'pi bilan necha foizi bonusdan to'lanadi")}</span><input name="share" inputMode="numeric" required defaultValue={rules.share} /></label>
             <label className="field"><span>{t("Bonus necha kun yashaydi")}</span><input name="days" inputMode="numeric" required defaultValue={rules.days} /></label>
+            <label className="field"><span>{t("Suratli sharh uchun bonus (0 bo'lsa, berilmaydi)")}</span><input name="review" inputMode="numeric" defaultValue={rules.review} /></label>
             <button className="button">{t("Saqlash")}</button>
           </ActionForm>
           <p className="muted">{t("Hozirgi qoidada {sum}lik xariddan {earn} bonus beriladi. Shunday xaridda ko'pi bilan {spend} bonusdan to'lanadi.", { sum: t.som(EXAMPLE), earn: bonusFor({ ...rules, on: true }, EXAMPLE).toLocaleString("ru-RU"), spend: t.som(bonusLimit({ ...rules, on: true }, EXAMPLE, EXAMPLE)) })}</p>

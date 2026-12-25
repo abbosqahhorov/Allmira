@@ -12,7 +12,9 @@ import { useT } from "./i18n";
 type Props = { stores: { id: number; name: string }[]; lists: { category: string[]; color: string[]; size: string[] } };
 const SHOWN = 100;
 const OFFLINE = "Internet uzildi. Qayta urining";
-const title = (field: ImportField) => IMPORT_COLUMNS.find((c) => c.key === field)!.title;
+const column = (field: string) => IMPORT_COLUMNS.find((c) => c.key === field);
+const valueOf = (row: ImportRow, field: string) => (column(field) ? row[field as ImportField] : row.extra?.[field] ?? "");
+const withValue = (row: ImportRow, field: string, value: string): ImportRow => (column(field) ? { ...row, [field]: value } : { ...row, extra: { ...row.extra, [field]: value } });
 
 /** Fayl tekshiriladi, xatolar shu yerning o'zida tuzatiladi, keyin tayyorlari qoralamaga qo'shiladi */
 export function ImportForm({ stores, lists }: Props) {
@@ -79,7 +81,7 @@ export function ImportForm({ stores, lists }: Props) {
         <div className="halves">
           <section className="panel stack">
             <h2>{t("1. Namuna faylni oling")}</h2>
-            <p>{t("Ustunlari tayyor: nomi, kategoriya, rang, razmer, shtrix-kod, narx, soni va olingan narxi. Har qatorga bitta razmer yoziladi. Faylning ikkinchi varag'ida misol, uchinchisida kategoriya, rang va razmerlar ro'yxati bor.")}</p>
+            <p>{t("Ustunlari tayyor: nomi, kategoriya, rang, razmer, shtrix-kod, narx, soni va olingan narxi. Har qatorga bitta razmer yoziladi. Faylning ikkinchi varag'ida misol, uchinchisida kategoriya, rang va razmerlar ro'yxati bor. O'ng tomondagi mato, fasl va santimetrdagi o'lcham ustunlari ixtiyoriy.")}</p>
             <p><a className="button soft" href="/boshqaruv/eksport/namuna" download>{t("Namunani yuklab olish")}</a></p>
           </section>
           <section className="panel stack">
@@ -97,6 +99,8 @@ export function ImportForm({ stores, lists }: Props) {
     );
   }
 
+  /** "Uzunligi (sm)" kabi ustun nomi ham tarjima qilinadi */
+  const name = (field: string) => { const own = column(field)?.title ?? field; return own.endsWith(" (sm)") ? `${t.say(own.slice(0, -5))} (${t("sm")})` : t.say(own); };
   const badLines = new Set(check.problems.map((p) => p.line)).size;
   const byLine = new Map(rows.map((r) => [r.line, r]));
   return (
@@ -110,7 +114,7 @@ export function ImportForm({ stores, lists }: Props) {
 
       {check.newValues.length > 0 && (
         <section className="panel stack">
-          <h2>{t("Ro'yxatda yo'q rang va razmerlar")}</h2>
+          <h2>{t("Ro'yxatda yo'q rang, razmer va boshqa qiymatlar")}</h2>
           {check.newValues.map((n) => <p key={n.name}><b>{t.say(n.name)}:</b> {n.values.join(", ")}</p>)}
           <label className="check"><input type="checkbox" checked={acceptNew} disabled={pending} onChange={(e) => recheck(rows, e.target.checked)} />{t("To'g'ri yozilgan, saytga qo'shilsin")}</label>
         </section>
@@ -129,11 +133,11 @@ export function ImportForm({ stores, lists }: Props) {
                     <td data-label={t("Qator")}>{p.line}</td>
                     <td data-label={t("Tovar")}><b>{row.name || t("Nomsiz")}</b></td>
                     <td data-label={t("Nima xato")} className="minus">{p.message}</td>
-                    <td data-label={t.say(title(p.field))}>
+                    <td data-label={name(p.field)}>
                       <input
-                        value={row[p.field]} aria-label={`${t("{line}-qator", { line: p.line })}, ${t.say(title(p.field))}`}
+                        value={valueOf(row, p.field)} aria-label={`${t("{line}-qator", { line: p.line })}, ${name(p.field)}`}
                         list={p.field === "category" || p.field === "color" || p.field === "size" ? `import-${p.field}` : undefined}
-                        onChange={(e) => { setEdited(true); setRows(rows.map((r) => (r === row ? { ...r, [p.field]: e.target.value } : r))); }}
+                        onChange={(e) => { setEdited(true); setRows(rows.map((r) => (r === row ? withValue(r, p.field, e.target.value) : r))); }}
                       />
                     </td>
                   </tr>
