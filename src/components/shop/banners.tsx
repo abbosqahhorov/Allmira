@@ -6,7 +6,9 @@ import type { getBanners } from "@/server/content";
 import { Icon } from "../icon";
 import { Link, useT } from "./i18n";
 
-export function Banners({ items }: { items: Awaited<ReturnType<typeof getBanners>> }) {
+export type BannerItem = Pick<Awaited<ReturnType<typeof getBanners>>[number], "id" | "title" | "subtitle" | "buttonText" | "href" | "theme" | "images" | "place">;
+
+export function Banners({ items }: { items: BannerItem[] }) {
   const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);

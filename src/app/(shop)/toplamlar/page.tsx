@@ -23,6 +23,8 @@ export default async function CollectionsPage() {
             {c.image && <Image src={c.image} alt="" width={339} height={600} />}
           </Link>
         ))}
+        <Link href="/ona-bola"><span><b>{t("Ona-bola to'plamlari")}</b>{t("Ona va bola uchun bir xil uslubda")}</span></Link>
+        <Link href="/sovgalar"><span><b>{t("Sovg'alar")}</b>{t("Narxi bo'yicha sovg'a tanlang")}</span></Link>
       </div>
     </InfoPage>
   );

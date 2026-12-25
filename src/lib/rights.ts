@@ -55,7 +55,7 @@ export function rightChanges(role: StaffRole, chosen: Iterable<string>): RightCh
 export const PAGE_RIGHT: Record<string, Right | "egasi"> = {
   "/yetkazish": "buyurtma_kuryer", "/kassa": "kassa", "/almashtirish": "almashtirish", "/tovarlar": "tovar_korish", "/kirim": "kirim", "/qoldiq": "qoldiq", "/kochirish": "qoldiq",
   "/sanoq": "qoldiq", "/kategoriyalar": "tovar_ozgartirish", "/mijozlar": "mijozlar", "/murojaatlar": "murojaatlar", "/toplamlar": "sayt", "/chegirmalar": "narx", "/promo": "promo",
-  "/reklama": "reklama", "/hisobot": "hisobot", "/tashriflar": "reklama", "/korinish": "sayt", "/matnlar": "sayt", "/tarjimalar": "sayt", "/bannerlar": "sayt", "/obrazlar": "sayt", "/topilish": "sayt", "/qidiruv-sozlari": "sayt",
+  "/reklama": "reklama", "/hisobot": "hisobot", "/tashriflar": "reklama", "/bosh-sahifa": "sayt", "/korinish": "sayt", "/matnlar": "sayt", "/tarjimalar": "sayt", "/bannerlar": "sayt", "/obrazlar": "sayt", "/ona-bola": "sayt", "/topilish": "sayt", "/qidiruv-sozlari": "sayt",
   "/dokonlar": "dokonlar", "/hududlar": "dokonlar", "/xodimlar": "egasi", "/tarix": "egasi", "/zaxira": "egasi", "/sozlamalar": "egasi", "/bonus": "egasi",
 };
 export function canOpen(who: { role: StaffRole; rights?: RightChanges | null }, page: string) {

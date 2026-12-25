@@ -10,7 +10,7 @@ import { need, type Actor } from "@/server/actor";
 import { alertLowStock, alertNewOrder } from "@/server/alerts";
 import { acceptCash } from "@/server/cash";
 import {
-  changeCollectionProduct, createAd, createCategory, removeDiscount, reprice, saveBanner, saveCategory, saveCollection, saveZone, toggleBanner, updateAd,
+  changeCollectionProduct, createAd, createCategory, removeDiscount, reprice, saveBanner, saveCategory, moveCollection, saveCollection, saveZone, toggleBanner, updateAd,
 } from "@/server/marketing";
 import { tellOrder } from "@/server/customer-news";
 import { placeOrder, quoteCart, type checkoutSchema } from "@/server/orders";
@@ -164,7 +164,7 @@ export async function editBanner(id: number | null, _: FormResult, form: FormDat
     for (const photo of photos) images.push(await saveImage(photo));
     await saveBanner(actor, id, {
       title: text(form, "title"), subtitle: text(form, "subtitle"), buttonText: text(form, "buttonText"), href: text(form, "href"),
-      theme: text(form, "theme") as "violet", sort: amount(form, "sort"), until: text(form, "until"),
+      theme: text(form, "theme") as "violet", sort: amount(form, "sort"), from: text(form, "from"), until: text(form, "until"), place: text(form, "place") as "hamma",
     }, images);
     return "Saqlandi, saytda yangilandi";
   });
@@ -176,12 +176,23 @@ export async function editCollection(id: number | null, _: FormResult, form: For
     need(actor, "sayt");
     const [photo] = files(form, "image");
     saved = await saveCollection(actor, id, {
-      name: text(form, "name"), subtitle: text(form, "subtitle"), isActive: !id || form.get("isActive") === "on",
+      name: text(form, "name"), subtitle: text(form, "subtitle"), isActive: !id || form.get("isActive") === "on", from: text(form, "from"), until: text(form, "until"),
+      rule: {
+        values: form.getAll("ruleValue").map(Number), categories: form.getAll("ruleCategory").map(Number), maxPrice: optional(form, "rulePrice"),
+        sale: form.get("ruleSale") === "on", fresh: form.get("ruleFresh") === "on",
+      },
     }, photo ? await saveImage(photo) : null);
     return "Saqlandi";
   });
   if (!id && result?.ok) redirect(`/boshqaruv/toplamlar/${saved}`);
   return result;
+}
+
+export async function orderCollection(id: number, _: FormResult, form: FormData) {
+  return run(async (actor) => {
+    await moveCollection(actor, id, form.get("step") === "-1" ? -1 : 1);
+    return "Saqlandi";
+  });
 }
 
 export async function collectionProduct(id: number, _: FormResult, form: FormData) {

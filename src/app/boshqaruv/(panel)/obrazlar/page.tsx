@@ -15,7 +15,7 @@ export default async function LooksPage() {
   return (
     <>
       <h1>{t("Obrazlar")}</h1>
-      <p className="muted">{t("Bitta suratdagi hamma kiyimni xaridor birdan savatga soladi. Bosh sahifada bitta obraz turadi.")}</p>
+      <p className="muted">{t("Bitta suratdagi hamma kiyimni xaridor birdan savatga soladi. Bosh sahifada bitta obraz turadi, bir nechtasi yoqilsa, har kuni almashadi.")}</p>
       <div className="columns main-first">
         <div className="tile-grid">
           {rows.map((l) => (

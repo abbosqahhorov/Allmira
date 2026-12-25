@@ -5,6 +5,7 @@ import { getCategories, getCollections } from "@/server/catalog";
 import { BANNER_THEMES, lastDay, listBanners } from "@/server/marketing";
 import { requireRight } from "@/server/session";
 import { tashkentDay } from "@/lib/format";
+import { PLACES } from "@/lib/home";
 import { editBanner } from "../../manage-actions";
 import { getT } from "@/server/staff-i18n";
 
@@ -25,7 +26,11 @@ async function Fields({ banner, targets, nextSort }: { banner?: Banner; targets:
         <label className="field"><span>{t("Rangi")}</span><select name="theme" defaultValue={banner?.theme ?? "violet"}>{Object.entries(BANNER_THEMES).map(([v, name]) => <option key={v} value={v}>{t.say(name)}</option>)}</select></label>
         <label className="field"><span>{t("Nechanchi o'rinda")}</span><input name="sort" inputMode="numeric" required defaultValue={banner?.sort ?? nextSort} /></label>
       </div>
-      <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><input name="until" type="date" defaultValue={banner?.endsAt ? lastDay(banner.endsAt) : ""} /></label>
+      <div className="three">
+        <label className="field"><span>{t("Qayerda")}</span><select name="place" defaultValue={banner?.place ?? "hamma"}>{Object.entries(PLACES).map(([id, name]) => <option key={id} value={id}>{t.say(name)}</option>)}</select></label>
+        <label className="field"><span>{t("Qaysi kundan (ixtiyoriy)")}</span><input name="from" type="date" defaultValue={banner?.startsAt ? tashkentDay(banner.startsAt) : ""} /></label>
+        <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><input name="until" type="date" defaultValue={banner?.endsAt ? lastDay(banner.endsAt) : ""} /></label>
+      </div>
       <label className="field"><span>{banner ? t("Yangi suratlar (tanlansa, eskilari o'rniga)") : t("Suratlar, 3 tagacha")}</span><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required={!banner} className="file" /></label>
     </>
   );
@@ -36,7 +41,7 @@ export default async function BannersPage() {
   await requireRight("sayt");
   const [banners, categories, collections] = await Promise.all([listBanners(), getCategories(), getCollections()]);
   const targets: [string, string][] = [
-    ["/chegirmalar", t("Chegirmalar")], ["/katalog", t("Butun katalog")], ["/toplamlar", t("Hamma to'plamlar")], ["/dokonlar", t("Do'konlar")],
+    ["/chegirmalar", t("Chegirmalar")], ["/katalog", t("Butun katalog")], ["/yangi", t("Yangi kelganlar")], ["/sovgalar", t("Sovg'alar")], ["/ona-bola", t("Ona-bola to'plamlari")], ["/toplamlar", t("Hamma to'plamlar")], ["/dokonlar", t("Do'konlar")],
     ...collections.map((c): [string, string] => [`/toplam/${c.slug}`, t("To'plam: {name}", { name: c.name })]),
     ...categories.filter((c) => !c.parentId).map((c): [string, string] => [`/katalog/${c.slug}`, t("Bo'lim: {name}", { name: c.name })]),
   ];
@@ -47,7 +52,7 @@ export default async function BannersPage() {
       <div className="columns main-first">
         <div className="stack">
           {banners.map((b) => {
-            const ended = b.endsAt && b.endsAt <= now;
+            const ended = b.endsAt && b.endsAt <= now, early = b.startsAt && b.startsAt > now;
             return (
               <section key={b.id} className="panel stack">
                 <div className={`banner-preview ${b.theme}`}>
@@ -55,14 +60,14 @@ export default async function BannersPage() {
                   <div className="banner-shots">{b.images.map((src) => <Image key={src} src={src} alt="" width={170} height={300} />)}</div>
                 </div>
                 <div className="page-head">
-                  <span><span className={`status ${b.isActive && !ended ? "active" : "hidden"}`}>{ended ? t("Muddati tugagan") : b.isActive ? t("Saytda") : t("Yashirin")}</span> <span className="muted">{t("{sort}-o'rin", { sort: b.sort })}{b.endsAt && !ended && `, ${t("{day}gacha", { day: t.day(tashkentDay(new Date(b.endsAt.getTime() - 1000))) })}`}</span></span>
+                  <span><span className={`status ${b.isActive && !ended && !early ? "active" : "hidden"}`}>{ended ? t("Muddati tugagan") : !b.isActive ? t("Yashirin") : early ? t("{day}dan chiqadi", { day: t.day(tashkentDay(b.startsAt!)) }) : t("Saytda")}</span> <span className="muted">{t("{sort}-o'rin", { sort: b.sort })}{b.place !== "hamma" && `, ${t.say(PLACES[b.place])}`}{b.endsAt && !ended && `, ${t("{day}gacha", { day: t.day(tashkentDay(new Date(b.endsAt.getTime() - 1000))) })}`}</span></span>
                   <ActionForm action={editBanner.bind(null, b.id)}><button className="link" name="action" value={b.isActive ? "hide" : "show"}>{b.isActive ? t("Yashirish") : t("Saytga chiqarish")}</button></ActionForm>
                 </div>
                 <details><summary className="link">{t("Tahrirlash")}</summary><ActionForm action={editBanner.bind(null, b.id)}><Fields banner={b} targets={targets} nextSort={b.sort} /><button className="button">{t("Saqlash")}</button></ActionForm></details>
               </section>
             );
           })}
-          {!banners.length && <div className="empty"><b>{t("Hali banner yo'q")}</b></div>}
+          {!banners.length && <div className="empty"><b>{t("Hali banner yo'q")}</b>{t("Hozir o'zi yig'ilgan banner chiqyapti")}</div>}
         </div>
         <section className="panel">
           <h2>{t("Banner qo'shish")}</h2>

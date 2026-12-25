@@ -11,7 +11,7 @@ export const ACTION: Record<string, string> = {
   telegram_connected: "Telegram botni uladi", telegram_disconnected: "Telegram botni uzdi", telegram_shop_on: "Do'konni Telegram ichida yoqdi", telegram_shop_off: "Do'konni Telegram ichida o'chirdi", telegram_group_set: "Telegram guruhini tanladi",
   look_changed: "Sayt ko'rinishini o'zgartirdi", prices_changed: "Asosiy narxni o'zgartirdi", variants_added: "Yangi rang yoki razmer qo'shdi", variant_shown: "Variantni qayta chiqardi", variant_hidden: "Variantni yashirdi",
   attribute_saved: "Xususiyatlar ro'yxatini o'zgartirdi", attribute_value_deleted: "Ro'yxatdan qiymat o'chirdi", brand_saved: "Brendni saqladi", brand_deleted: "Brendni o'chirdi",
-  supplier_saved: "Yetkazib beruvchini saqladi", look_saved: "Obrazni saqladi", look_deleted: "Obrazni o'chirdi", backup_made: "Zaxira nusxa oldi", backup_downloaded: "Zaxira nusxani yuklab oldi", site_closed: "Saytni texnik ishlar uchun yopdi", site_opened: "Saytni ochdi", late_saved: "Kechikish chegarasini o'zgartirdi", page_saved: "Sayt matnini o'zgartirdi", page_reset: "Sayt matnini asl holiga qaytardi",
+  supplier_saved: "Yetkazib beruvchini saqladi", family_saved: "Ona-bola to'plamini saqladi", family_deleted: "Ona-bola to'plamini o'chirdi", look_saved: "Obrazni saqladi", look_deleted: "Obrazni o'chirdi", backup_made: "Zaxira nusxa oldi", backup_downloaded: "Zaxira nusxani yuklab oldi", site_closed: "Saytni texnik ishlar uchun yopdi", site_opened: "Saytni ochdi", late_saved: "Kechikish chegarasini o'zgartirdi", page_saved: "Sayt matnini o'zgartirdi", page_reset: "Sayt matnini asl holiga qaytardi",
   zone_saved: "Yetkazish hududini saqladi", category_saved: "Kategoriyani saqladi", translations_saved: "Tarjimalarni saqladi", search_codes_saved: "Google va Yandex kodlarini saqladi", category_created: "Kategoriya qo'shdi",
   sign_in_failed: "Kira olmadi", sign_out: "Chiqdi", session_closed: "Qurilmani chiqardi", customer_note_saved: "Mijozga izoh yozdi", ad_saved: "Reklama havolasini o'zgartirdi",
   transfer_sent: "Boshqa do'konga jo'natdi", transfer_received: "Ko'chirilgan tovarni qabul qildi", count_started: "Sanoq boshladi", count_submitted: "Sanoqni tasdiqlashga yubordi",
@@ -20,7 +20,7 @@ export const ACTION: Record<string, string> = {
 };
 export const ENTITY = {
   order: "Buyurtma", product: "Tovar", variant: "Qoldiq", receipt: "Kirim", transfer: "Ko'chirish", stock_count: "Sanoq", exchange: "Almashtirish", discount: "Narx va chegirma", category: "Kategoriya",
-  staff: "Xodim", customer: "Mijoz", banner: "Banner", collection: "To'plam", look: "Obraz", settings: "Sozlamalar", translations: "Tarjimalar", stores: "Do'kon", zone: "Hudud", ad: "Reklama", promo: "Promo-kod",
+  staff: "Xodim", customer: "Mijoz", banner: "Banner", collection: "To'plam", look: "Obraz", family: "Ona-bola to'plami", settings: "Sozlamalar", translations: "Tarjimalar", stores: "Do'kon", zone: "Hudud", ad: "Reklama", promo: "Promo-kod",
 };
 /** Buyurtma holatini shu ishga o'tkazgan xodim nima qilgani */
 export const ORDER_ACTION: Record<string, string> = {

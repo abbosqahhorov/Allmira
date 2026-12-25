@@ -41,7 +41,6 @@ export async function showLook(actor: Actor, id: number, show: boolean) {
     const [look] = await tx.select().from(looks).where(eq(looks.id, id)).for("update");
     if (!look) throw new UserError("Obraz topilmadi");
     if (show && !look.points.length) throw new UserError("Avval suratda kamida bitta tovarni belgilang");
-    if (show) await tx.update(looks).set({ isActive: false }).where(ne(looks.id, id));
     await tx.update(looks).set({ isActive: show }).where(eq(looks.id, id));
     await audit(tx, actor.id, "look_saved", "look", id, { name: look.title, ...withChanges(changed(look, { isActive: show }, { isActive: "Saytda" })) });
   });

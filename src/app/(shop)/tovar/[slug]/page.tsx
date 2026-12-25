@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { CardRail } from "@/components/shop/card";
+import { FamilyCard } from "@/components/shop/family";
 import { Answers } from "@/components/shop/faq-list";
 import { JsonLd } from "@/components/shop/json-ld";
 import { Price } from "@/components/shop/price";
@@ -15,6 +16,7 @@ import { breadcrumbs, productNode } from "@/lib/seo";
 import { fitAdvice, sizeKey } from "@/lib/product-details";
 import { addDays, productCode, tashkentDay } from "@/lib/format";
 import { getAllCards, getCategories, getCompanions, getProductDetails, getStores, inStock, type Card } from "@/server/catalog";
+import { getFamilySets } from "@/server/family";
 import { productFaq } from "@/server/faq";
 import { deliveryPrice } from "@/server/orders";
 import { getMyZone } from "@/server/prefs";
@@ -53,9 +55,10 @@ const factOrder = (slug: string) => { const at = FACT_ORDER.findIndex((x) => x.t
 export default async function ProductPage(props: Props) {
   const [t, tr] = await Promise.all([getT(), getTr()]);
   const { product, own, card, cards } = await find(props);
-  const [zone, stores, categories, reviews, questions, companions] = await Promise.all([
-    getMyZone(), getStores(), getCategories(), getProductReviews(product.id), getPublicQuestions(product.id), getCompanions([product.id]),
+  const [zone, stores, categories, reviews, questions, companions, families] = await Promise.all([
+    getMyZone(), getStores(), getCategories(), getProductReviews(product.id), getPublicQuestions(product.id), getCompanions([product.id]), getFamilySets(),
   ]);
+  const family = families.find((s) => s.cards.some((c) => c.productId === product.id));
   const parent = categories.find((c) => c.id === product.category.parentId);
   const today = tashkentDay();
   const exchangeDays = product.category.returnPolicy === "defect_only" ? 0 : product.category.returnDays;
@@ -152,6 +155,12 @@ export default async function ProductPage(props: Props) {
             </div>
             <p className="muted">{t("Santimetrda. Kiyim tekis yoyib o'lchangan, 1 sm farq bo'lishi mumkin. O'zingizga yaxshi turadigan kiyimni ham shunday o'lchab, solishtiring.")}</p>
           </div>
+        </section>
+      )}
+      {family && (
+        <section className="wrap section">
+          <div className="section-head"><h2>{t("Ona va bola uchun birga")}</h2><Link className="link" href="/ona-bola">{t("Hammasi")} <Icon name="right" /></Link></div>
+          <FamilyCard set={family} />
         </section>
       )}
       {companions.length > 0 && inStock(card) && (

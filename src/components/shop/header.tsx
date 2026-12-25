@@ -22,7 +22,7 @@ export function Header({ categories, collections, zone, logo }: MenuProps & { zo
   const nav = [
     ...categories.filter((c) => c.parentId === null).map((c) => [`/katalog/${c.slug}`, c.name] as const),
     ...collections.slice(0, 3).map((c) => [`/toplam/${c.slug}`, c.name] as const),
-    ["/chegirmalar", t("Chegirmalar")] as const,
+    ["/sovgalar", t("Sovg'alar")] as const, ["/chegirmalar", t("Chegirmalar")] as const,
   ];
   return (
     <header className="header">
@@ -110,6 +110,8 @@ function CatalogMenu({ categories, collections, className, icon }: MenuProps & {
               <div>
                 <b>{t("To'plamlar")}</b>
                 {collections.map((c) => <Link key={c.slug} href={`/toplam/${c.slug}`} onClick={close}>{c.name}</Link>)}
+                <Link href="/ona-bola" onClick={close}>{t("Ona-bola to'plamlari")}</Link>
+                <Link href="/sovgalar" onClick={close}>{t("Sovg'alar")}</Link>
                 <Link href="/toplamlar" onClick={close}>{t("Hamma to'plamlar")}</Link>
               </div>
             )}

@@ -8,7 +8,8 @@ import { STAFF } from "@/lib/i18n/staff";
 import { STAFF_MESSAGES } from "@/lib/i18n/staff-messages";
 import { STAFF_UI, STAFF_UI_SHARED } from "@/lib/i18n/staff-ui";
 import { IMPORT_COLUMNS } from "@/lib/import";
-import { HOME_SECTIONS } from "@/lib/page-texts";
+import { PLACES } from "@/lib/home";
+import { HOME_EXTRAS, HOME_SECTIONS } from "@/lib/page-texts";
 import { CORNERS, PALETTES } from "@/lib/theme";
 import { SHOP_WORDS } from "./i18n";
 import { currentStaff } from "./session";
@@ -32,7 +33,7 @@ export const staffTFor = translator;
 
 /** Brauzerga faqat undagi oynalarga kerak yozuvlar boradi */
 const CLIENT_KEYS = [
-  ...Object.keys(STAFF_UI), ...STAFF_UI_SHARED, ...Object.values(STAFF_ROLE), ...Object.values(EXCHANGE_REASONS), ...Object.values(HOME_SECTIONS).map((s) => s.name),
+  ...Object.keys(STAFF_UI), ...STAFF_UI_SHARED, ...Object.values(STAFF_ROLE), ...Object.values(EXCHANGE_REASONS), ...Object.values(HOME_SECTIONS).flatMap((s) => [s.name, ...("auto" in s ? [s.auto] : [])]), ...Object.values(HOME_EXTRAS), ...Object.values(PLACES),
   ...PALETTES.map((p) => p.name), ...Object.values(CORNERS).map((c) => c.name), ...IMPORT_COLUMNS.map((c) => c.title), "Bajarilmadi. Sahifani yangilab, qayta urining",
 ];
 export const staffClientWords = (lang: Lang): Record<string, string> =>

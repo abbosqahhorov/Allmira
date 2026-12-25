@@ -1,3 +1,4 @@
+import { isPlaceOnSite, type Place } from "./home";
 /** Saytdagi matnlar. Egasi "Sayt matnlari"da o'zgartirmaguncha shu yerdagilar chiqadi */
 export type TextPart = { group?: string; title: string; text: string };
 export type PageText = { parts: TextPart[]; approved: boolean };
@@ -155,32 +156,51 @@ export type PageTextId = keyof typeof PAGE_TEXTS;
 export const pageDefinition = (id: PageTextId): Definition => PAGE_TEXTS[id];
 export const isPageText = (id: string): id is PageTextId => Object.hasOwn(PAGE_TEXTS, id);
 
-/** Bosh sahifa qismlari. Sarlavhasi bor qismning yozuvini ham o'zgartirsa bo'ladi */
+/** Bosh sahifa qismlari. Sarlavhasi bor qismning yozuvini ham o'zgartirsa bo'ladi. auto: nimasi o'zi yangilanadi */
 export const HOME_SECTIONS = {
-  hero: { name: "Banner, katalog va kun tovari" },
+  hero: { name: "Banner, katalog va kun tovari", auto: "Banner qo'yilmagan bo'lsa, chegirma va yangi tovarlardan o'zi yig'iladi. Kun tovari har kuni almashadi." },
   perks: { name: "Afzalliklar qatori" },
-  tiles: { name: "Bo'limlar suratlari" },
-  sale: { name: "Chegirmadagi tovarlar", title: "Bugungi narx" },
-  promos: { name: "To'plamlar" },
-  tabs: { name: "Yangi va ko'p sotilgan tovarlar" },
-  ages: { name: "Bola yoshi bo'yicha", title: "Bolangiz necha yoshda?", subtitle: "Yoshini bosing, faqat o'sha razmerdagi kiyimlar chiqadi" },
-  look: { name: "Tayyor obraz" },
-  reviews: { name: "Xaridorlar sharhi", title: "Xaridorlar nima deydi", subtitle: "Sharhni faqat tovarni olgan mijoz yozadi" },
-  seen: { name: "Ko'rilgan tovarlar" },
+  tiles: { name: "Bo'limlar suratlari", auto: "Bo'lim va to'plamlar o'zi chiqadi." },
+  sale: { name: "Chegirmadagi tovarlar", title: "Bugungi narx", auto: "Chegirmasi kattasi birinchi. Chegirma tugasa, tovar o'zi olinadi." },
+  promos: { name: "To'plamlar", auto: "Birinchi uchta to'plam. Muddati tugagani o'zi olinadi." },
+  tabs: { name: "Yangi va ko'p sotilgan tovarlar", auto: "Yangi kelgan va oxirgi 90 kunda ko'p sotilganlar." },
+  ages: { name: "Bola yoshi bo'yicha", title: "Bolangiz necha yoshda?", subtitle: "Yoshini bosing, faqat o'sha razmerdagi kiyimlar chiqadi", auto: "Razmeri bor bolalar kiyimlari." },
+  look: { name: "Tayyor obraz", auto: "Bir nechta obraz yoqilgan bo'lsa, har kuni almashadi." },
+  family: { name: "Ona-bola to'plamlari", title: "Ona va bola uchun", subtitle: "Bir xil uslubdagi kiyimlar, har birining razmeri alohida tanlanadi", auto: "Yoqilgan to'plamlar har kuni almashib turadi. Tovari tugagani chiqmaydi." },
+  reviews: { name: "Xaridorlar sharhi", title: "Xaridorlar nima deydi", subtitle: "Sharhni faqat tovarni olgan mijoz yozadi", auto: "Eng yaxshi yangi sharhlar." },
+  seen: { name: "Ko'rilgan tovarlar", auto: "Har xaridorga o'zi ko'rgan tovarlar." },
   stores: { name: "Do'konlar", title: "Do'konlarimiz", subtitle: "Saytda tanlang, do'konda kiyib ko'ring" },
-} satisfies Record<string, { name: string; title?: string; subtitle?: string }>;
+} satisfies Record<string, { name: string; title?: string; subtitle?: string; auto?: string }>;
 export type HomeSectionId = keyof typeof HOME_SECTIONS;
-export type HomeSection = { id: HomeSectionId; show: boolean; title: string; subtitle: string };
+/** Xodim o'zi qo'shadigan qismlar: istalgancha bo'lishi mumkin */
+export const HOME_EXTRAS = { qator: "Tovarlar qatori", elon: "E'lon" } as const;
+export type HomeExtra = keyof typeof HOME_EXTRAS;
+export type HomeSection = {
+  id: string; kind: HomeSectionId | HomeExtra; show: boolean; title: string; subtitle: string;
+  place: Place;
+  /** Toshkent kuni, bo'sh bo'lsa cheklanmagan. until kuni ham kiradi */
+  from: string; until: string;
+  /** Qatorda: qaysi tovarlar. Bannerli qismda: qo'lda tanlangan kun tovari */
+  source: string;
+  href: string;
+};
 
-export const sectionDefinition = (id: HomeSectionId): { name: string; title?: string; subtitle?: string } => HOME_SECTIONS[id];
+export const sectionDefinition = (kind: HomeSection["kind"]): { name: string; title?: string; subtitle?: string; auto?: string } => (kind in HOME_SECTIONS ? HOME_SECTIONS[kind as HomeSectionId] : { name: HOME_EXTRAS[kind as HomeExtra], title: "", subtitle: "" });
+const isExtra = (kind: unknown): kind is HomeExtra => typeof kind === "string" && Object.hasOwn(HOME_EXTRAS, kind);
 
 /** Saqlangan tartib. Dasturga keyin qo'shilgan qism ham yo'qolmaydi, oxirida chiqadi */
 export function cleanSections(raw: unknown): HomeSection[] {
   const saved = Array.isArray(raw) ? (raw as Partial<HomeSection>[]) : [];
-  const known = saved.filter((s, i) => typeof s?.id === "string" && Object.hasOwn(HOME_SECTIONS, s.id) && saved.findIndex((x) => x?.id === s.id) === i);
+  const known = saved.filter((s, i) => typeof s?.id === "string" && (Object.hasOwn(HOME_SECTIONS, s.id) || isExtra(s.kind)) && saved.findIndex((x) => x?.id === s.id) === i);
   const rest = (Object.keys(HOME_SECTIONS) as HomeSectionId[]).filter((id) => !known.some((s) => s.id === id));
   return [...known, ...rest.map((id) => ({ id }) as Partial<HomeSection>)].map((s) => {
-    const own = sectionDefinition(s.id!);
-    return { id: s.id!, show: s.show !== false, title: s.title || (own.title ?? ""), subtitle: s.subtitle ?? own.subtitle ?? "" };
+    const kind = isExtra(s.kind) ? s.kind : (s.id as HomeSectionId), own = sectionDefinition(kind);
+    return {
+      id: s.id!, kind, show: s.show !== false, title: s.title || (own.title ?? ""), subtitle: s.subtitle ?? own.subtitle ?? "",
+      place: isPlaceOnSite(s.place) ? s.place : "hamma", from: s.from ?? "", until: s.until ?? "", source: s.source ?? "", href: s.href ?? "",
+    };
   });
 }
+
+/** Bugun chiqadimi: "keyin" hali boshlanmagan, "tugagan" muddati o'tgan */
+export const sectionState = (s: { from: string; until: string }, today: string) => (s.until && s.until < today ? "tugagan" : s.from && s.from > today ? "keyin" : "hozir");

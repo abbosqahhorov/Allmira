@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { activeCount, applyFilters, buildFacets, parseFilters, type SearchParams } from "@/lib/filters";
+import { openToday } from "@/lib/opening";
 import { faqPage } from "@/lib/seo";
 import { pageHref, pageNumbers, readPage } from "@/lib/pager";
 import { mySizes } from "@/lib/prefs";
@@ -8,7 +9,7 @@ import { listingFaq } from "@/server/faq";
 import { getPrefs } from "@/server/prefs";
 import { Icon } from "../icon";
 import { CardGrid, CardRail } from "./card";
-import { ActiveFilters, ClearFilters, FilterButton, FilterPanel, SortSelect } from "./filters";
+import { ActiveFilters, ClearFilters, FilterButton, FilterPanel, PickupSelect, SortSelect } from "./filters";
 import { Answers } from "./faq-list";
 import { JsonLd } from "./json-ld";
 import { SeenRow } from "./seen";
@@ -94,6 +95,7 @@ export async function Listing({ title, path, cards, params, tabs = [], emptyText
                 <div className="subcategories">
                   {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={t.current ? "page" : undefined}>{t.name}</Link>)}
                 </div>
+                {facets.stores.some((s) => s.count) && <PickupSelect stores={facets.stores} selected={filters.stores} today={stores.some((s) => openToday(s.hours))} />}
                 <SortSelect value={filters.sort} ranked={ranked} />
               </div>
               <ActiveFilters facets={facets} filters={filters} />

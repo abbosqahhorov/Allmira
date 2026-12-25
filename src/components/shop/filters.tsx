@@ -207,7 +207,7 @@ export function FilterPanel({ facets, filters, prefs }: PanelProps) {
       )}
       {checks(t("Brend"), "brend", facets.brands, filters.brands)}
       {facets.facts.map((g) => <Fragment key={g.name}>{checks(g.name, "xususiyat", g.list, filters.facts.filter((x) => g.list.some((y) => y.value === x)))}</Fragment>)}
-      {checks(t("Qayerga"), "toplam", facets.collections, filters.collections)}
+      {checks(t("To'plamlar"), "toplam", facets.collections, filters.collections)}
       {checks(t("Qaysi do'konda bor"), "dokon", facets.stores, filters.stores)}
       {flips.length > 0 && <fieldset>{flips.map((x, i) => <Fragment key={i}>{x}</Fragment>)}</fieldset>}
     </>
@@ -262,6 +262,22 @@ export function ActiveFilters({ facets, filters }: Omit<PanelProps, "prefs">) {
       {range && <button type="button" aria-label={t("{name}, olib tashlash", { name: range })} onClick={() => set({ narx_dan: "", narx_gacha: "" })}>{range} <Icon name="close" /></button>}
       <button type="button" className="clear" onClick={clear}>{t("Hammasini tozalash")}</button>
     </div>
+  );
+}
+
+/** "Bugun do'kondan olaman": tanlangan do'konda hozir turgan tovarlargina qoladi. Do'kon yopilishiga yaqin "ertaga" deb yoziladi */
+export function PickupSelect({ stores, selected, today }: { stores: Facet[]; selected: number[]; today: boolean }) {
+  const t = useT();
+  const { set } = useParams();
+  const own = stores.find((s) => s.value === String(selected[0]));
+  return (
+    <label className={own ? "pickup on" : "pickup"}>
+      <Icon name="store" />
+      <select aria-label={t("Do'kondan olib ketish")} value={own?.value ?? ""} onChange={(e) => set({ dokon: e.target.value })}>
+        <option value="">{own ? t("Hamma tovarlar") : today ? t("Bugun do'kondan olaman") : t("Ertaga do'kondan olaman")}</option>
+        {stores.filter((s) => s.count || s === own).map((s) => <option key={s.value} value={s.value}>{own ? (today ? t("Bugun: {name}", { name: s.name }) : t("Ertaga: {name}", { name: s.name })) : `${s.name} (${s.count})`}</option>)}
+      </select>
+    </label>
   );
 }
 

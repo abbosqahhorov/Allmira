@@ -24,6 +24,8 @@ import { Logo } from "@/components/shop/logo";
 import { PreviewBar } from "@/components/shop/preview-bar";
 import { I18nProvider, Link } from "@/components/shop/i18n";
 import { AppHelper } from "@/components/install";
+import { DeliveryDay } from "@/components/shop/delivery-day";
+import { addDays, tashkentDay } from "@/lib/format";
 import { iconPath, manifestPath } from "@/lib/app";
 import { clientWords, getLang, getT } from "@/server/i18n";
 
@@ -40,6 +42,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export async function generateViewport() {
   return { themeColor: themeColors(await getShownLook()).accent };
+}
+
+/** Shu hududga eng yaqin yetkazish kuni, xaridor hududini tanlagan bo'lsa */
+function deliveryDay(t: Awaited<ReturnType<typeof getT>>, daysMin: number) {
+  if (daysMin <= 0) return t("Bugun yetkazamiz");
+  return daysMin === 1 ? t("Ertaga yetkazamiz") : t("{day} yetkazamiz", { day: t.day(addDays(tashkentDay(), daysMin)) });
 }
 
 export default async function ShopLayout({ children }: { children: ReactNode }) {
@@ -62,7 +70,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       <Suspense><Header logo={logo} categories={categories} collections={collections} zone={zone?.name ?? null} /></Suspense>
       <OfflineNotice />
       {customer && <CartKeeper />}
-      <main>{children}</main>
+      <DeliveryDay value={zone && deliveryDay(t, zone.daysMin)}><main>{children}</main></DeliveryDay>
       <footer className="footer">
         <div className="wrap footer-telegram">
           <div><h2>{texts[2]!.title}</h2><p>{texts[2]!.text}</p></div>
@@ -84,6 +92,8 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
             <b>{t("Bo'limlar")}</b>
             {categories.filter((c) => c.parentId === null).map((c) => <Link key={c.id} href={`/katalog/${c.slug}`}>{c.name}</Link>)}
             <Link href="/toplamlar">{t("To'plamlar")}</Link>
+            <Link href="/ona-bola">{t("Ona-bola to'plamlari")}</Link>
+            <Link href="/sovgalar">{t("Sovg'alar")}</Link>
             <Link href="/yangi">{t("Yangi kelganlar")}</Link>
             <Link href="/chegirmalar">{t("Chegirmalar")}</Link>
           </nav>

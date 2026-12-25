@@ -12,6 +12,7 @@ cp .env.example .env      # bazaning manzilini yozing
 npm run db:migrate        # jadvallarni ochadi
 npm run db:seed           # namuna tovarlar (faqat bo'sh bazaga), xodimlar parolini ekranga chiqaradi
 npm run db:seed:details   # namuna mato, o'lcham va razmer maslahati
+npm run db:seed:occasions # namuna to'y, maktab, bayram bo'limlari va ona-bola to'plami
 npm run db:seed:extras    # namuna sharh, to'plam va hududlar
 npm run db:seed:sales     # oxirgi 8 kunlik namuna savdo
 npm run dev
@@ -98,6 +99,14 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 - O'lchamlar (`products.measures`) razmer bo'yicha, santimetrda; qaysi joyi so'ralishini kategoriya belgilaydi. Model bo'yi rang bo'yicha. Razmer maslahatini xodim yozadi, yozmasa sharhlardan chiqadi (kamida 3 ta, yarmidan ko'pi bir xil bo'lsa).
 - Video MP4 (H.264), 30 soniya va 24 MB gacha. Brauzer 3 MB lik bo'laklarda yuboradi, suratga olingan joy fayldan o'chiriladi.
 - Mato, fasl va o'lcham Excel faylda ham bo'lishi mumkin: ustun nomi xususiyat nomi bilan bir xil yoziladi.
+
+## Bosh sahifa
+
+`/boshqaruv/bosh-sahifa` da ("sayt" huquqi) qismlar tartibi, sarlavhasi, joyi (sayt, ilova yoki ikkalasi) va kunlari tanlanadi, tovarlar qatori va e'lon qo'shiladi. "Ilova" deganda telefonga o'rnatilgan ilova va Telegram ichidagi do'kon tushuniladi, ajratish CSS'da (`.only-site`, `.only-app`).
+
+O'zi to'ladiganlari: banner yo'q bo'lsa, chegirma va yangi tovarlardan yig'iladi; kun tovari, obraz va ona-bola to'plami har kuni almashadi; to'plamga shart berilsa (`collections.rule`), mos tovar o'zi kiradi va chiqadi.
+
+Sovg'alar (`/sovgalar`) va ona-bola to'plamlari (`/ona-bola`) alohida sahifa. To'plamning bitta tovari tugasa, u saytdan yashirinadi. "Bugun do'kondan olaman" yopilishga bir soat qolguncha chiqadi (`src/lib/opening.ts`), ish vaqti "Har kuni 9:00–21:00" ko'rinishida yozilgan bo'lishi kerak.
 
 ## Matnli qidiruv
 

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import { categories, settings } from "@/db/schema";
 import { UserError } from "@/lib/errors";
-import { cleanSections, HOME_SECTIONS, isPageText, pageDefinition, type HomeSection, type HomeSectionId, type PageText, type PageTextId, type TextPart } from "@/lib/page-texts";
+import { cleanSections, HOME_EXTRAS, HOME_SECTIONS, sectionDefinition, isPageText, pageDefinition, type HomeSection, type PageText, type PageTextId, type TextPart } from "@/lib/page-texts";
+import { isRowSource, PLACES, type Place } from "@/lib/home";
 import { plural } from "@/lib/i18n/core";
 import { cleanTheme, CORNERS, DEFAULT_THEME, FONT_IDS, HEX, PREVIEW_COOKIE, readPreview, type Corners, type Theme } from "@/lib/theme";
 import { changed, withChanges } from "./changes";
@@ -86,13 +87,23 @@ export async function getShownSections() {
   return sections.map((s) => ({ ...s, title: tr(s.title), subtitle: tr(s.subtitle) }));
 }
 
+const day = z.union([z.literal(""), z.iso.date("Sanani tanlang")]);
 const sectionsSchema = z.array(z.object({
-  id: z.enum(Object.keys(HOME_SECTIONS) as [HomeSectionId, ...HomeSectionId[]]), show: z.boolean(),
+  id: z.string().regex(/^[a-z0-9-]{2,40}$/), kind: z.enum([...Object.keys(HOME_SECTIONS), ...Object.keys(HOME_EXTRAS)] as [HomeSection["kind"], ...HomeSection["kind"][]]), show: z.boolean(),
   title: z.string().trim().max(80, "Sarlavha 80 belgidan oshmasin"), subtitle: z.string().trim().max(160, "Izoh 160 belgidan oshmasin"),
-})).max(50);
+  place: z.enum(Object.keys(PLACES) as [Place, ...Place[]]), from: day, until: day,
+  source: z.string().max(400).refine((x) => !x || isRowSource(x), "Qatorga qaysi tovarlar chiqishini tanlang"),
+  href: z.union([z.literal(""), z.string().max(200).regex(/^\/(?!\/)[^\s\\]*$/, "Havola / belgisi bilan boshlansin, masalan: /chegirmalar")]),
+}).superRefine((s, ctx) => {
+  const no = (message: string) => ctx.addIssue({ code: "custom", message });
+  if (s.from && s.until && s.from > s.until) no("Tugash kuni boshlanish kunidan oldin");
+  if (s.kind in HOME_EXTRAS && !s.title) no("Hamma qismning sarlavhasini yozing");
+  if (s.kind === "qator" && !s.source) no("Qatorga qaysi tovarlar chiqishini tanlang");
+})).max(40, "Qismlar 40 tadan oshmasin");
 
 /** Tarix uchun: ko'rinadigan qismlar tartibi */
-const homeOrder = (list: HomeSection[]) => list.filter((s) => s.show).map((s) => HOME_SECTIONS[s.id].name).join(", ");
+const homeOrder = (list: HomeSection[]) => list.filter((s) => s.show).map((s) => (s.kind in HOME_EXTRAS && s.title) || sectionDefinition(s.kind).name).join(", ");
+const homePlan = (list: HomeSection[]) => list.filter((s) => s.show && (s.from || s.until || s.place !== "hamma")).map((s) => `${s.title || sectionDefinition(s.kind).name}: ${[PLACES[s.place], [s.from, s.until].filter(Boolean).join(" – ")].filter(Boolean).join(", ")}`).join("; ");
 
 export async function saveHomeSections(actor: Actor, raw: z.input<typeof sectionsSchema>) {
   need(actor, "sayt");
@@ -101,7 +112,7 @@ export async function saveHomeSections(actor: Actor, raw: z.input<typeof section
   const before = await getHomeSections();
   await save(HOME, value);
   await audit(db, actor.id, "look_changed", "settings", HOME, { name: "Bosh sahifa tartibi", ...withChanges(changed(
-    { order: homeOrder(before) }, { order: homeOrder(value) }, { order: "Tartib" },
+    { order: homeOrder(before), plan: homePlan(before) }, { order: homeOrder(value), plan: homePlan(value) }, { order: "Tartib", plan: "Joyi va kunlari" },
   )) });
 }
 

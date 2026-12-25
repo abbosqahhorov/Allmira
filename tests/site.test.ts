@@ -85,13 +85,13 @@ describe("bosh sahifa va matnlar", () => {
 });
 
 describe("obraz", () => {
-  it("bosh sahifada bittasi turadi, tovarsiz obraz chiqmaydi", async () => {
+  it("bir nechtasi yoqilsa, har kuni almashadi, tovarsiz obraz chiqmaydi", async () => {
     const point = { x: 50.123, y: 20, productId: f.productId, valueId: null };
     const make = (points: (typeof point)[]) => saveLook(f.owner, null, { title: "Obraz", subtitle: "", points }, "/rasm/a.webp");
     const a = await make([point]), b = await make([point]), empty = await make([]);
     await showLook(f.owner, a, true);
     await showLook(f.owner, b, true);
-    expect((await listLooks()).filter((l) => l.isActive).map((l) => l.id)).toEqual([b]);
+    expect((await listLooks()).filter((l) => l.isActive).map((l) => l.id).sort()).toEqual([a, b]);
     expect((await listLooks())[0]!.points[0]!.x).toBe(50.1);
     await expect(showLook(f.owner, empty, true)).rejects.toThrow("kamida bitta");
     await expect(make([point, point])).rejects.toThrow("ikki marta");

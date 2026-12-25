@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { UserError } from "@/lib/errors";
 import type { HomeSection, TextPart } from "@/lib/page-texts";
 import type { Theme } from "@/lib/theme";
+import { deleteFamilySet, saveFamilySet } from "@/server/family";
 import { deleteLook, saveLook, showLook } from "@/server/looks";
 import { requireRight } from "@/server/session";
 import { resetPageText, saveHomeSections, saveLogo, savePageText, savePicture, saveTheme } from "@/server/site";
@@ -51,6 +52,19 @@ export const changeText = async (id: string, parts: TextPart[], approved: boolea
 export const resetText = async (id: string) => run(async (actor) => {
   await resetPageText(actor, id);
   return "Asl matn qaytdi";
+});
+
+// ---------------------------------------------------------------- Ona-bola to'plamlari
+
+export const editFamily = async (id: number | null, _: FormResult, form: FormData) => run(async (actor) => {
+  const file = photo(form);
+  await saveFamilySet(actor, id, { title: text(form, "title"), subtitle: text(form, "subtitle"), isActive: form.get("isActive") === "on", productIds: form.getAll("productId").map(Number) }, file ? await saveImage(file) : null);
+  return "Saqlandi";
+});
+
+export const dropFamily = async (id: number, _: FormResult, __: FormData) => run(async (actor) => {
+  await deleteFamilySet(actor, id);
+  return "O'chirildi";
 });
 
 // ---------------------------------------------------------------- Obrazlar

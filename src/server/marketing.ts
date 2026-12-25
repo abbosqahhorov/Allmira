@@ -2,10 +2,11 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, max, or, sql } from
 import { z } from "zod";
 import { db } from "@/db";
 import {
-  adLinks, adVisits, attributes, banners, categories, categoryAttributes, collectionProducts, collections, deliveryZones, orders, products, productVariants,
+  adLinks, adVisits, attributes, attributeValues, banners, categories, categoryAttributes, collectionProducts, collections, deliveryZones, orders, products, productVariants,
 } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { addDays, formatSom, RETURN_POLICY, slugify, tashkentDay } from "@/lib/format";
+import { isEmptyRule, PLACES, type CollectionRule, type Place } from "@/lib/home";
 import { repriced } from "@/lib/repricing";
 import { changed, withChanges } from "./changes";
 import { isPlace, REGIONS } from "@/lib/regions";
@@ -18,6 +19,8 @@ const day = z.union([z.literal(""), z.iso.date("Sanani tanlang")]);
 /** Kun boshi va kun oxiri Toshkent vaqti bilan. "31-dekabrgacha" degani 31-dekabr ham kiradi */
 const startOf = (d: string) => (d ? new Date(`${d}T00:00:00+05:00`) : null);
 const endOf = (d: string) => startOf(d && addDays(d, 1));
+const inOrder = (x: { from: string; until: string }) => !x.from || !x.until || x.from <= x.until;
+const WRONG_ORDER = "Tugash kuni boshlanish kunidan oldin";
 export const lastDay = (end: Date) => tashkentDay(new Date(end.getTime() - 1000));
 const sitePath = z.string().trim().max(200).regex(/^\/(?!\/)[^\s\\]*$/, "Sahifani tanlang");
 
@@ -101,13 +104,14 @@ export const BANNER_THEMES = { violet: "Och binafsha", deep: "To'q binafsha", gr
 const bannerSchema = z.object({
   title: name, subtitle: z.string().trim().max(160), buttonText: z.string().trim().min(2, "Tugma yozuvini kiriting").max(40),
   href: sitePath, theme: z.enum(["violet", "deep", "green"]), sort: z.number({ error: "Tartib raqamini yozing" }).int().min(0).max(999), until: day,
-});
+  from: day, place: z.enum(Object.keys(PLACES) as [Place, ...Place[]]),
+}).refine(inOrder, WRONG_ORDER);
 export const listBanners = () => db.select().from(banners).orderBy(asc(banners.sort), asc(banners.id));
 
 export async function saveBanner(actor: Actor, id: number | null, raw: z.input<typeof bannerSchema>, images: string[]) {
   need(actor, "sayt");
-  const { until, ...input } = bannerSchema.parse(raw);
-  const values = { ...input, endsAt: endOf(until), ...(images.length && { images }) };
+  const { from, until, ...input } = bannerSchema.parse(raw);
+  const values = { ...input, startsAt: startOf(from), endsAt: endOf(until), ...(images.length && { images }) };
   if (!id && !images.length) throw new UserError("Banner uchun surat tanlang");
   const [before] = id ? await db.select().from(banners).where(eq(banners.id, id)) : [];
   const [row] = id
@@ -115,7 +119,7 @@ export async function saveBanner(actor: Actor, id: number | null, raw: z.input<t
     : await db.insert(banners).values(values).returning({ id: banners.id });
   if (!row) throw new UserError("Banner topilmadi");
   await audit(db, actor.id, "banner_saved", "banner", row.id, { name: input.title, ...withChanges(changed(before, values, {
-    title: "Sarlavha", subtitle: "Qo'shimcha matn", buttonText: "Tugma yozuvi", href: "Ochiladigan sahifa", theme: ["Rangi", "word", BANNER_THEMES], sort: "Tartib raqami", endsAt: "Tugash vaqti", images: ["Suratlar", "image"],
+    title: "Sarlavha", subtitle: "Qo'shimcha matn", buttonText: "Tugma yozuvi", href: "Ochiladigan sahifa", theme: ["Rangi", "word", BANNER_THEMES], sort: "Tartib raqami", startsAt: "Boshlanish vaqti", endsAt: "Tugash vaqti", place: ["Qayerda", "word", PLACES], images: ["Suratlar", "image"],
   })) });
 }
 
@@ -127,16 +131,55 @@ export async function toggleBanner(actor: Actor, id: number, isActive: boolean) 
 
 // ---------------------------------------------------------------- To'plamlar
 
-const collectionSchema = z.object({ name, subtitle: z.string().trim().max(200), isActive: z.boolean() });
+const ids = z.array(z.number().int().positive()).max(100);
+const ruleSchema = z.object({
+  values: ids, categories: ids, sale: z.boolean(), fresh: z.boolean(),
+  maxPrice: z.number({ error: "Narxni raqam bilan yozing" }).int().min(1000, "Narx kamida 1 000 so'm bo'lsin").max(1_000_000_000).nullable(),
+});
+const collectionSchema = z.object({
+  name, subtitle: z.string().trim().max(200), isActive: z.boolean(), from: day, until: day, rule: ruleSchema,
+}).refine(inOrder, WRONG_ORDER);
 
 export const listCollections = () =>
-  db
-    .select({
-      c: collections,
-      products: sql<number>`(select count(*) from ${collectionProducts} cp where cp.collection_id = collections.id)`.mapWith(Number),
-    })
-    .from(collections)
-    .orderBy(asc(collections.sort), asc(collections.id));
+  db.select().from(collections).orderBy(asc(collections.sort), asc(collections.id));
+
+/** Shart tanlash uchun: hamma ma'lumot qiymatlari va bo'limlar */
+export async function ruleOptions() {
+  const [values, nodes] = await Promise.all([
+    db.select({ id: attributeValues.id, value: attributeValues.value, attributeId: attributes.id, name: attributes.name })
+      .from(attributeValues).innerJoin(attributes, eq(attributes.id, attributeValues.attributeId))
+      .where(eq(attributes.type, "choice")).orderBy(asc(attributes.id), asc(attributeValues.sort), asc(attributeValues.id)),
+    db.select({ id: categories.id, name: categories.name, parentId: categories.parentId }).from(categories).orderBy(asc(categories.sort), asc(categories.id)),
+  ]);
+  const nameOf = new Map(nodes.map((c) => [c.id, c.name]));
+  return {
+    attributes: [...Map.groupBy(values, (v) => v.attributeId)].map(([id, list]) => ({ id, name: list[0]!.name, values: list.map(({ id, value }) => ({ id, value })) })),
+    categories: nodes.map((c) => ({ id: c.id, name: c.name, parent: c.parentId === null ? null : nameOf.get(c.parentId) ?? null })),
+  };
+}
+
+async function ruleText(rule: CollectionRule) {
+  const { attributes: facts, categories: nodes } = await ruleOptions();
+  return [
+    ...facts.flatMap((a) => a.values.filter((v) => rule.values.includes(v.id)).map((v) => `${a.name}: ${v.value}`)),
+    ...nodes.filter((c) => rule.categories.includes(c.id)).map((c) => c.name),
+    ...(rule.maxPrice === null ? [] : [`${formatSom(rule.maxPrice)}gacha`]), ...(rule.sale ? ["chegirmada"] : []), ...(rule.fresh ? ["yangi"] : []),
+  ].join(", ");
+}
+
+/** Bosh sahifada birinchi uchta to'plam va menyuda ham shu tartib */
+export async function moveCollection(actor: Actor, id: number, step: -1 | 1) {
+  need(actor, "sayt");
+  await db.transaction(async (tx) => {
+    const list = await tx.select({ id: collections.id, name: collections.name }).from(collections).orderBy(asc(collections.sort), asc(collections.id)).for("update");
+    const at = list.findIndex((c) => c.id === id), row = list[at];
+    if (!row) throw new UserError("To'plam topilmadi");
+    if (!list[at + step]) return;
+    [list[at], list[at + step]] = [list[at + step]!, row];
+    for (const [sort, c] of list.entries()) await tx.update(collections).set({ sort }).where(eq(collections.id, c.id));
+    await audit(tx, actor.id, "collection_saved", "collection", id, { name: row.name, ...withChanges([["Tartib raqami", String(at + 1), String(at + step + 1)]]) });
+  });
+}
 
 export async function getCollectionForAdmin(id: number) {
   const [collection] = await db.select().from(collections).where(eq(collections.id, id));
@@ -152,8 +195,9 @@ export async function getCollectionForAdmin(id: number) {
 
 export async function saveCollection(actor: Actor, id: number | null, raw: z.input<typeof collectionSchema>, image: string | null) {
   need(actor, "sayt");
-  const input = collectionSchema.parse(raw);
-  const values = { ...input, ...(image && { image }) };
+  const { from, until, rule, ...input } = collectionSchema.parse(raw);
+  const values = { ...input, startsAt: startOf(from), endsAt: endOf(until), rule: isEmptyRule(rule) ? null : rule, ...(image && { image }) };
+  const known = async (r: CollectionRule | null | undefined) => (r ? ruleText(r) : null);
   const [before] = id ? await db.select().from(collections).where(eq(collections.id, id)) : [];
   let saved = id;
   if (id) {
@@ -167,7 +211,7 @@ export async function saveCollection(actor: Actor, id: number | null, raw: z.inp
       .returning({ id: collections.id });
     saved = row!.id;
   }
-  await audit(db, actor.id, "collection_saved", "collection", saved!, { name: input.name, ...withChanges(changed(before, values, { name: "Nomi", subtitle: "Qo'shimcha matn", isActive: "Saytda", image: ["Surat", "image"] })) });
+  await audit(db, actor.id, "collection_saved", "collection", saved!, { name: input.name, ...withChanges(changed(before && { ...before, rule: await known(before.rule) }, { ...values, rule: await known(values.rule) }, { name: "Nomi", subtitle: "Qo'shimcha matn", isActive: "Saytda", image: ["Surat", "image"], startsAt: "Boshlanish vaqti", endsAt: "Tugash vaqti", rule: "O'zi qo'shiladigan tovarlar" })) });
   return saved!;
 }
 

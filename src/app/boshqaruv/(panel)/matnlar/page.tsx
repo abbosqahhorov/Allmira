@@ -28,7 +28,7 @@ export default async function TextsPage() {
         </ul>
       </section>
       <p className="muted">{t.rich("Banner yozuvlari {banners} bo'limida, bosh sahifa sarlavhalari {look}da, telefon va havolalar {settings}da.", {
-        banners: <Link key="b" className="link" href="/boshqaruv/bannerlar">{t("Bannerlar")}</Link>, look: <Link key="l" className="link" href="/boshqaruv/korinish?tur=bosh">{t("Sayt ko'rinishi")}</Link>, settings: <Link key="s" className="link" href="/boshqaruv/sozlamalar">{t("Sozlamalar")}</Link>,
+        banners: <Link key="b" className="link" href="/boshqaruv/bannerlar">{t("Bannerlar")}</Link>, look: <Link key="l" className="link" href="/boshqaruv/bosh-sahifa">{t("Bosh sahifa")}</Link>, settings: <Link key="s" className="link" href="/boshqaruv/sozlamalar">{t("Sozlamalar")}</Link>,
       })}</p>
     </>
   );

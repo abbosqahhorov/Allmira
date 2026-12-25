@@ -2,6 +2,17 @@ import type { Dictionary } from "./core";
 
 /** Brauzerda ishlaydigan qismlar yozuvlari: kalit o'zbekcha, keyin ruscha va inglizcha. [a|b|c] ichidan songa mos shakl olinadi. Sahifa bilan xaridorga yuboriladi */
 export const UI = {
+  "Ona-bola to'plamlari": ["Комплекты для мамы и ребёнка", "Mum and child sets"],
+  "Sovg'alar": ["Подарки", "Gifts"],
+  "Avval hamma kiyimning razmerini tanlang": ["Сначала выберите размер каждой вещи", "Choose a size for every item first"],
+  "{name}, razmeri": ["{name}, размер", "{name}, size"],
+  "Jami {n} ta": ["Всего: {n}", "{n} items in total"],
+  "Do'kondan olib ketish": ["Самовывоз из магазина", "Store pickup"],
+  "Hamma tovarlar": ["Все товары", "All products"],
+  "Bugun do'kondan olaman": ["Заберу сегодня в магазине", "Pick up in store today"],
+  "Ertaga do'kondan olaman": ["Заберу завтра в магазине", "Pick up in store tomorrow"],
+  "Bugun: {name}": ["Сегодня: {name}", "Today: {name}"],
+  "Ertaga: {name}": ["Завтра: {name}", "Tomorrow: {name}"],
   "{i}-suratni ochish": ["Открыть фото {i}", "Open photo {i}"],
   "{name} yuborgan surat": ["Фото от {name}", "Photo from {name}"],
   "Oldingisi": ["Предыдущее", "Previous"],

@@ -2,18 +2,17 @@ import "@/styles/fonts.css";
 import Image from "next/image";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
-import { HomeEditor } from "@/components/admin/home-editor";
 import { ThemeEditor } from "@/components/admin/theme-editor";
 import { Icon } from "@/components/icon";
 import { cleanTheme } from "@/lib/theme";
 import { getCategories } from "@/server/catalog";
 import { requireRight } from "@/server/session";
-import { DEFAULT_ABOUT_IMAGE, getHomeSections, getSiteLook } from "@/server/site";
+import { DEFAULT_ABOUT_IMAGE, getSiteLook } from "@/server/site";
 import { changeLogo, changePicture } from "../../site-actions";
 import { getT } from "@/server/staff-i18n";
 
 export const generateMetadata = async () => ({ title: (await getT())("Sayt ko'rinishi") });
-const TABS = [["", "Rang va shrift"], ["rasmlar", "Logotip va rasmlar"], ["bosh", "Bosh sahifa tartibi"]] as const;
+const TABS = [["", "Rang va shrift"], ["rasmlar", "Logotip va rasmlar"]] as const;
 const FILE = { name: "image", type: "file", accept: "image/jpeg,image/png,image/webp" } as const;
 
 export default async function LookPage({ searchParams }: { searchParams: Promise<{ tur?: string }> }) {
@@ -28,12 +27,6 @@ export default async function LookPage({ searchParams }: { searchParams: Promise
       <nav className="tabs" aria-label={t("Ko'rinish")}>{TABS.map(([id, name]) => <Link key={id} href={`?${id && `tur=${id}`}`} aria-current={id === tab ? "page" : undefined}>{t.say(name)}</Link>)}</nav>
       {tab === "" && <ThemeEditor saved={cleanTheme(look)} logo={look.logoText} />}
       {tab === "rasmlar" && <Pictures look={look} />}
-      {tab === "bosh" && (
-        <section className="panel narrow-wide">
-          <p className="muted">{t("Belgini olsangiz, qism saytda ko'rinmaydi. Tovari yo'q qism o'zi yashirinadi.")}</p>
-          <HomeEditor saved={await getHomeSections()} />
-        </section>
-      )}
     </>
   );
 }

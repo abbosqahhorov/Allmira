@@ -2,7 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/form";
-import { getCollectionForAdmin } from "@/server/marketing";
+import { RuleFields } from "@/components/admin/collection-rule";
+import { tashkentDay } from "@/lib/format";
+import { getRawCards, oneEach } from "@/server/catalog";
+import { getCollectionForAdmin, lastDay, ruleOptions } from "@/server/marketing";
 import { listProductsForAdmin } from "@/server/products";
 import { requireRight } from "@/server/session";
 import { collectionProduct, editCollection } from "../../../manage-actions";
@@ -16,6 +19,8 @@ export default async function CollectionPage({ params }: { params: Promise<{ id:
   const id = Number((await params).id);
   const collection = Number.isSafeInteger(id) && id > 0 && id < 2 ** 31 ? await getCollectionForAdmin(id) : null;
   if (!collection) notFound();
+  const [options, cards] = await Promise.all([ruleOptions(), getRawCards()]);
+  const auto = oneEach(cards.filter((c) => c.collections.some((x) => x.id === id) && !collection.products.some((p) => p.id === c.productId)));
   const others = (await listProductsForAdmin()).filter((p) => !collection.products.some((x) => x.id === p.id));
   return (
     <>
@@ -40,6 +45,12 @@ export default async function CollectionPage({ params }: { params: Promise<{ id:
               <div className="inline"><label className="field"><span>{t("Tovar qo'shish")}</span><select key={collection.products.length} name="productId" required defaultValue=""><option value="" disabled>{t("Tanlang")}</option>{others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button className="button soft">{t("Qo'shish")}</button></div>
             </ActionForm>
           )}
+          {auto.length > 0 && (
+            <>
+              <h2>{t("O'zi qo'shilganlari: {n} ta", { n: auto.length })}</h2>
+              <ul className="lines">{auto.slice(0, 40).map((c) => <li key={c.key}>{c.photos[0] ? <Image className="thumb" src={c.photos[0]} alt="" width={112} height={136} /> : <span className="thumb" />}<div><b>{c.name}</b><div className="muted">{c.department.name}, {t.som(c.price)}</div></div></li>)}</ul>
+            </>
+          )}
         </section>
         <section className="panel">
           <h2>{t("Ko'rinishi")}</h2>
@@ -48,6 +59,12 @@ export default async function CollectionPage({ params }: { params: Promise<{ id:
             <label className="field"><span>{t("Nomi")}</span><input name="name" required maxLength={120} defaultValue={collection.name} /></label>
             <label className="field"><span>{t("Tavsifi")}</span><input name="subtitle" maxLength={200} defaultValue={collection.subtitle} /></label>
             <label className="field"><span>{t("Yangi surat (ixtiyoriy)")}</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="file" /></label>
+            <div className="two">
+              <label className="field"><span>{t("Qaysi kundan (ixtiyoriy)")}</span><input name="from" type="date" defaultValue={collection.startsAt ? tashkentDay(collection.startsAt) : ""} /></label>
+              <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><input name="until" type="date" defaultValue={collection.endsAt ? lastDay(collection.endsAt) : ""} /></label>
+            </div>
+            <h2>{t("O'zi qo'shiladigan tovarlar")}</h2>
+            <RuleFields rule={collection.rule} options={options} />
             <label className="check"><input type="checkbox" name="isActive" defaultChecked={collection.isActive} /> {t("Saytda ko'rinsin")}</label>
             <button className="button">{t("Saqlash")}</button>
           </ActionForm>

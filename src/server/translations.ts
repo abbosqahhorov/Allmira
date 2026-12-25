@@ -1,7 +1,7 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { attributes, attributeValues, banners, categories, collections, deliveryZones, looks, productAttributes, products, stores, translations } from "@/db/schema";
+import { attributes, attributeValues, banners, categories, collections, deliveryZones, familySets, looks, productAttributes, products, stores, translations } from "@/db/schema";
 import { UserError } from "@/lib/errors";
 import { OTHER_LANGS, type OtherLang } from "@/lib/i18n/core";
 import { PAGE_TEXTS, pageDefinition, type PageTextId } from "@/lib/page-texts";
@@ -44,8 +44,8 @@ const FINDERS: Record<TextGroup, () => Promise<Found>> = {
     ];
   },
   async sayt() {
-    const [sets, shown, zones, outfits, shops, home, pages] = await Promise.all([
-      db.select().from(collections).where(eq(collections.isActive, true)), db.select().from(banners).where(eq(banners.isActive, true)),
+    const [sets, families, shown, zones, outfits, shops, home, pages] = await Promise.all([
+      db.select().from(collections).where(eq(collections.isActive, true)), db.select().from(familySets).where(eq(familySets.isActive, true)), db.select().from(banners).where(eq(banners.isActive, true)),
       db.select().from(deliveryZones).where(eq(deliveryZones.isActive, true)), db.select().from(looks).where(eq(looks.isActive, true)),
       db.select().from(stores).where(eq(stores.isActive, true)), getHomeSections(),
       Promise.all((Object.keys(PAGE_TEXTS) as PageTextId[]).map(async (id) => ({ name: pageDefinition(id).name, parts: (await getPageText(id)).parts }))),
@@ -53,6 +53,7 @@ const FINDERS: Record<TextGroup, () => Promise<Found>> = {
     return [
       ...shown.flatMap((b): Found => [[b.title, "Banner"], [b.subtitle, "Banner"], [b.buttonText, "Banner tugmasi"]]),
       ...sets.flatMap((c): Found => [[c.name, "To'plam"], [c.subtitle, `To'plam: ${c.name}`]]),
+      ...families.flatMap((s): Found => [[s.title, "Ona-bola to'plami"], [s.subtitle, `Ona-bola to'plami: ${s.title}`]]),
       ...outfits.flatMap((l): Found => [[l.title, "Obraz"], [l.subtitle, "Obraz"]]),
       ...home.filter((s) => s.show).flatMap((s): Found => [[s.title, "Bosh sahifa"], [s.subtitle, "Bosh sahifa"]]),
       ...zones.map((z): Found[number] => [z.name, "Yetkazish hududi"]),

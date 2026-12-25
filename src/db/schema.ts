@@ -8,6 +8,7 @@
  * - stock.on_hand = shu do'kondagi partiyalar qoldig'i (stock_batches.qty_left) yig'indisi.
  * - Qoldiq faqat src/server/stock.ts orqali o'zgaradi, har o'zgarish stock_movements'ga tushadi.
  */
+import type { CollectionRule, Place } from "../lib/home";
 import { sql } from "drizzle-orm";
 import type { Device } from "../lib/device";
 import type { Lang } from "../lib/i18n/core";
@@ -767,6 +768,8 @@ export const banners = pgTable("banners", {
   endsAt: at("ends_at"),
   isActive: boolean("is_active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
+  /** hamma, sayt yoki ilova */
+  place: text("place").$type<Place>().notNull().default("hamma"),
 });
 
 export const collections = pgTable("collections", {
@@ -775,6 +778,21 @@ export const collections = pgTable("collections", {
   name: text("name").notNull(),
   subtitle: text("subtitle").notNull().default(""),
   image: text("image"),
+  /** Shartga mos tovarlar o'zi qo'shiladi. Null bo'lsa, faqat qo'lda qo'shilganlari */
+  rule: jsonb("rule").$type<CollectionRule>(),
+  startsAt: at("starts_at"),
+  endsAt: at("ends_at"),
+  isActive: boolean("is_active").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+});
+
+/** Ona-bola to'plami: bir xil uslubdagi kattalar va bolalar kiyimi, birga olinadi */
+export const familySets = pgTable("family_sets", {
+  id: id(),
+  title: text("title").notNull(),
+  subtitle: text("subtitle").notNull().default(""),
+  image: text("image"),
+  productIds: jsonb("product_ids").$type<number[]>().notNull(),
   isActive: boolean("is_active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
 });

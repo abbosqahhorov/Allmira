@@ -6,9 +6,11 @@ import {
   attributes, attributeValues, brands, categories, categoryAttributes, collectionProducts, collections, looks, orderItems, orders,
   priceHistory, productAttributes, productCompanions, productMedia, products, productVariants, reviews, stock, stores, variantValues,
 } from "@/db/schema";
-import { slugify } from "@/lib/format";
+import { slugify, tashkentDay } from "@/lib/format";
+import { fitsRule, ofTheDay } from "@/lib/home";
 import { byView, MEASURES, isMeasure } from "@/lib/product-details";
 import { isFactoryCode } from "@/lib/seo";
+import { live } from "./content";
 import { getLang, getTr, translateAll, translators, trLabel } from "./i18n";
 import { currentPrice } from "./pricing";
 import { shared } from "./shared";
@@ -103,7 +105,7 @@ const CARD_SECONDS = 5;
 const CARD_MINUTES = 15;
 const collectCards = shared(async (): Promise<Card[]> => {
   const active = eq(products.status, "active");
-  const [productRows, variantRows, valueRows, mediaRows, stockRows, reviewRows, soldRows, lowRows, collectionRows, factRows, filterRows, categoryRows] = await Promise.all([
+  const [productRows, variantRows, valueRows, mediaRows, stockRows, reviewRows, soldRows, lowRows, collectionRows, pinnedRows, factRows, filterRows, categoryRows] = await Promise.all([
     db
       .select({ product: { id: products.id, slug: products.slug, name: products.name, categoryId: products.categoryId, brandId: products.brandId, publishedAt: products.publishedAt }, category: categories.name, brand: brands.name })
       .from(products)
@@ -166,11 +168,11 @@ const collectCards = shared(async (): Promise<Card[]> => {
       .where(sql`${priceHistory.createdAt} > now() - interval '30 days'`)
       .groupBy(priceHistory.variantId),
     db
-      .select({ productId: collectionProducts.productId, id: collections.id, name: collections.name })
-      .from(collectionProducts)
-      .innerJoin(collections, eq(collections.id, collectionProducts.collectionId))
-      .where(eq(collections.isActive, true))
-      .orderBy(asc(collections.sort)),
+      .select({ id: collections.id, name: collections.name, rule: collections.rule })
+      .from(collections)
+      .where(and(eq(collections.isActive, true), live(collections.startsAt, collections.endsAt)))
+      .orderBy(asc(collections.sort), asc(collections.id)),
+    db.select({ productId: collectionProducts.productId, id: collectionProducts.collectionId }).from(collectionProducts),
     db
       .select({
         productId: productAttributes.productId, attributeId: attributes.id, name: attributes.name,
@@ -201,7 +203,9 @@ const collectCards = shared(async (): Promise<Card[]> => {
   const lowOf = new Map(lowRows.map((r) => [r.variantId, r.low]));
   const factsOf = Map.groupBy(factRows, (r) => r.productId);
   const filterable = new Set(filterRows.map((r) => `${r.categoryId}-${r.attributeId}`));
-  const collectionsOf = Map.groupBy(collectionRows, (r) => r.productId);
+  const pinned = new Set(pinnedRows.map((r) => `${r.id}-${r.productId}`));
+  const attributeOf = new Map([...valueRows, ...factRows].map((x) => [x.valueId, x.attributeId]));
+  const chainOf = (id: number) => { const list = [id]; for (let at = categoryOf.get(id); at?.parentId && list.length < 10; at = categoryOf.get(at.parentId)) list.push(at.parentId); return list; };
   const ranking = productRows
     .map(({ product }) => product.id)
     .filter((id) => (soldOf.get(id) ?? 0) >= RANK_MIN)
@@ -221,6 +225,8 @@ const collectCards = shared(async (): Promise<Card[]> => {
       const shown = own.length ? own : media;
       const { average, count: reviewCount } = reviewsOf.get(product.id) ?? EMPTY;
       const place = ranking.indexOf(product.id);
+      const facts = factsOf.get(product.id) ?? [], publishedAt = product.publishedAt?.getTime() ?? 0;
+      const traits = { values: [...group.flatMap((v) => valuesOf.get(v.id) ?? []), ...facts], categories: chainOf(product.categoryId), price: best.price, onSale: best.onSale, publishedAt };
       return {
         key: `${product.id}-${valueId}`,
         productId: product.id,
@@ -229,12 +235,12 @@ const collectCards = shared(async (): Promise<Card[]> => {
         category: { id: product.categoryId, name: category, type: slugify(category) },
         department: rootOf(product.categoryId),
         brand: brand === null ? null : { id: product.brandId!, name: brand },
-        collections: (collectionsOf.get(product.id) ?? []).map(({ id, name }) => ({ id, name })),
+        collections: collectionRows.filter((c) => pinned.has(`${c.id}-${product.id}`) || (c.rule && fitsRule(c.rule, traits, attributeOf, now.getTime()))).map(({ id, name }) => ({ id, name })),
         href: `/tovar/${product.slug}${valueId ? `?rang=${valueId}` : ""}`,
         color: visual ? { id: visual.valueId, name: visual.value, swatch: visual.swatch } : null,
         filters: [
           ...group.flatMap((v) => (valuesOf.get(v.id) ?? []).map((x) => ({ ...x, kind: x.isVisual ? "color" as const : "variant" as const }))),
-          ...(factsOf.get(product.id) ?? []).map((x) => ({ ...x, kind: "fact" as const })),
+          ...facts.map((x) => ({ ...x, kind: "fact" as const })),
         ]
           .filter((x, i, all) => filterable.has(`${product.categoryId}-${x.attributeId}`) && all.findIndex((y) => y.valueId === x.valueId) === i)
           .map(({ attributeId, name, valueId, value, sort, kind }) => ({ attributeId, name, valueId, value, sort, kind })),
@@ -246,7 +252,7 @@ const collectCards = shared(async (): Promise<Card[]> => {
         priceVaries: priced.some((p) => p.price !== best.price),
         photos: shown.filter((m) => m.kind === "photo").map((m) => m.path),
         cutout: shown.find((m) => m.kind === "cutout")?.path ?? null,
-        publishedAt: product.publishedAt?.getTime() ?? 0,
+        publishedAt,
         rating: reviewCount ? { average, count: reviewCount } : null,
         sold: soldOf.get(product.id) ?? 0,
         rank: place < 0 ? null : place + 1,
@@ -329,7 +335,7 @@ export function withDescendants(all: CategoryNode[], rootId: number): Set<number
 }
 
 export const getCollections = cache(async () => {
-  const rows = await db.select().from(collections).where(eq(collections.isActive, true)).orderBy(asc(collections.sort));
+  const rows = await db.select().from(collections).where(and(eq(collections.isActive, true), live(collections.startsAt, collections.endsAt))).orderBy(asc(collections.sort), asc(collections.id));
   const tr = await getTr();
   return rows.map((c) => ({ ...c, name: tr(c.name), subtitle: tr(c.subtitle) }));
 });
@@ -341,9 +347,10 @@ export async function getCollectionCards(collectionId: number) {
     .where(eq(collectionProducts.collectionId, collectionId))
     .orderBy(asc(collectionProducts.sort));
   const position = new Map(rows.map((r, i) => [r.productId, i]));
+  // Avval qo'lda qo'shilganlari, xodim qo'ygan tartibda. Keyin shartga moslari, yangisi oldin
   return (await getAllCards())
-    .filter((c) => position.has(c.productId))
-    .sort((a, b) => position.get(a.productId)! - position.get(b.productId)!);
+    .filter((c) => c.collections.some((x) => x.id === collectionId))
+    .sort((a, b) => (position.get(a.productId) ?? Infinity) - (position.get(b.productId) ?? Infinity) || 0);
 }
 
 /** Har tovardan bitta kartochka: sotuvda bor rangi, bo'lmasa birinchisi */
@@ -375,17 +382,19 @@ export async function getCompanions(productIds: number[]) {
 }
 
 /** Bosh sahifadagi tayyor obraz. Tugagan tovarning nuqtasi ko'rsatilmaydi */
+/** Bosh sahifadagi obraz. Bir nechtasi yoqilgan bo'lsa, har kuni navbatdagisi. Tovari tugaganlari navbatga kirmaydi */
 export async function getLook() {
-  const [look] = await db.select().from(looks).where(eq(looks.isActive, true)).orderBy(asc(looks.sort), asc(looks.id)).limit(1);
-  if (!look) return null;
-  const cards = await getAllCards();
-  const points = look.points.flatMap((p) => {
-    const own = cards.filter((c) => c.productId === p.productId && inStock(c));
-    const card = own.find((c) => c.color?.id === p.valueId) ?? own[0];
-    return card ? [{ x: p.x, y: p.y, card }] : [];
+  const [rows, cards, tr] = await Promise.all([db.select().from(looks).where(eq(looks.isActive, true)).orderBy(asc(looks.sort), asc(looks.id)), getAllCards(), getTr()]);
+  const ready = rows.flatMap((look) => {
+    const points = look.points.flatMap((p) => {
+      const own = cards.filter((c) => c.productId === p.productId && inStock(c));
+      const card = own.find((c) => c.color?.id === p.valueId) ?? own[0];
+      return card ? [{ x: p.x, y: p.y, card }] : [];
+    });
+    return points.length ? [{ ...look, points }] : [];
   });
-  const tr = await getTr();
-  return points.length ? { ...look, title: tr(look.title), subtitle: tr(look.subtitle), points } : null;
+  const look = ofTheDay(ready, tashkentDay());
+  return look ? { ...look, title: tr(look.title), subtitle: tr(look.subtitle) } : null;
 }
 
 export const getProductDetails = cache(async (slug: string) => {

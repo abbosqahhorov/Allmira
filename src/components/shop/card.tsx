@@ -3,6 +3,7 @@ import { isNew } from "@/lib/filters";
 import type { Card } from "@/server/catalog";
 import { CardPhotos } from "./card-photos";
 import { AddButton, LikeButton, QuickSizes } from "./buttons";
+import { CardDelivery } from "./delivery-day";
 import { Link, Say } from "./i18n";
 import { Price } from "./price";
 import { Rail } from "./rail";
@@ -45,6 +46,7 @@ export function ProductCard({ card, showLeft }: { card: Card; showLeft?: boolean
           <p className="card-sizes"><span className="visually-hidden"><Say k="Razmer" />: </span>{options.map((o) => (o.available > 0 ? <span key={o.id}>{o.label}</span> : <s key={o.id}>{o.label}</s>))}</p>
         )}
         {left > 0 && left <= FEW ? <p className="card-note few"><Say k="Faqat {n} ta qoldi" v={{ n: left }} /></p> : card.lowest && <p className="card-note"><Say k="30 kunda eng arzon" /></p>}
+        {options.some((o) => o.available > 0) && <CardDelivery />}
         <AddButton name={card.name} variants={options} photo={card.photos[0]} price={<Price price={card.price} regularPrice={card.regularPrice} from={card.priceVaries} />} />
       </div>
     </article>
