@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FileInput } from "@/components/admin/file-input";
 import { ActionForm } from "@/components/admin/form";
 import { VideoForm } from "@/components/admin/video-form";
 import { AutoSelect } from "@/components/admin/auto-select";
@@ -84,7 +85,7 @@ export default async function ProductAdminPage({ params }: { params: Promise<{ i
         <PhotoForm action={uploadPhotos.bind(null, id)}>
           <div className="inline">
             {product.colors.length > 0 && <label className="field"><span>{t("Rangi")}</span><select name="colorId">{product.colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-            <label className="field"><span>{t("Suratlar (JPG, PNG, WebP)")}</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required style={{ paddingBlock: 12 }} /></label>
+            <label className="field"><span>{t("Suratlar (JPG, PNG, WebP)")}</span><FileInput name="photos" accept="image/jpeg,image/png,image/webp" multiple required /></label>
             <label className="field"><span>{t("Suratda nima")}</span><select name="view" defaultValue=""><option value="">{t("Keyin belgilayman")}</option>{Object.entries(VIEWS).map(([key, name]) => <option key={key} value={key}>{t.say(name)}</option>)}</select></label>
             <button className="button soft">{t("Yuklash")}</button>
           </div>

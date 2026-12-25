@@ -46,6 +46,10 @@ Tekshirish: `npm run typecheck`, `npm test`. Testlar `TEST_DATABASE_URL` bazasin
 | `src/app/(shop)` | Sotuv sayti |
 | `src/app/boshqaruv` | Boshqaruv |
 
+## Maydonlar
+
+Ro'yxat uchun oddiy `<select>` yoziladi: ko'rinishini `src/styles/base.css` beradi (`appearance: base-select`, eski brauzerda qurilmaning o'z ro'yxati ochiladi). Kun uchun `DateInput`, surat va video uchun `FileInput` (`src/components/admin`), brauzerning `type="date"` va `type="file"` maydoni ishlatilmaydi: yozuvi xodim tilida chiqmaydi.
+
 ## Asosiy qoidalar
 
 - Pul so'mda, butun son. Qoldiq variant (razmer + rang) va do'kon bo'yicha yuritiladi.

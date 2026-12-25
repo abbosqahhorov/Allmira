@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { FileInput } from "@/components/admin/file-input";
 import { ActionForm } from "@/components/admin/form";
 import { listCollections } from "@/server/marketing";
 import { requireRight } from "@/server/session";
@@ -43,7 +44,7 @@ export default async function CollectionsPage() {
           <ActionForm action={editCollection.bind(null, null)}>
             <label className="field"><span>{t("Nomi")}</span><input name="name" required maxLength={120} placeholder={t("Yangi yil to'plami")} /></label>
             <label className="field"><span>{t("Tavsifi")}</span><input name="subtitle" maxLength={200} /></label>
-            <label className="field"><span>{t("Surati (ixtiyoriy)")}</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="file" /></label>
+            <label className="field"><span>{t("Surati (ixtiyoriy)")}</span><FileInput name="image" accept="image/jpeg,image/png,image/webp" /></label>
             <button className="button">{t("Ochish")}</button>
           </ActionForm>
         </section>

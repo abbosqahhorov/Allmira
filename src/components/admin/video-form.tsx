@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { attachVideo } from "@/app/boshqaruv/actions";
 import type { FormResult } from "@/app/boshqaruv/form-tools";
 import { cleanVideo, MAX_SECONDS, MAX_VIDEO, PART, videoName } from "@/lib/video";
+import { FileInput } from "./file-input";
 import { useT } from "./i18n";
 
 /** Video uzunligi. Brauzer ocholmagan fayl uchun null */
@@ -20,6 +21,8 @@ const secondsOf = (file: File) => new Promise<number | null>((done) => {
 export function VideoForm({ productId, colors }: { productId: number; colors: { id: number; name: string }[] }) {
   const t = useT();
   const router = useRouter();
+  // Yuklangach tanlash joyi yangidan ochiladi
+  const [round, setRound] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const [colorId, setColorId] = useState(colors[0]?.id ?? null);
   const [percent, setPercent] = useState<number | null>(null);
@@ -50,13 +53,13 @@ export function VideoForm({ productId, colors }: { productId: number; colors: { 
     const done = await upload(file).catch((): FormResult => ({ error: t("Internet uzildi. Qayta urining") }));
     setPercent(null);
     setResult(done);
-    if (done?.ok) { input.current!.value = ""; router.refresh(); }
+    if (done?.ok) { setRound(round + 1); router.refresh(); }
   };
   return (
     <div className="stack">
       <div className="inline">
         {colors.length > 0 && <label className="field"><span>{t("Rangi")}</span><select value={colorId ?? ""} onChange={(e) => setColorId(Number(e.target.value))}>{colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-        <label className="field"><span>{t("Qisqa video, 10–15 soniya (MP4)")}</span><input ref={input} type="file" accept="video/mp4,video/quicktime" disabled={percent !== null} style={{ paddingBlock: 12 }} /></label>
+        <label className="field"><span>{t("Qisqa video, 10–15 soniya (MP4)")}</span><FileInput key={round} ref={input} accept="video/mp4,video/quicktime" disabled={percent !== null} /></label>
         <button type="button" className="button soft" disabled={percent !== null} onClick={start}>{percent === null ? t("Video yuklash") : t("Yuklanmoqda: {n}%", { n: percent })}</button>
       </div>
       {result?.error && <p className="notice bad" role="alert">{result.error}</p>}

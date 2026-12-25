@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { changePrices } from "@/app/boshqaruv/manage-actions";
 import { repriced, type Repricing } from "@/lib/repricing";
+import { DateInput } from "./date-input";
 import { ActionForm } from "./form";
 import { useT } from "./i18n";
 
@@ -50,8 +51,8 @@ export function RepriceForm({ products, today }: { products: Product[]; today: s
           </div>
           {sale && (
             <div className="two">
-              <label className="field"><span>{t("Boshlanishi")}</span><input name="from" type="date" min={today} defaultValue={today} /></label>
-              <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><input name="until" type="date" min={today} /></label>
+              <label className="field"><span>{t("Boshlanishi")}</span><DateInput name="from" min={today} defaultValue={today} /></label>
+              <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><DateInput name="until" min={today} /></label>
             </div>
           )}
           <button className="button">{sale ? t("Chegirma qo'yish") : t("Narxni o'zgartirish")}</button>

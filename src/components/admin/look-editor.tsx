@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { editLook } from "@/app/boshqaruv/site-actions";
 import type { LookPoint } from "@/db/schema";
+import { FileInput } from "./file-input";
 import { Icon } from "../icon";
 import { ActionForm } from "./form";
 import { useT } from "./i18n";
@@ -50,7 +51,7 @@ export function LookEditor({ look, options }: Props) {
           <input type="hidden" name="points" value={JSON.stringify(ready)} />
           <label className="field"><span>{t("Sarlavhasi")}</span><input name="title" required maxLength={80} defaultValue={look.title} /></label>
           <label className="field"><span>{t("Izohi")}</span><input name="subtitle" maxLength={200} defaultValue={look.subtitle} /></label>
-          <label className="field"><span>{t("Yangi surat (ixtiyoriy)")}</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+          <label className="field"><span>{t("Yangi surat (ixtiyoriy)")}</span><FileInput name="image" accept="image/jpeg,image/png,image/webp" /></label>
           <button className="button">{t("Saqlash")}</button>
           <p className="muted note">{t("Tugagan tovarning nuqtasi saytda o'zi yashirinadi.")}</p>
         </section>

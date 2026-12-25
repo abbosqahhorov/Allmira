@@ -1,3 +1,5 @@
+import { FileInput } from "@/components/admin/file-input";
+import { DateInput } from "@/components/admin/date-input";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -58,10 +60,10 @@ export default async function CollectionPage({ params }: { params: Promise<{ id:
           <ActionForm action={editCollection.bind(null, id)}>
             <label className="field"><span>{t("Nomi")}</span><input name="name" required maxLength={120} defaultValue={collection.name} /></label>
             <label className="field"><span>{t("Tavsifi")}</span><input name="subtitle" maxLength={200} defaultValue={collection.subtitle} /></label>
-            <label className="field"><span>{t("Yangi surat (ixtiyoriy)")}</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="file" /></label>
+            <label className="field"><span>{t("Yangi surat (ixtiyoriy)")}</span><FileInput name="image" accept="image/jpeg,image/png,image/webp" /></label>
             <div className="two">
-              <label className="field"><span>{t("Qaysi kundan (ixtiyoriy)")}</span><input name="from" type="date" defaultValue={collection.startsAt ? tashkentDay(collection.startsAt) : ""} /></label>
-              <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><input name="until" type="date" defaultValue={collection.endsAt ? lastDay(collection.endsAt) : ""} /></label>
+              <label className="field"><span>{t("Qaysi kundan (ixtiyoriy)")}</span><DateInput name="from" defaultValue={collection.startsAt ? tashkentDay(collection.startsAt) : ""} /></label>
+              <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><DateInput name="until" defaultValue={collection.endsAt ? lastDay(collection.endsAt) : ""} /></label>
             </div>
             <h2>{t("O'zi qo'shiladigan tovarlar")}</h2>
             <RuleFields rule={collection.rule} options={options} />

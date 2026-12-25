@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DateInput } from "@/components/admin/date-input";
 import { Bars, Compared, DayBars, ReportTable } from "@/components/admin/charts";
 import { formatMillion, ORDER_SOURCE, tashkentDay } from "@/lib/format";
 import { REGION_NAMES } from "@/lib/regions";
@@ -43,8 +44,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         <nav className="segments" aria-label={t("Davr")}>{PRESETS.map((d) => <Link key={d} href={`?${new URLSearchParams({ ...kept, kun: String(d), bolim: section })}`} aria-current={d === preset ? "page" : undefined}>{d === 365 ? t("1 yil") : t("{n} kun", { n: d })}</Link>)}</nav>
         <form className="buttons">
           {Object.entries({ ...kept, bolim: section }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-          <label><span>{t("Boshlanishi")}</span><input type="date" name="dan" required max={tashkentDay()} defaultValue={period.from} /></label>
-          <label><span>{t("Tugashi")}</span><input type="date" name="gacha" required max={tashkentDay()} defaultValue={period.to} /></label>
+          <label><span>{t("Boshlanishi")}</span><DateInput name="dan" required max={tashkentDay()} defaultValue={period.from} /></label>
+          <label><span>{t("Tugashi")}</span><DateInput name="gacha" required max={tashkentDay()} defaultValue={period.to} /></label>
           <button className="button soft">{t("Ko'rsatish")}</button>
         </form>
       </div>

@@ -1,6 +1,7 @@
 import "@/styles/fonts.css";
 import Image from "next/image";
 import Link from "next/link";
+import { FileInput } from "@/components/admin/file-input";
 import { ActionForm } from "@/components/admin/form";
 import { ThemeEditor } from "@/components/admin/theme-editor";
 import { Icon } from "@/components/icon";
@@ -45,7 +46,7 @@ async function Pictures({ look }: { look: Awaited<ReturnType<typeof getSiteLook>
         <ActionForm action={changeLogo}>
           {look.logoImage && <Image className="logo-shown" src={look.logoImage} alt={t("Hozirgi logotip")} width={320} height={96} unoptimized />}
           <label className="field"><span>{t("Do'kon nomi")}</span><input name="logoText" required maxLength={24} defaultValue={look.logoText} /></label>
-          <label className="field"><span>{t("Logotip rasmi (ixtiyoriy, foni shaffof PNG yaxshi turadi)")}</span><input {...FILE} /></label>
+          <label className="field"><span>{t("Logotip rasmi (ixtiyoriy, foni shaffof PNG yaxshi turadi)")}</span><FileInput {...FILE} /></label>
           {look.logoImage && <label className="check"><input type="checkbox" name="removeImage" /> {t("Rasmni olib tashlab, nomini yozuv bilan ko'rsatish")}</label>}
           <button className="button">{t("Saqlash")}</button>
         </ActionForm>
@@ -56,7 +57,7 @@ async function Pictures({ look }: { look: Awaited<ReturnType<typeof getSiteLook>
             {s.image ? <Image src={s.image} alt="" width={340} height={440} /> : <span className="thumb" />}
             <div className="stack">
               <b>{s.name}</b>
-              <ActionForm action={changePicture.bind(null, s.slot, s.id)} resetOnOk><input {...FILE} required className="file" aria-label={t("{name} uchun yangi surat", { name: s.name })} /><button className="button soft wide">{t("Almashtirish")}</button></ActionForm>
+              <ActionForm action={changePicture.bind(null, s.slot, s.id)} resetOnOk><FileInput {...FILE} required aria-label={t("{name} uchun yangi surat", { name: s.name })} /><button className="button soft wide">{t("Almashtirish")}</button></ActionForm>
             </div>
           </section>
         ))}

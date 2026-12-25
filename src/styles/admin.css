@@ -215,8 +215,8 @@ form:has(> .plain) { display: grid; gap: 12px; }
 .change .bad, .table .minus { color: var(--sale); }
 .period { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--gap); }
 .period form { align-items: end; }
-.period label span { display: block; font-size: 14px; color: var(--muted); padding-bottom: 4px; }
-.period input[type="date"] { min-height: 50px; padding: 0 14px; border-radius: 11px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--field-line); }
+.period label > span:first-child { display: block; font-size: 14px; color: var(--muted); padding-bottom: 4px; }
+.period .date-input > button { min-height: 50px; padding: 0 14px; border-radius: 11px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--field-line); }
 .halves > .whole { grid-column: 1 / -1; }
 .halves:has(.report) { grid-auto-flow: dense; }
 .scroll { overflow-x: auto; }
@@ -323,8 +323,6 @@ details[open] > summary { margin-bottom: 12px; }
 
 .admin .stack > h2, .admin .stack > .panel-head { padding-bottom: 0; }
 .flow .status { white-space: normal; line-height: 1.2; }
-.admin input[type="file"] { padding: 9px; line-height: 34px; font-size: 14px; }
-.admin input[type="file"]::file-selector-button { height: 34px; margin-right: 10px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--tint); color: var(--accent-dark); font: inherit; font-weight: 600; cursor: pointer; }
 
 @media (max-width: 1200px) and (min-width: 1001px) {
   .admin { grid-template-columns: 220px minmax(0, 1fr); }
@@ -375,10 +373,10 @@ details[open] > summary { margin-bottom: 12px; }
   .person-head { align-items: flex-start; }
   .person-head > div { flex: 1 0 calc(100% - 52px); }
   .person-head > .status { margin-left: 52px; }
-  .panel form .inline:has([type="file"]) { flex-wrap: wrap; }
+  .panel .inline:has([type="file"]) { flex-wrap: wrap; }
   .report.cards td:first-child { display: block; text-align: left; }
-  .panel form .inline:has([type="file"]) > :last-child:is(.button) { width: 100%; }
-  .panel form .inline .field:has([type="file"]) { flex: 1 0 100%; }
+  .panel .inline:has([type="file"]) > :last-child:is(.button) { width: 100%; }
+  .panel .inline .field:has([type="file"]) { flex: 1 0 100%; }
   .cards .wide { justify-content: flex-start; text-align: left; }
   .cards .tick { position: absolute; top: 10px; right: 6px; width: auto; }
   .cards .tick label { margin: 0; }
@@ -605,3 +603,46 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .tile-moved { display: grid; align-content: start; gap: 4px; }
 .tile-moved .movers { justify-content: center; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; padding-bottom: 8px; }
+
+/* Surat va video tanlash joyi */
+.upload, .field > .upload {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 5px 8px; border-radius: var(--radius-s); font-size: 15px;
+  background: var(--bg); border: 1.5px dashed var(--check-line); transition: background 0.15s, border-color 0.15s;
+}
+.upload:is(:hover, .over, :focus-within) { border-color: var(--accent); background: var(--tint); }
+.upload.full { border-style: solid; border-color: var(--field-line); background: var(--card); }
+.upload:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.upload i, .upload img { flex: none; width: 38px; height: 38px; border-radius: 9px; }
+.upload i { display: grid; place-items: center; background: var(--tint-strong); color: var(--accent-dark); }
+.upload img { object-fit: cover; }
+.upload img + img { margin-left: -24px; box-shadow: 0 0 0 2px var(--card); }
+.upload > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; font-weight: 500; line-height: 1.25; }
+.upload small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 400; color: var(--muted); }
+.upload input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.upload input:disabled { cursor: default; }
+.upload button { position: relative; z-index: 1; flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: var(--muted); }
+.upload button:hover { background: var(--rose); color: var(--sale); }
+.upload button svg { width: 18px; }
+@media (hover: none) { .upload small { display: none; } }
+
+/* Kun tanlash */
+.date-input, .field > .date-input { display: flex; gap: 8px; padding: 0; font-weight: 400; }
+.date-input > button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 0 13px; border-radius: var(--radius-s); background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--field-line); font-size: 16px; }
+.date-input > button:hover { box-shadow: inset 0 0 0 1.5px var(--check-line); }
+.date-input > button svg { width: 19px; color: var(--accent); }
+.date-input > button span { padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: inherit; }
+.date-input > .empty-date span { color: #767089; }
+.date-input > select { flex: 0 0 108px; width: 108px; }
+.calendar { position: fixed; inset: auto; width: 316px; margin: 0; padding: 12px; border: 0; border-radius: calc(16px * var(--round)); background: var(--card); color: var(--ink); outline: 0; cursor: default; font-size: 15px; box-shadow: 0 0 0 1px var(--line), 0 14px 40px rgb(29 24 48 / 0.18); }
+.calendar-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; }
+.calendar-head button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--accent); }
+.calendar-head button:hover:enabled { background: var(--tint); }
+.calendar button:disabled { opacity: 0.3; }
+.calendar-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.calendar-days small { padding: 6px 0; text-align: center; font-size: 13px; color: var(--muted); }
+.calendar-days button { height: 40px; border-radius: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+.calendar-days button:hover:enabled { background: var(--tint); }
+.calendar-days [aria-current] { box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 600; }
+.calendar-days [aria-pressed="true"], .calendar-days [aria-pressed="true"]:hover:enabled { background: var(--accent); color: #fff; font-weight: 600; }
+.calendar-foot { display: flex; justify-content: space-between; padding: 4px 6px 0; }
+.section-options .date-input > button { background: #fff; }

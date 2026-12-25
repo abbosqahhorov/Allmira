@@ -16,6 +16,8 @@
   --ok: #1c7550;
   --mint: #ddeee6;
   --sand: #f0e6dc;
+  --check-line: #a39dba;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23625d76' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
   --radius: 16px;
   --radius-s: 11px;
   --edge: 28px;
@@ -93,12 +95,58 @@ h3 { font-size: 18px; }
 }
 .field textarea { display: block; padding: 13px 15px; resize: vertical; }
 .field :is(input, textarea)::placeholder { color: #767089; }
+@media (hover: hover) { .field :is(input, textarea, select):not([type="checkbox"], [type="radio"]):hover { box-shadow: inset 0 0 0 1.5px var(--check-line); } }
+.field :is(input, textarea, select):focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px var(--tint); }
 .field [aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--sale); }
 .error { color: var(--sale); font-size: 14px; font-weight: 500; padding-top: 5px; }
 .notice { padding: 12px 16px; border-radius: calc(12px * var(--round)); font-weight: 500; }
 .notice.bad { background: var(--rose); color: #93153f; }
 .notice.good { background: var(--mint); color: #155c3e; }
-input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+input:is([type="checkbox"], [type="radio"]):not([role="switch"]) {
+  appearance: none; display: inline-grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; flex: none; border-radius: 7px;
+  background: var(--card); box-shadow: inset 0 0 0 1.5px var(--check-line); transition: background 0.15s, box-shadow 0.15s;
+}
+input[type="radio"] { border-radius: 50% !important; }
+input:is([type="checkbox"], [type="radio"]):not([role="switch"]):hover { box-shadow: inset 0 0 0 2px var(--accent); }
+input:is([type="checkbox"], [type="radio"]):not([role="switch"]):checked { background: var(--accent); box-shadow: none; }
+input:is([type="checkbox"], [type="radio"]):not([role="switch"]):disabled { opacity: 0.5; }
+input[type="checkbox"]:not([role="switch"]):checked::before { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid #fff; border-width: 0 2.4px 2.4px 0; transform: rotate(45deg); }
+input[type="radio"]:checked::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+
+/*
+ * Tanlash ro'yxati. Yangi Chrome, Edge va Android'da ochilgan ro'yxat ham bizning ko'rinishda.
+ * Safari va Firefox'da maydonning o'zi yangi, ro'yxatni qurilma o'zinikida ochadi (iPhone'da pastdan chiqadi).
+ */
+select { appearance: none; text-overflow: ellipsis; }
+select:disabled { opacity: 0.6; cursor: default; }
+select:not(.language-select) {
+  padding-right: 38px !important;
+  background-image: var(--chevron) !important; background-repeat: no-repeat !important; background-position: right 13px center !important; background-size: 16px !important;
+}
+@keyframes list-in { from { opacity: 0; transform: translateY(-6px); } }
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: inline-block; vertical-align: top; align-content: center; position: relative; overflow: clip; overflow-clip-margin: content-box; white-space: nowrap; border: 0; }
+  select::picker-icon { display: none; }
+  ::picker(select) {
+    box-sizing: border-box; width: max-content; min-width: max(anchor-size(self-inline), 150px); max-width: min(460px, calc(100vw - 16px)); max-height: min(380px, 100% - 12px); position-try-order: most-block-size; margin-block: 6px; padding: 6px;
+    border: 0; border-radius: calc(14px * var(--round)); background: var(--card); color: var(--ink); font-size: 16px; font-weight: 400; text-align: left;
+    box-shadow: 0 0 0 1px var(--line), 0 14px 40px rgb(29 24 48 / 0.18); scrollbar-width: thin; scrollbar-color: var(--field-line) transparent;
+    animation: list-in 0.14s ease-out;
+  }
+  option { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; border-radius: calc(9px * var(--round)); white-space: normal; overflow-wrap: anywhere; line-height: 1.3; outline: 0; cursor: pointer; }
+  option:is(:hover, :focus-visible) { background: var(--tint); color: var(--ink); }
+  option:checked { color: var(--accent-dark); font-weight: 600; }
+  option:checked:not(:hover, :focus-visible) { background: var(--bg); }
+  option::checkmark { content: ""; order: 1; flex: none; width: 6px; height: 11px; margin: -3px 5px 0 auto; border: solid var(--accent); border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+  /* "Tanlang" kabi yozuv ro'yxatda takrorlanmaydi */
+  option[value=""]:disabled { display: none; }
+  option:disabled { color: var(--muted); opacity: 0.6; cursor: default; }
+  optgroup { padding: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+  optgroup option { font-size: 16px; font-weight: 400; color: var(--ink); }
+  @media (pointer: coarse) { option { min-height: 48px; } }
+}
+@media (prefers-reduced-motion: reduce) { ::picker(select) { animation: none; } }
 
 .choice {
   display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 10px 15px;

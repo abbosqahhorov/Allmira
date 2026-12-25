@@ -19,6 +19,7 @@ const PATHS = {
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6",
   send: "M21 4L3 11l6 2 2 6 3-4 5 4z",
+  calendar: "M4 6h16v14H4zM4 10.5h16M8 3.5v4M16 3.5v4",
   play: "M8 5l11 7-11 7z",
   info: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 11v5M12 8v.01",
   ruler: "M4 8h16v8H4zM8 8v3M12 8v4M16 8v3",

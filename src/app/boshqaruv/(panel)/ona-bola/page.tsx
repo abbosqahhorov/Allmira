@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { FileInput } from "@/components/admin/file-input";
 import { ActionForm } from "@/components/admin/form";
 import { ProductPicker } from "@/components/admin/product-picker";
 import { getFamilySets, listFamilySets } from "@/server/family";
@@ -18,7 +19,7 @@ async function Fields({ row, products }: { row?: Row; products: { id: number; na
       <label className="field"><span>{t("Nomi")}</span><input name="title" required maxLength={80} defaultValue={row?.title} placeholder={t("Baxmal ko'ylaklar: ona va qiz")} /></label>
       <label className="field"><span>{t("Izohi")}</span><input name="subtitle" maxLength={200} defaultValue={row?.subtitle} /></label>
       <ProductPicker products={products} start={row?.productIds ?? []} />
-      <label className="field"><span>{row?.image ? t("Yangi surat (ixtiyoriy)") : t("Birga kiygan surati (ixtiyoriy)")}</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="file" /></label>
+      <label className="field"><span>{row?.image ? t("Yangi surat (ixtiyoriy)") : t("Birga kiygan surati (ixtiyoriy)")}</span><FileInput name="image" accept="image/jpeg,image/png,image/webp" /></label>
       <label className="check"><input type="checkbox" name="isActive" defaultChecked={row?.isActive ?? true} /> {t("Saytda ko'rinsin")}</label>
     </>
   );

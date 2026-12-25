@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { FileInput } from "@/components/admin/file-input";
 import { ActionForm } from "@/components/admin/form";
 import { listLooks } from "@/server/looks";
 import { requireRight } from "@/server/session";
@@ -31,7 +32,7 @@ export default async function LooksPage() {
           <ActionForm action={editLook.bind(null, null)}>
             <label className="field"><span>{t("Sarlavhasi")}</span><input name="title" required maxLength={80} placeholder={t("Qishki sayr uchun")} /></label>
             <label className="field"><span>{t("Izohi")}</span><input name="subtitle" maxLength={200} /></label>
-            <label className="field"><span>{t("Surati")}</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="file" required /></label>
+            <label className="field"><span>{t("Surati")}</span><FileInput name="image" accept="image/jpeg,image/png,image/webp" required /></label>
             <button className="button">{t("Davom etish")}</button>
           </ActionForm>
           <p className="muted note">{t("Keyin suratda har kiyimni bosib, tovarini tanlaysiz.")}</p>

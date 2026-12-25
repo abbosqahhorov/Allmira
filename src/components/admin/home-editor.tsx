@@ -5,6 +5,7 @@ import type { FormResult } from "@/app/boshqaruv/form-tools";
 import { changeHome } from "@/app/boshqaruv/site-actions";
 import { PLACES, sourceIds, type Place } from "@/lib/home";
 import { HOME_EXTRAS, sectionDefinition, sectionState, type HomeExtra, type HomeSection } from "@/lib/page-texts";
+import { DateInput } from "./date-input";
 import { Icon } from "../icon";
 import { useT } from "./i18n";
 
@@ -68,8 +69,8 @@ export function HomeEditor({ saved, today, counts, ...lists }: { saved: HomeSect
                   {r.kind === "elon" && <label className="field"><span>{t("Bosilsa qayerga (ixtiyoriy)")}</span><input value={r.href} maxLength={200} placeholder="/chegirmalar" onChange={(e) => set(r.id, { href: e.target.value.trim() })} /></label>}
                   <div className="three">
                     <label className="field"><span>{t("Qayerda")}</span><select value={r.place} onChange={(e) => set(r.id, { place: e.target.value as Place })}>{Object.entries(PLACES).map(([id, label]) => <option key={id} value={id}>{t.say(label)}</option>)}</select></label>
-                    <label className="field"><span>{t("Qaysi kundan (ixtiyoriy)")}</span><input type="date" value={r.from} onChange={(e) => set(r.id, { from: e.target.value })} /></label>
-                    <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><input type="date" value={r.until} onChange={(e) => set(r.id, { until: e.target.value })} /></label>
+                    <label className="field"><span>{t("Qaysi kundan (ixtiyoriy)")}</span><DateInput value={r.from} onChange={(from) => set(r.id, { from })} /></label>
+                    <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><DateInput value={r.until} onChange={(until) => set(r.id, { until })} /></label>
                   </div>
                   {extra && <button type="button" className="link danger" onClick={() => change(rows.filter((x) => x.id !== r.id))}>{t("Qismni o'chirish")}</button>}
                 </div>

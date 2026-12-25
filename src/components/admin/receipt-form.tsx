@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { addReceipt } from "@/app/boshqaruv/actions";
+import { DateInput } from "./date-input";
 import { Icon } from "../icon";
 import { ActionForm } from "./form";
 import { useT } from "./i18n";
@@ -24,7 +25,7 @@ export function ReceiptForm({ stores, variants, suppliers, today, variantId }: P
     >
       <div className="inline">
         <label className="field"><span>{t("Do'kon")}</span><select name="storeId" required defaultValue=""><option value="" disabled>{t("Tanlang")}</option>{stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="field"><span>{t("Sana")}</span><input name="receivedOn" type="date" required defaultValue={today} max={today} /></label>
+        <label className="field"><span>{t("Sana")}</span><DateInput name="receivedOn" required defaultValue={today} max={today} /></label>
       </div>
       <label className="field"><span>{t("Yetkazib beruvchi (ixtiyoriy)")}</span><input name="supplier" list="suppliers" maxLength={120} /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></label>
       {rows.map((key) => (

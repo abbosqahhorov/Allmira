@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DateInput } from "@/components/admin/date-input";
 import { ActionForm } from "@/components/admin/form";
 import { ACTION, ENTITY } from "@/lib/activity-names";
 import { deviceName } from "@/lib/device";
@@ -92,7 +93,7 @@ async function Log({ t, query, signs, actorId }: { t: StaffT; query: Query; sign
           {signs && <input type="hidden" name="bolim" value="kirishlar" />}
           <label className="field"><span>{t("Kim")}</span><select name="kim" defaultValue={staffId ?? ""}><option value="">{t("Hamma")}</option>{people.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}</select></label>
           {!signs && <label className="field"><span>{t("Nima")}</span><select name="nima" defaultValue={entity ?? ""}><option value="">{t("Hammasi")}</option>{Object.entries(ENTITY).map(([v, name]) => <option key={v} value={v}>{t.say(name)}</option>)}</select></label>}
-          <label className="field"><span>{t("Qaysi kun")}</span><input type="date" name="kun" defaultValue={day} max={tashkentDay()} /></label>
+          <label className="field"><span>{t("Qaysi kun")}</span><DateInput name="kun" defaultValue={day} max={tashkentDay()} /></label>
           <button className="button soft">{t("Ko'rsatish")}</button>
         </form>
         {rows.length ? (

@@ -296,6 +296,17 @@ export const STAFF_UI = {
   "Bir nechta obraz yoqilgan bo'lsa, har kuni almashadi.": ["Если включено несколько образов, они меняются каждый день.", "If several looks are on, they alternate daily."],
   "Eng yaxshi yangi sharhlar.": ["Лучшие свежие отзывы.", "The best recent reviews."],
   "Har xaridorga o'zi ko'rgan tovarlar.": ["Каждому покупателю его просмотренные товары.", "Each shopper sees the items they viewed."],
+  "Video tanlang": ["Выберите видео", "Choose a video"],
+  "Suratlarni tanlang": ["Выберите фото", "Choose photos"],
+  "Surat tanlang": ["Выберите фото", "Choose a photo"],
+  "{n} ta surat tanlandi": ["Выбрано фото: {n}", "{n} photos chosen"],
+  "yoki shu yerga tashlang": ["или перетащите сюда", "or drop it here"],
+  "Tanlanganini bekor qilish": ["Отменить выбор", "Clear the choice"],
+  "Kunni tanlang": ["Выберите день", "Choose a day"],
+  "Oldingi oy": ["Предыдущий месяц", "Previous month"],
+  "Keyingi oy": ["Следующий месяц", "Next month"],
+  "Soati": ["Время", "Time"],
+  "Tozalash": ["Очистить", "Clear"],
 } as const satisfies Dictionary;
 
 /** Shu oynalarda ishlatiladigan, tarjimasi boshqa ro'yxatda turgan yozuvlar */

@@ -643,6 +643,7 @@ a.home-note:hover { background: var(--accent-dark); }
 .pickup svg { width: 19px; height: 19px; flex: none; }
 .pickup select { min-width: 0; max-width: 100%; border: 0; background-color: transparent; color: inherit; font-weight: inherit; text-overflow: ellipsis; }
 .pickup.on { background: var(--ok); color: #fff; }
+.pickup.on select { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E"); }
 .pickup option { color: var(--ink); background: #fff; }
 
 @media (max-width: 820px) {

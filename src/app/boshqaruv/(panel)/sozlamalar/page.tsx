@@ -1,5 +1,6 @@
+import { DateInput } from "@/components/admin/date-input";
 import { ActionForm } from "@/components/admin/form";
-import { formatPhone } from "@/lib/format";
+import { formatPhone, tashkentDay } from "@/lib/format";
 import { getClosing } from "@/server/closed";
 import { getContacts } from "@/server/contacts";
 import { getLateMinutes } from "@/server/lateness";
@@ -109,7 +110,7 @@ export default async function SettingsPage() {
           : t("Saytni vaqtincha yopsangiz, xaridorga qachon ochilishi va aloqa ko'rinadi. Boshqaruv ishlayveradi.")}</p>
         <ActionForm action={changeClosing}>
           <input type="hidden" name="action" value={closing ? "open" : "close"} />
-          {!closing && <label className="field"><span>{t("Qachongacha (Toshkent vaqti, shart emas)")}</span><input name="until" type="datetime-local" /></label>}
+          {!closing && <label className="field"><span>{t("Qachongacha (Toshkent vaqti, shart emas)")}</span><DateInput name="until" min={tashkentDay()} time /></label>}
           <button className={closing ? "button" : "button danger"}>{closing ? t("Saytni qayta ochish") : t("Saytni yopish")}</button>
         </ActionForm>
       </section>

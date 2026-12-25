@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/admin/date-input";
 import { ActionForm } from "@/components/admin/form";
 import { formatNumber, tashkentDay } from "@/lib/format";
 import { listPromos, type Promo } from "@/server/promo";
@@ -63,8 +64,8 @@ function Fields({ t, promo }: { t: StaffT; promo?: Promo }) {
         <label className="field"><span>{t("Chegirma ko'pi bilan, so'm")}</span><input name="maxDiscount" inputMode="numeric" defaultValue={number(promo?.maxDiscount)} /></label>
       </div>
       <div className="two">
-        <label className="field"><span>{t("Boshlanishi")}</span><input name="startsOn" type="date" defaultValue={promo?.startsOn ?? ""} /></label>
-        <label className="field"><span>{t("Tugashi")}</span><input name="endsOn" type="date" defaultValue={promo?.endsOn ?? ""} /></label>
+        <label className="field"><span>{t("Boshlanishi")}</span><DateInput name="startsOn" defaultValue={promo?.startsOn ?? ""} /></label>
+        <label className="field"><span>{t("Tugashi")}</span><DateInput name="endsOn" defaultValue={promo?.endsOn ?? ""} /></label>
       </div>
       <div className="two">
         <label className="field"><span>{t("Hammasi bo'lib necha marta")}</span><input name="totalLimit" inputMode="numeric" defaultValue={number(promo?.totalLimit)} placeholder={t("cheksiz")} /></label>

@@ -1,3 +1,5 @@
+import { FileInput } from "@/components/admin/file-input";
+import { DateInput } from "@/components/admin/date-input";
 import Image from "next/image";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/form";
@@ -28,10 +30,10 @@ async function Fields({ banner, targets, nextSort }: { banner?: Banner; targets:
       </div>
       <div className="three">
         <label className="field"><span>{t("Qayerda")}</span><select name="place" defaultValue={banner?.place ?? "hamma"}>{Object.entries(PLACES).map(([id, name]) => <option key={id} value={id}>{t.say(name)}</option>)}</select></label>
-        <label className="field"><span>{t("Qaysi kundan (ixtiyoriy)")}</span><input name="from" type="date" defaultValue={banner?.startsAt ? tashkentDay(banner.startsAt) : ""} /></label>
-        <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><input name="until" type="date" defaultValue={banner?.endsAt ? lastDay(banner.endsAt) : ""} /></label>
+        <label className="field"><span>{t("Qaysi kundan (ixtiyoriy)")}</span><DateInput name="from" defaultValue={banner?.startsAt ? tashkentDay(banner.startsAt) : ""} /></label>
+        <label className="field"><span>{t("Oxirgi kuni (ixtiyoriy)")}</span><DateInput name="until" defaultValue={banner?.endsAt ? lastDay(banner.endsAt) : ""} /></label>
       </div>
-      <label className="field"><span>{banner ? t("Yangi suratlar (tanlansa, eskilari o'rniga)") : t("Suratlar, 3 tagacha")}</span><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required={!banner} className="file" /></label>
+      <label className="field"><span>{banner ? t("Yangi suratlar (tanlansa, eskilari o'rniga)") : t("Suratlar, 3 tagacha")}</span><FileInput name="images" accept="image/jpeg,image/png,image/webp" multiple required={!banner} /></label>
     </>
   );
 }
